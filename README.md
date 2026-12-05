@@ -1,6 +1,6 @@
 # CoTi1938’s inference work in colibri
 
-I contribute to colibri, Vincenzo Fornaro’s C inference engine for mixture-of-experts models, by directing AI coding agents under strict hardware benchmarks and numerical verification. Of my 65 merged PRs, 45 were in `main` by v2.2.0 and 20 went into the CUDA integration batch on `dev`. [All merged PRs](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Amerged) · [v2.2.0 merge](https://github.com/JustVugg/colibri/pull/2965) · [Integrated CUDA source](https://github.com/JustVugg/colibri/tree/e8b1c9b3f28c4724603e64a3a692f2e9d1141344)
+I contribute to colibri, Vincenzo Fornaro’s C inference engine for mixture-of-experts models, by directing AI coding agents under strict hardware benchmarks and numerical verification. **All [65 of my pull requests](UPSTREAM-PRS.md) are in upstream `main`.** The first 45 were included by [v2.2.0](https://github.com/JustVugg/colibri/pull/2965). The other 20 make up the eight-GPU CUDA series: they were integrated on `dev` in [#3064](https://github.com/JustVugg/colibri/pull/3064) and reached `main` in the [2.3.0 merge, #3018](https://github.com/JustVugg/colibri/pull/3018).
 
 [Eight-GPU measurements](#results-by-gpu) · [20 CUDA PRs and their benchmarks](#cuda-pull-requests-in-order) · [Metal on an 8 GB M1](#qwen36-on-apple-silicon) · [More upstream contributions](#more-work-in-upstream-main)
 
