@@ -1,6 +1,6 @@
 # Inkling-2 on L4 — results and correctness
 
-**Fork review, not an upstream release.** One physical NVIDIA L4. Start with the workload report for throughput, the correctness file for what matched (and what did not), or the manifests to inspect the four samples behind each median.
+**Draft PRs against upstream `dev`, not an upstream release.** One physical NVIDIA L4. Start with the workload report for throughput, the correctness file for what matched (and what did not), or the manifests to inspect the four samples behind each median.
 
 | What was measured | Results | Correctness | Recheck the numbers |
 |---|---|---|---|
@@ -8,7 +8,7 @@
 | Inkling-2 Mini · Flash + IMMA | [17 workloads](20-inkling-flash-imma/base.md) | [Checks and limits](20-inkling-flash-imma/correctness.txt) | [Manifests & samples](20-inkling-flash-imma/manifests.md) |
 | Qwen3.6-35B-A3B · shared-code check | [17 workloads](qwen36-a3b/base.md) | [Checks and limits](qwen36-a3b/correctness.txt) | [Manifests & samples](qwen36-a3b/manifests.md) |
 
-**Review the changes:** [PR 19 · exact stack and Qwen control](https://github.com/CoTi1938/colibri/pull/37) · [PR 20 · Flash and IMMA](https://github.com/CoTi1938/colibri/pull/38) · [Independent Python fix](https://github.com/CoTi1938/colibri/pull/39) · [All review PRs, in order](pull-requests.md).
+**Review the changes:** [PR 19 · exact stack and Qwen control](https://github.com/JustVugg/colibri/pull/3314) · [PR 20 · Flash and IMMA](https://github.com/JustVugg/colibri/pull/3315) · [Independent Python fix](https://github.com/JustVugg/colibri/pull/3316) · [All review PRs, in order](pull-requests.md).
 
 **What changed?** The exact configuration matched the original dev on all 17 texts and 2,103 FP32 output vectors. Turning Flash and IMMA on together gave a **33% median prompt-throughput gain vs the same build with both off**, not vs dev. Outputs can change; there is no text-quality claim. On Qwen A3B, the full-branch control matched dev on 17 texts and 1,650 FP32 vectors.
 
