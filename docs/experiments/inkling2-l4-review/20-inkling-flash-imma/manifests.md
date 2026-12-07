@@ -3,8 +3,7 @@
 [Results](base.md) · [Correctness](correctness.txt) · [Representative manifest: 16K reading](manifest.json)
 
 A = dev; B = full branch with Flash and IMMA off; C = the same branch with both on. A → C is the overall result with reduced precision; B → C isolates the pair, not either option.
-[Direct dev → both-on figures](comparison-ac.json) are descriptive: both build and runtime configuration differ. No single-variable A/C manifest is claimed.
-
+The [results table](base.md) includes the direct A → C comparison. Both build and runtime configuration differ; the manifests here cover B → C.
 
 Each metric and workload has its own validator-compatible manifest. Public paths replace the original machine paths. SHA-256 identifies both the original manifest and the public sample evidence.
 
