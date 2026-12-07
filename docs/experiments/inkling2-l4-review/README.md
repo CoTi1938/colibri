@@ -1,6 +1,6 @@
 # Inkling-2 on L4 — results and correctness
 
-**Draft PRs against upstream `dev`, not an upstream release.** One physical NVIDIA L4. Start with the workload report for throughput, the correctness file for what matched (and what did not), or the manifests to inspect the four samples behind each median.
+**Ready for review against upstream `dev`; not an upstream release.** One physical NVIDIA L4. Start with the workload report for throughput, the correctness file for what matched (and what did not), or the manifests to inspect the four samples behind each median.
 
 | What was measured | Results | Correctness | Recheck the numbers |
 |---|---|---|---|

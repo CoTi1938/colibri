@@ -1,10 +1,10 @@
-# Draft pull requests in integration order
+# Pull requests in integration order
 
 [Results and correctness](README.md) · [NVIDIA test inventory](cuda-tests.md) · [Mac integration checks](integration.md)
 
-The upstream drafts target `JustVugg/colibri:dev` (base at submission: `34321d36`). The branches are stacked: use **Changes in this step** in each description to isolate its diff. The fork reviews target the preceding step directly. The Python fix is independent.
+The upstream PRs are ready for review against `JustVugg/colibri:dev` (base at submission: `34321d36`). The branches are stacked: use **Changes in this step** in each description to isolate its diff. The duplicate PRs on the fork were closed without merging. The Python fix is independent.
 
-| Step | Change | Upstream draft | Fork review |
+| Step | Change | Upstream PR | Closed fork copy |
 |---:|---|---|
 | 01 | check-env: check environment variables in CUDA headers | [#3296](https://github.com/JustVugg/colibri/pull/3296) | [#19](https://github.com/CoTi1938/colibri/pull/19) |
 | 02 | tokenizer: index added tokens by first byte and reuse encodings for short pieces | [#3297](https://github.com/JustVugg/colibri/pull/3297) | [#20](https://github.com/CoTi1938/colibri/pull/20) |

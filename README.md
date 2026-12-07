@@ -14,7 +14,7 @@ I contribute to colibri, Vincenzo Fornaro’s C inference engine for mixture-of-
 | Inkling Mini, Flash and IMMA on | [Dev vs full branch, and on vs off](docs/experiments/inkling2-l4-review/20-inkling-flash-imma/base.md) | [Changed outputs, numerical tolerances and CUPTI](docs/experiments/inkling2-l4-review/20-inkling-flash-imma/correctness.txt) |
 | Qwen3.6-35B-A3B on the same code changes | [Dev vs full branch · 17 workloads](docs/experiments/inkling2-l4-review/qwen36-a3b/base.md) | [17 texts and 1,650 FP32 vectors matched dev](docs/experiments/inkling2-l4-review/qwen36-a3b/correctness.txt) |
 
-Turning Flash and IMMA on together increased median prompt throughput by **33% vs the same build with both off**, not vs dev. The workload reports link the samples, manifests and test limits. The [upstream draft PRs](docs/experiments/inkling2-l4-review/pull-requests.md) target `dev`; they are separate from the merged work below.
+Turning Flash and IMMA on together increased median prompt throughput by **33% vs the same build with both off**, not vs dev. The workload reports link the samples, manifests and test limits. The [upstream PRs](docs/experiments/inkling2-l4-review/pull-requests.md) are ready for review against `dev`; they are separate from the merged work below.
 
 ## CUDA on eight NVIDIA GPUs
 
