@@ -8,6 +8,8 @@
 | Inkling-2 Mini · Flash + IMMA | [17 workloads](20-inkling-flash-imma/base.md) | [Checks and limits](20-inkling-flash-imma/correctness.txt) | [Manifests & samples](20-inkling-flash-imma/manifests.md) |
 | Qwen3.6-35B-A3B · shared-code check | [17 workloads](qwen36-a3b/base.md) | [Checks and limits](qwen36-a3b/correctness.txt) | [Manifests & samples](qwen36-a3b/manifests.md) |
 
+**Review the changes:** [PR 19 · exact stack and Qwen control](https://github.com/CoTi1938/colibri/pull/37) · [PR 20 · Flash and IMMA](https://github.com/CoTi1938/colibri/pull/38) · [Independent Python fix](https://github.com/CoTi1938/colibri/pull/39) · [All review PRs, in order](pull-requests.md).
+
 **What changed?** The exact configuration matched the original dev on all 17 texts and 2,103 FP32 output vectors. Turning Flash and IMMA on together gave a **33% median prompt-throughput gain vs the same build with both off**, not vs dev. Outputs can change; there is no text-quality claim. On Qwen A3B, the full-branch control matched dev on 17 texts and 1,650 FP32 vectors.
 
 **Dig deeper:** [NVIDIA CUDA suite, per-tip runs and known failures](cuda-tests.md) · [What was checked after rebasing](integration.md) · [Review pull requests](pull-requests.md).
