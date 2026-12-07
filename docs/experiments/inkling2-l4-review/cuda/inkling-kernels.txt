@@ -1,0 +1,911 @@
+Runtime output after ./cuda_inkc_test; original full log SHA-256 d3e11c8eb199541ecb2ca6b5ccbb9404cd307ad26aed4d44bd11912ee4b44250
+
+[CUDA] device 0: NVIDIA L4, 23.7 GB VRAM, sm_89, PCI 0000:00:03
+  ok   capture has one owner; a declined capture does not lose the device: 0.00e+00
+sconv
+  ok   sconv 37 channels, 4 taps, rows 3 + 1: 8.05e-08
+  ok   sconv 6144 channels, 4 taps, rows 1 + 1: 1.26e-07
+  ok   sconv 9 channels, 1 taps, rows 2 + 2: 0.00e+00
+  ok   sconv 5 channels, 9 taps, rows 6 + 3: 9.65e-08
+relattn
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, tiles: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row): 0 of 64 floats differ
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, float16 rings: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 64 floats differ
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: 2.72e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, tiles: 3.27e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, float16 rings: 2.15e-04
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, split on the KV heads: 2.72e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 640 floats differ
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: 2.32e-07
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 2.32e-07
+  ok   public attention reads the device position: 2.32e-07
+  ok   single attention uses the host position and gate: 2.32e-07
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 128 floats differ
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 2.19e-04
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 128 floats differ
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: 1.29e-07
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 1.29e-07
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 1280 floats differ
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 2.08e-04
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 1280 floats differ
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: 1.56e-07
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, tiles: 1.56e-07
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 12480 floats differ
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, float16 rings: 3.00e-04
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 12480 floats differ
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.70e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 9.00e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 1.95e-04
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 2.70e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 1536 floats differ
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: 1.97e-07
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, tiles: 1.97e-07
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 2048 floats differ
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, float16 rings: 2.51e-04
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 2048 floats differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.27e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 1.25e-06
+  ok   public attention reads the device position: 1.25e-06
+  ok   single attention uses the host position and gate: 2.27e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 1.93e-04
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 2.27e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 512 floats differ
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: 2.29e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, tiles: 9.91e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, float16 rings: 1.69e-04
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, split on the KV heads: 2.29e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 2048 floats differ
+  ok   relattn-bits S 1 pos 64 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 127 win 0 cap 256 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 128 win 0 cap 256 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 0 cap 1600 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 64 pos 0 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 130 pos 1016 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 131 pos 2048 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 131 pos 1500 win 1024 cap 1000 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 293 pos 2048 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 293 pos 2048 win 0 cap 3072 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 512 pos 0 win 0 cap 648 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 512 pos 0 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 513 pos 2048 win 0 cap 2700 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1024 pos 0 win 0 cap 2048 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1024 pos 1024 win 0 cap 3072 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1024 pos 2048 win 0 cap 4096 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1024 pos 2048 win 0 cap 4096 ext 1024 sink 0: 0 diffs
+  ok   relattn-bits S 513 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1024 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: 1.70e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, tiles: 1.70e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 113664 floats differ
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, float16 rings: 1.70e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 113664 floats differ
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: 1.23e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, tiles: 1.23e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row): 0 of 53760 floats differ
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, float16 rings: 2.65e-04
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row) on float16 rings: 0 of 53760 floats differ
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: 3.75e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, tiles: 3.75e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row): 0 of 17280 floats differ
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, float16 rings: 1.88e-04
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 17280 floats differ
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: 1.99e-07
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, tiles: 1.99e-07
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row): 0 of 1392 floats differ
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, float16 rings: 1.61e-04
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row) on float16 rings: 0 of 1392 floats differ
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: 4.85e-07
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, tiles: 4.85e-07
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row): 0 of 7680 floats differ
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, float16 rings: 2.13e-04
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row) on float16 rings: 0 of 7680 floats differ
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: 3.42e-07
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, tiles: 3.42e-07
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row): 0 of 9728 floats differ
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, float16 rings: 2.42e-04
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row) on float16 rings: 0 of 9728 floats differ
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 4.18e-07
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 4.18e-07
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row): 0 of 13056 floats differ
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 2.27e-04
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 13056 floats differ
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: 8.35e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, tiles: 8.35e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 27648 floats differ
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, float16 rings: 1.33e-04
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 27648 floats differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 2.50e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 8.76e-07
+  ok   public attention reads the device position: 8.76e-07
+  ok   single attention uses the host position and gate: 2.50e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.11e-04
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.50e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 2.16e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.03e-06
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.59e-04
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.16e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 12288 floats differ
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: 3.44e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, tiles: 9.85e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, float16 rings: 2.51e-04
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, split on the KV heads: 3.44e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: split on the KV heads and a block a (head, row, tile): 0 of 4096 floats differ
+  ok   sconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+  ok   ink2 dconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+  ok   sconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+  ok   ink2 dconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, split: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 3 rows, heads 6/2, hd 64, window 100, cap 100, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 5 rows, heads 24/8, hd 128, window 0, cap 1400, split, float16 rings: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 512, cap 512, split: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 2.85e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 5.22e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 2.07e-04
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, split on the KV heads: 2.85e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: split on the KV heads and a block a (head, row, tile): 0 of 2304 floats differ
+loop gate
+  ok   the backend's Inkling-2-Mini bits: 7
+  ok   loop gate 1 x 2048: 8.43e-08
+  ok   loop gate 3 x 300, in place: 9.31e-08
+ink2 mix, clip, dconv
+  ok   ink2 mix S 1 D 64 nb 0: 7.18e-08
+  ok   ink2 mix S 3 D 4608 nb 8: 1.92e-07
+  ok   ink2 mix S 2 D 300 nb 15: 1.41e-07
+  ok   ink2 clip 3 rows of 4 x 128, scale 1, thr 2: 1.23e-08
+  ok   ink2 clip 2 rows of 2 x 16, scale 0, thr 0.5: 0.00e+00
+  ok   ink2 clip 1 rows of 48 x 300, scale 1, thr 22.6: 1.79e-07
+  ok   ink2 dconv 2 heads of 16, 4 taps, rows 3 + 1: 8.59e-08
+  ok   ink2 dconv 8 heads of 128, 4 taps, rows 1 + 1: 6.38e-08
+  ok   ink2 dconv 1 heads of 8, 9 taps, rows 5 + 4: 1.14e-07
+  ok   ink2 dconv 3 heads of 4, 1 taps, rows 2 + 2: 0.00e+00
+fusions bit-exact
+  ok   relattn-bits S 1 pos 126 win 0 cap 256 ext 96 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 170 win 65 cap 65 ext 32 sink 0: 0 diffs
+  ok   relattn-bits S 1 pos 512 win 0 cap 640 ext 256 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   decode graph K ring: 0 diffs
+  ok   decode graph V ring: 0 diffs
+  ok   norm gate 4608x64: 0 diffs
+  ok   B1 KV static step 0: 0 diffs
+  ok   B1 Q: 0 diffs
+  ok   B1 R: 0 diffs
+  ok   B1 ring: 0 diffs
+  ok   B1 KV static step 1: 0 diffs
+  ok   B1 Q: 0 diffs
+  ok   B1 R: 0 diffs
+  ok   B1 ring: 0 diffs
+  ok   B1 KV dynamic step 0: 0 diffs
+  ok   B1 Q: 0 diffs
+  ok   B1 R: 0 diffs
+  ok   B1 ring: 0 diffs
+  ok   B1 KV dynamic step 1: 0 diffs
+  ok   B1 Q: 0 diffs
+  ok   B1 R: 0 diffs
+  ok   B1 ring: 0 diffs
+  ok   B2 sum+join esc=0: 0 diffs
+  ok   B2 ring esc=0: 0 diffs
+  ok   B2 sum+join esc=1: 0 diffs
+  ok   B2 ring esc=1: 0 diffs
+  ok   loopgate-bits S=1 inplace=0: 0 diffs
+  ok   loopgate-bits S=1 inplace=1: 0 diffs
+  ok   loopgate-bits S=4 inplace=0: 0 diffs
+  ok   sconv-bits S=1 C=2304 post=1: 0 diffs
+  ok   sconv-ring-bits S=1 post=1: 0 diffs
+  ok   sconv-bits S=64 C=1024 post=0: 0 diffs
+  ok   sconv-ring-bits S=64 post=0: 0 diffs
+  ok   sconv-bits S=512 C=2304 post=1: 0 diffs
+  ok   sconv-ring-bits S=512 post=1: 0 diffs
+  ok   sconv-bits S=512 C=2304 post=2: 0 diffs
+  ok   sconv-ring-bits S=512 post=2: 0 diffs
+  ok   sconv-blk-bits: 0 diffs
+  ok   dconv-pf-bits S=512: 0 diffs
+  ok   dconv-pf-ring-bits S=512: 0 diffs
+  ok   kv-scatter-K-bits: 0 diffs
+  ok   kv-scatter-V-bits: 0 diffs
+  ok   norm3-y0-bits: 0 diffs
+  ok   norm3-y1-bits: 0 diffs
+  ok   norm3-y2-bits: 0 diffs
+  ok   norm2-now-bits: 0 diffs
+  ok   norm1-div-bits: 0 diffs
+  ok   qkrv-Q-bits S=1: 0 diffs
+  ok   qkrv-R-bits S=1: 0 diffs
+  ok   qkrv-KV-bits S=1: 0 diffs
+  ok   qkrv-Q-bits S=17: 0 diffs
+  ok   qkrv-R-bits S=17: 0 diffs
+  ok   qkrv-KV-bits S=17: 0 diffs
+  ok   mix3-nb8-q0-bits: 0 diffs
+  ok   mix3-nb8-q1-bits: 0 diffs
+  ok   mix3-nb8-q2-bits: 0 diffs
+  ok   mix4-nb4-q0-bits: 0 diffs
+  ok   mix4-nb4-q1-bits: 0 diffs
+  ok   mix4-nb4-q2-bits: 0 diffs
+  ok   mix4-nb4-q3-bits: 0 diffs
+  ok   relattn-gated-bits S=1 win=0: 0 diffs
+  ok   relattn-gated-bits S=64 win=0: 0 diffs
+  ok   relattn-gated-bits S=513 win=1024: 0 diffs
+mix/route bit-exact
+  ok   mix2304-bits S=1 nb=1: 0 diffs
+  ok   mix2304-bits S=1 nb=2: 0 diffs
+  ok   mix2304-bits S=1 nb=3: 0 diffs
+  ok   mix2304-bits S=1 nb=4: 0 diffs
+  ok   mix2304-bits S=4 nb=1: 0 diffs
+  ok   mix2304-bits S=4 nb=2: 0 diffs
+  ok   mix2304-bits S=4 nb=3: 0 diffs
+  ok   mix2304-bits S=4 nb=4: 0 diffs
+  ok   mix2304-bits S=64 nb=1: 0 diffs
+  ok   mix2304-bits S=64 nb=2: 0 diffs
+  ok   mix2304-bits S=64 nb=3: 0 diffs
+  ok   mix2304-bits S=64 nb=4: 0 diffs
+  ok   mixmulti-bits S=1 NQ=3 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=3 nb=2: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=3 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=3 nb=8: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=4 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=4 nb=2: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=4 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=1 NQ=4 nb=8: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=3 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=3 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=3 nb=8: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=4 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=4 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=4 NQ=4 nb=8: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=3 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=3 nb=2: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=3 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=3 nb=8: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=4 nb=1: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=4 nb=2: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=4 nb=4: 0 q-diffs
+  ok   mixmulti-bits S=64 NQ=4 nb=8: 0 q-diffs
+  ok   mix-norm-bits S=1 nb=4 div=18: 0 diffs
+  ok   mix-multi3-norm-q0-bits: 0 diffs
+  ok   mix-multi3-norm-q1-bits: 0 diffs
+  ok   mix-multi3-norm-q2-bits: 0 diffs
+  ok   mix-norm-bits S=64 nb=3 div=1: 0 diffs
+  ok   route128-ids-bits: 0 diffs
+  ok   route128-w-bits: 0 diffs
+dec-v2 relattn/q8-preq bit-exact
+  ok   dec1-slide-pos0-ctx: 0 diffs
+  ok   dec1-slide-pos0-oproj-preq: 0 diffs
+  ok   dec1-slide-pos63-ctx: 0 diffs
+  ok   dec1-slide-pos63-oproj-preq: 0 diffs
+  ok   dec1-slide-nosink-nogate-ctx: 0 diffs
+  ok   dec1-slide-nosink-nogate-oproj-preq: 0 diffs
+  ok   dec1-slide-pos127-pdev-ctx: 0 diffs
+  ok   dec1-slide-pos127-pdev-oproj-preq: 0 diffs
+  ok   dec1-glob-pos0-ctx: 0 diffs
+  ok   dec1-glob-pos0-oproj-preq: 0 diffs
+  ok   dec1-glob-pos63-ctx: 0 diffs
+  ok   dec1-glob-pos63-oproj-preq: 0 diffs
+  ok   dec1-glob-pos127-pdev-ctx: 0 diffs
+  ok   dec1-glob-pos127-pdev-oproj-preq: 0 diffs
+  ok   v2-glob-pos128-ctx: 0 diffs
+  ok   v2-glob-pos128-oproj-preq: 0 diffs
+  ok   v2-glob-pos300-pdev-nc8-ctx: 0 diffs
+  ok   v2-glob-pos300-pdev-nc8-oproj-preq: 0 diffs
+  ok   v2-slide-pos1500-wrap-pdev-ctx: 0 diffs
+  ok   v2-slide-pos1500-wrap-pdev-oproj-preq: 0 diffs
+  ok   v2-glob-pos1500-pdev-nc32-ctx: 0 diffs
+  ok   v2-glob-pos1500-pdev-nc32-oproj-preq: 0 diffs
+  ok   v2-glob-pos4095-ctx: 0 diffs
+  ok   v2-glob-pos4095-oproj-preq: 0 diffs
+  ok   mix-norm-q8-preq div=1: 0 diffs
+  ok   mix-norm-q8-5mat-kv: 0 diffs
+  ok   mix-norm-q8-5mat-r: 0 diffs
+  ok   mix-norm-q8-5mat-ag: 0 diffs
+  ok   mix-norm-q8-preq div=18: 0 diffs
+  ok   mix3-norm-q8-5mat-q: 0 diffs
+  ok   mix3-norm-q8-5mat-kv: 0 diffs
+  ok   mix3-norm-q8-5mat-ag: 0 diffs
+  ok   norm3-q8-5mat-q: 0 diffs
+  ok   norm3-q8-5mat-kv: 0 diffs
+  ok   norm1-q8-div18-preq: 0 diffs
+prefill projections/loopgate/mix3norm bit-exact
+  ok   5mat-Q S=9 sep=0: 0 diffs
+  ok   5mat-K S=9 sep=0: 0 diffs
+  ok   5mat-V S=9 sep=0: 0 diffs
+  ok   5mat-R S=9 sep=0: 0 diffs
+  ok   5mat-AG S=9 sep=0: 0 diffs
+  ok   5mat-Q S=9 sep=1: 0 diffs
+  ok   5mat-K S=9 sep=1: 0 diffs
+  ok   5mat-V S=9 sep=1: 0 diffs
+  ok   5mat-R S=9 sep=1: 0 diffs
+  ok   5mat-AG S=9 sep=1: 0 diffs
+  ok   5mat-Q S=17 sep=0: 0 diffs
+  ok   5mat-K S=17 sep=0: 0 diffs
+  ok   5mat-V S=17 sep=0: 0 diffs
+  ok   5mat-R S=17 sep=0: 0 diffs
+  ok   5mat-AG S=17 sep=0: 0 diffs
+  ok   5mat-Q S=17 sep=1: 0 diffs
+  ok   5mat-K S=17 sep=1: 0 diffs
+  ok   5mat-V S=17 sep=1: 0 diffs
+  ok   5mat-R S=17 sep=1: 0 diffs
+  ok   5mat-AG S=17 sep=1: 0 diffs
+  ok   5mat-Q S=17 sep=2: 0 diffs
+  ok   5mat-K S=17 sep=2: 0 diffs
+  ok   5mat-V S=17 sep=2: 0 diffs
+  ok   5mat-R S=17 sep=2: 0 diffs
+  ok   5mat-AG S=17 sep=2: 0 diffs
+  ok   5mat-Q S=17 sep=3: 0 diffs
+  ok   5mat-K S=17 sep=3: 0 diffs
+  ok   5mat-V S=17 sep=3: 0 diffs
+  ok   5mat-R S=17 sep=3: 0 diffs
+  ok   5mat-AG S=17 sep=3: 0 diffs
+  ok   5mat-Q S=17 sep=4: 0 diffs
+  ok   5mat-K S=17 sep=4: 0 diffs
+  ok   5mat-V S=17 sep=4: 0 diffs
+  ok   5mat-R S=17 sep=4: 0 diffs
+  ok   5mat-AG S=17 sep=4: 0 diffs
+  ok   5mat-Q S=63 sep=0: 0 diffs
+  ok   5mat-K S=63 sep=0: 0 diffs
+  ok   5mat-V S=63 sep=0: 0 diffs
+  ok   5mat-R S=63 sep=0: 0 diffs
+  ok   5mat-AG S=63 sep=0: 0 diffs
+  ok   5mat-Q S=63 sep=1: 0 diffs
+  ok   5mat-K S=63 sep=1: 0 diffs
+  ok   5mat-V S=63 sep=1: 0 diffs
+  ok   5mat-R S=63 sep=1: 0 diffs
+  ok   5mat-AG S=63 sep=1: 0 diffs
+  ok   5mat-Q S=64 sep=0: 0 diffs
+  ok   5mat-K S=64 sep=0: 0 diffs
+  ok   5mat-V S=64 sep=0: 0 diffs
+  ok   5mat-R S=64 sep=0: 0 diffs
+  ok   5mat-AG S=64 sep=0: 0 diffs
+  ok   5mat-Q S=64 sep=1: 0 diffs
+  ok   5mat-K S=64 sep=1: 0 diffs
+  ok   5mat-V S=64 sep=1: 0 diffs
+  ok   5mat-R S=64 sep=1: 0 diffs
+  ok   5mat-AG S=64 sep=1: 0 diffs
+  ok   5mat-Q S=131 sep=0: 0 diffs
+  ok   5mat-K S=131 sep=0: 0 diffs
+  ok   5mat-V S=131 sep=0: 0 diffs
+  ok   5mat-R S=131 sep=0: 0 diffs
+  ok   5mat-AG S=131 sep=0: 0 diffs
+  ok   5mat-Q S=131 sep=1: 0 diffs
+  ok   5mat-K S=131 sep=1: 0 diffs
+  ok   5mat-V S=131 sep=1: 0 diffs
+  ok   5mat-R S=131 sep=1: 0 diffs
+  ok   5mat-AG S=131 sep=1: 0 diffs
+  ok   5mat-Q S=293 sep=0: 0 diffs
+  ok   5mat-K S=293 sep=0: 0 diffs
+  ok   5mat-V S=293 sep=0: 0 diffs
+  ok   5mat-R S=293 sep=0: 0 diffs
+  ok   5mat-AG S=293 sep=0: 0 diffs
+  ok   5mat-Q S=293 sep=1: 0 diffs
+  ok   5mat-K S=293 sep=1: 0 diffs
+  ok   5mat-V S=293 sep=1: 0 diffs
+  ok   5mat-R S=293 sep=1: 0 diffs
+  ok   5mat-AG S=293 sep=1: 0 diffs
+  ok   5mat-Q S=512 sep=0: 0 diffs
+  ok   5mat-K S=512 sep=0: 0 diffs
+  ok   5mat-V S=512 sep=0: 0 diffs
+  ok   5mat-R S=512 sep=0: 0 diffs
+  ok   5mat-AG S=512 sep=0: 0 diffs
+  ok   5mat-Q S=512 sep=1: 0 diffs
+  ok   5mat-K S=512 sep=1: 0 diffs
+  ok   5mat-V S=512 sep=1: 0 diffs
+  ok   5mat-R S=512 sep=1: 0 diffs
+  ok   5mat-AG S=512 sep=1: 0 diffs
+  ok   5mat-Q S=1024 sep=0: 0 diffs
+  ok   5mat-K S=1024 sep=0: 0 diffs
+  ok   5mat-V S=1024 sep=0: 0 diffs
+  ok   5mat-R S=1024 sep=0: 0 diffs
+  ok   5mat-AG S=1024 sep=0: 0 diffs
+  ok   5mat-Q S=1024 sep=1: 0 diffs
+  ok   5mat-K S=1024 sep=1: 0 diffs
+  ok   5mat-V S=1024 sep=1: 0 diffs
+  ok   5mat-R S=1024 sep=1: 0 diffs
+  ok   5mat-AG S=1024 sep=1: 0 diffs
+  ok   lg-lz S=9: 0 diffs
+  ok   lg-oop S=9: 0 diffs
+  ok   lg-inplace S=9: 0 diffs
+  ok   lg-lz S=17: 0 diffs
+  ok   lg-oop S=17: 0 diffs
+  ok   lg-inplace S=17: 0 diffs
+  ok   lg-lz S=63: 0 diffs
+  ok   lg-oop S=63: 0 diffs
+  ok   lg-inplace S=63: 0 diffs
+  ok   lg-lz S=64: 0 diffs
+  ok   lg-oop S=64: 0 diffs
+  ok   lg-inplace S=64: 0 diffs
+  ok   lg-lz S=131: 0 diffs
+  ok   lg-oop S=131: 0 diffs
+  ok   lg-inplace S=131: 0 diffs
+  ok   lg-lz S=293: 0 diffs
+  ok   lg-oop S=293: 0 diffs
+  ok   lg-inplace S=293: 0 diffs
+  ok   lg-lz S=512: 0 diffs
+  ok   lg-oop S=512: 0 diffs
+  ok   lg-inplace S=512: 0 diffs
+  ok   lg-lz S=1024: 0 diffs
+  ok   lg-oop S=1024: 0 diffs
+  ok   lg-inplace S=1024: 0 diffs
+  ok   f32t-sink S=9: 0 diffs
+  ok   f32t-wp S=9: 0 diffs
+  ok   f32t-router S=9: 0 diffs
+  ok   f32t-sink S=17: 0 diffs
+  ok   f32t-wp S=17: 0 diffs
+  ok   f32t-router S=17: 0 diffs
+  ok   f32t-sink S=63: 0 diffs
+  ok   f32t-wp S=63: 0 diffs
+  ok   f32t-router S=63: 0 diffs
+  ok   f32t-sink S=64: 0 diffs
+  ok   f32t-wp S=64: 0 diffs
+  ok   f32t-router S=64: 0 diffs
+  ok   f32t-sink S=131: 0 diffs
+  ok   f32t-wp S=131: 0 diffs
+  ok   f32t-router S=131: 0 diffs
+  ok   f32t-sink S=293: 0 diffs
+  ok   f32t-wp S=293: 0 diffs
+  ok   f32t-router S=293: 0 diffs
+  ok   f32t-sink S=384: 0 diffs
+  ok   f32t-wp S=384: 0 diffs
+  ok   f32t-router S=384: 0 diffs
+  ok   f32t-sink S=512: 0 diffs
+  ok   f32t-wp S=512: 0 diffs
+  ok   f32t-sink S=1024: 0 diffs
+  ok   f32t-wp S=1024: 0 diffs
+  ok   mix3norm S=9 nb=1 q=0: 0 diffs
+  ok   mix3norm S=9 nb=1 q=1: 0 diffs
+  ok   mix3norm S=9 nb=1 q=2: 0 diffs
+  ok   mix3norm S=64 nb=2 q=0: 0 diffs
+  ok   mix3norm S=64 nb=2 q=1: 0 diffs
+  ok   mix3norm S=64 nb=2 q=2: 0 diffs
+  ok   mix3norm S=293 nb=3 q=0: 0 diffs
+  ok   mix3norm S=293 nb=3 q=1: 0 diffs
+  ok   mix3norm S=293 nb=3 q=2: 0 diffs
+  ok   mix3norm S=1024 nb=4 q=0: 0 diffs
+  ok   mix3norm S=1024 nb=4 q=1: 0 diffs
+  ok   mix3norm S=1024 nb=4 q=2: 0 diffs
+prefill embd/bf16-f32t/loop-prep bit-exact
+  ok   embd-q8 norm=0: 0 diffs
+  ok   embd-q8 norm=1: 0 diffs
+  ok   prep-xpre-copy: 0 diffs
+  ok   mix3rms-hq: 0 diffs
+  ok   mix3rms-hk: 0 diffs
+  ok   mix3rms-hv: 0 diffs
+  ok   prep-msg-reconstruct g=0: 0 diffs
+  ok   prep-msg-reconstruct g=1: 0 diffs
+  ok   prep-msg-reconstruct g=2: 0 diffs
+  ok   prep-msg-reconstruct g=3: 0 diffs
+  ok   mix1rms-hq: 0 diffs
+  ok   bf16-prep-refuses-f32
+  ok   bf16-f32t O=24 S=9: 0 diffs
+  ok   bf16-f32t O=32 S=9: 0 diffs
+  ok   bf16-f32t O=128 S=9: 0 diffs
+  ok   bf16-f32t O=24 S=63: 0 diffs
+  ok   bf16-f32t O=32 S=63: 0 diffs
+  ok   bf16-f32t O=128 S=63: 0 diffs
+  ok   bf16-f32t O=24 S=131: 0 diffs
+  ok   bf16-f32t O=32 S=131: 0 diffs
+  ok   bf16-f32t O=128 S=131: 0 diffs
+  ok   bf16-f32t O=24 S=384: 0 diffs
+  ok   bf16-f32t O=32 S=384: 0 diffs
+  ok   bf16-f32t O=128 S=384: 0 diffs
+  ok   bf16-f32t O=24 S=512: 0 diffs
+  ok   bf16-f32t O=32 S=512: 0 diffs
+  ok   bf16-f32t O=128 S=512: 0 diffs
+  ok   bf16-f32t O=24 S=897: 0 diffs
+  ok   bf16-f32t O=32 S=897: 0 diffs
+  ok   bf16-f32t O=128 S=897: 0 diffs
+  ok   bf16-f32t O=24 S=1024: 0 diffs
+  ok   bf16-f32t O=32 S=1024: 0 diffs
+  ok   bf16-f32t O=128 S=1024: 0 diffs
+  ok   lg3-hq loc=1 S=9: 0 diffs
+  ok   lg3-hk loc=1 S=9: 0 diffs
+  ok   lg3-hv loc=1 S=9: 0 diffs
+  ok   lg1-mlp loc=1 S=9: 0 diffs
+  ok   lg3-hq loc=0 S=9: 0 diffs
+  ok   lg3-hk loc=0 S=9: 0 diffs
+  ok   lg3-hv loc=0 S=9: 0 diffs
+  ok   lg1-mlp loc=0 S=9: 0 diffs
+  ok   lg3-hq loc=1 S=64: 0 diffs
+  ok   lg3-hk loc=1 S=64: 0 diffs
+  ok   lg3-hv loc=1 S=64: 0 diffs
+  ok   lg1-mlp loc=1 S=64: 0 diffs
+  ok   lg3-hq loc=0 S=64: 0 diffs
+  ok   lg3-hk loc=0 S=64: 0 diffs
+  ok   lg3-hv loc=0 S=64: 0 diffs
+  ok   lg1-mlp loc=0 S=64: 0 diffs
+  ok   lg3-hq loc=1 S=293: 0 diffs
+  ok   lg3-hk loc=1 S=293: 0 diffs
+  ok   lg3-hv loc=1 S=293: 0 diffs
+  ok   lg1-mlp loc=1 S=293: 0 diffs
+  ok   lg3-hq loc=0 S=293: 0 diffs
+  ok   lg3-hk loc=0 S=293: 0 diffs
+  ok   lg3-hv loc=0 S=293: 0 diffs
+  ok   lg1-mlp loc=0 S=293: 0 diffs
+  ok   lg3-hq loc=1 S=1024: 0 diffs
+  ok   lg3-hk loc=1 S=1024: 0 diffs
+  ok   lg3-hv loc=1 S=1024: 0 diffs
+  ok   lg1-mlp loc=1 S=1024: 0 diffs
+  ok   lg3-hq loc=0 S=1024: 0 diffs
+  ok   lg3-hk loc=0 S=1024: 0 diffs
+  ok   lg3-hv loc=0 S=1024: 0 diffs
+  ok   lg1-mlp loc=0 S=1024: 0 diffs
+prefill conv-1l/kv-prep-scatter/glob-v8/slid-v6 bit-exact
+  ok   CC_INK2_L4_PF_CONV_KV capability bit: 0x37ff
+  ok   sconv1l-y CK=4 S=9 post=0: 0 diffs
+  ok   sconv1l-ring CK=4 S=9 post=0: 0 diffs
+  ok   sconv1l-y CK=4 S=9 post=1: 0 diffs
+  ok   sconv1l-ring CK=4 S=9 post=1: 0 diffs
+  ok   sconv1l-y CK=4 S=9 post=2: 0 diffs
+  ok   sconv1l-ring CK=4 S=9 post=2: 0 diffs
+  ok   sconv1l-blk CK=4 S=9: 0 diffs
+  ok   sconv1l-y CK=4 S=63 post=0: 0 diffs
+  ok   sconv1l-ring CK=4 S=63 post=0: 0 diffs
+  ok   sconv1l-y CK=4 S=63 post=1: 0 diffs
+  ok   sconv1l-ring CK=4 S=63 post=1: 0 diffs
+  ok   sconv1l-y CK=4 S=63 post=2: 0 diffs
+  ok   sconv1l-ring CK=4 S=63 post=2: 0 diffs
+  ok   sconv1l-blk CK=4 S=63: 0 diffs
+  ok   sconv1l-y CK=4 S=512 post=0: 0 diffs
+  ok   sconv1l-ring CK=4 S=512 post=0: 0 diffs
+  ok   sconv1l-y CK=4 S=512 post=1: 0 diffs
+  ok   sconv1l-ring CK=4 S=512 post=1: 0 diffs
+  ok   sconv1l-y CK=4 S=512 post=2: 0 diffs
+  ok   sconv1l-ring CK=4 S=512 post=2: 0 diffs
+  ok   sconv1l-blk CK=4 S=512: 0 diffs
+  ok   sconv1l-y CK=4 S=1024 post=0: 0 diffs
+  ok   sconv1l-ring CK=4 S=1024 post=0: 0 diffs
+  ok   sconv1l-y CK=4 S=1024 post=1: 0 diffs
+  ok   sconv1l-ring CK=4 S=1024 post=1: 0 diffs
+  ok   sconv1l-y CK=4 S=1024 post=2: 0 diffs
+  ok   sconv1l-ring CK=4 S=1024 post=2: 0 diffs
+  ok   sconv1l-blk CK=4 S=1024: 0 diffs
+  ok   sconv1l-y CK=9 S=9 post=0: 0 diffs
+  ok   sconv1l-ring CK=9 S=9 post=0: 0 diffs
+  ok   sconv1l-y CK=9 S=9 post=1: 0 diffs
+  ok   sconv1l-ring CK=9 S=9 post=1: 0 diffs
+  ok   sconv1l-y CK=9 S=9 post=2: 0 diffs
+  ok   sconv1l-ring CK=9 S=9 post=2: 0 diffs
+  ok   sconv1l-blk CK=9 S=9: 0 diffs
+  ok   sconv1l-y CK=9 S=63 post=0: 0 diffs
+  ok   sconv1l-ring CK=9 S=63 post=0: 0 diffs
+  ok   sconv1l-y CK=9 S=63 post=1: 0 diffs
+  ok   sconv1l-ring CK=9 S=63 post=1: 0 diffs
+  ok   sconv1l-y CK=9 S=63 post=2: 0 diffs
+  ok   sconv1l-ring CK=9 S=63 post=2: 0 diffs
+  ok   sconv1l-blk CK=9 S=63: 0 diffs
+  ok   sconv1l-y CK=9 S=512 post=0: 0 diffs
+  ok   sconv1l-ring CK=9 S=512 post=0: 0 diffs
+  ok   sconv1l-y CK=9 S=512 post=1: 0 diffs
+  ok   sconv1l-ring CK=9 S=512 post=1: 0 diffs
+  ok   sconv1l-y CK=9 S=512 post=2: 0 diffs
+  ok   sconv1l-ring CK=9 S=512 post=2: 0 diffs
+  ok   sconv1l-blk CK=9 S=512: 0 diffs
+  ok   sconv1l-y CK=9 S=1024 post=0: 0 diffs
+  ok   sconv1l-ring CK=9 S=1024 post=0: 0 diffs
+  ok   sconv1l-y CK=9 S=1024 post=1: 0 diffs
+  ok   sconv1l-ring CK=9 S=1024 post=1: 0 diffs
+  ok   sconv1l-y CK=9 S=1024 post=2: 0 diffs
+  ok   sconv1l-ring CK=9 S=1024 post=2: 0 diffs
+  ok   sconv1l-blk CK=9 S=1024: 0 diffs
+  ok   attn-out loc=1 S=512 pb=0 cap=1024: 0 diffs
+  ok   attn-kc  loc=1 S=512 pb=0 cap=1024: 0 diffs
+  ok   attn-vc  loc=1 S=512 pb=0 cap=1024: 0 diffs
+  ok   attn-ring loc=1 S=512 pb=0: 0 diffs
+  ok   attn-out loc=1 S=131 pb=1018 cap=1024: 0 diffs
+  ok   attn-kc  loc=1 S=131 pb=1018 cap=1024: 0 diffs
+  ok   attn-vc  loc=1 S=131 pb=1018 cap=1024: 0 diffs
+  ok   attn-ring loc=1 S=131 pb=1018: 0 diffs
+  ok   attn-out loc=1 S=1024 pb=1536 cap=1024: 0 diffs
+  ok   attn-kc  loc=1 S=1024 pb=1536 cap=1024: 0 diffs
+  ok   attn-vc  loc=1 S=1024 pb=1536 cap=1024: 0 diffs
+  ok   attn-ring loc=1 S=1024 pb=1536: 0 diffs
+  ok   attn-out loc=1 S=513 pb=1500 cap=1000: 0 diffs
+  ok   attn-kc  loc=1 S=513 pb=1500 cap=1000: 0 diffs
+  ok   attn-vc  loc=1 S=513 pb=1500 cap=1000: 0 diffs
+  ok   attn-ring loc=1 S=513 pb=1500: 0 diffs
+  ok   attn-out loc=0 S=63 pb=2048 cap=3072: 0 diffs
+  ok   attn-kc  loc=0 S=63 pb=2048 cap=3072: 0 diffs
+  ok   attn-vc  loc=0 S=63 pb=2048 cap=3072: 0 diffs
+  ok   attn-ring loc=0 S=63 pb=2048: 0 diffs
+  ok   attn-out loc=0 S=512 pb=0 cap=2048: 0 diffs
+  ok   attn-kc  loc=0 S=512 pb=0 cap=2048: 0 diffs
+  ok   attn-vc  loc=0 S=512 pb=0 cap=2048: 0 diffs
+  ok   attn-ring loc=0 S=512 pb=0: 0 diffs
+  ok   attn-out loc=0 S=1024 pb=2048 cap=4096: 0 diffs
+  ok   attn-kc  loc=0 S=1024 pb=2048 cap=4096: 0 diffs
+  ok   attn-vc  loc=0 S=1024 pb=2048 cap=4096: 0 diffs
+  ok   attn-ring loc=0 S=1024 pb=2048: 0 diffs
+prefill/decode moe-mt16 repack-16x128/simt8/l2-slice bit-exact
+  ok   repack-bijective fmt=140
+  ok   dec-moe fmt=140 S=1: 0 diffs
+  ok   dec-s1-preq fmt=140: 0 diffs
+  ok   dec-moe fmt=140 S=4: 0 diffs
+  ok   dec-moe fmt=140 S=8: 0 diffs
+  ok   pf-moe-allbuckets fmt=140 fma=0: 0 diffs
+  ok   pf-moe-allbuckets fmt=140 fma=1: 0 diffs
+  ok   repack-bijective fmt=108
+  ok   dec-moe fmt=108 S=1: 0 diffs
+  ok   dec-s1-preq fmt=108: 0 diffs
+  ok   dec-moe fmt=108 S=4: 0 diffs
+  ok   dec-moe fmt=108 S=8: 0 diffs
+  ok   pf-moe-allbuckets fmt=108 fma=0: 0 diffs
+  ok   pf-moe-allbuckets fmt=108 fma=1: 0 diffs
+prefill flash-relattn bf16 tensor-core qualification
+  ok   tc-pb0-glob-512-bf16in kv16=0 max|diff| (rel=1.38e-03): 1.19e-03
+  ok   det-pb0-glob-512-bf16in kv16=0: 0 diffs
+  ok   off-pb0-glob-512-bf16in kv16=0: 0 diffs
+  ok   tc-pb0-slid-512-f32in kv16=0 max|diff| (rel=2.41e-03): 1.52e-03
+  ok   det-pb0-slid-512-f32in kv16=0: 0 diffs
+  ok   off-pb0-slid-512-f32in kv16=0: 0 diffs
+  ok   tc-nw3-slid-131-sink0 kv16=0 max|diff| (rel=2.04e-03): 2.23e-04
+  ok   det-nw3-slid-131-sink0 kv16=0: 0 diffs
+  ok   off-nw3-slid-131-sink0 kv16=0: 0 diffs
+  ok   tc-nw3-glob-76-8k kv16=0 max|diff| (rel=1.85e-03): 1.06e-04
+  ok   det-nw3-glob-76-8k kv16=0: 0 diffs
+  ok   off-nw3-glob-76-8k kv16=0: 0 diffs
+  ok   tc-nw6-slid-293-chat2 kv16=0 max|diff| (rel=1.70e-03): 1.79e-04
+  ok   det-nw6-slid-293-chat2 kv16=0: 0 diffs
+  ok   off-nw6-slid-293-chat2 kv16=0: 0 diffs
+  ok   tc-nw6-slid-1024-wrap-bf16in kv16=0 max|diff| (rel=1.07e-03): 1.11e-04
+  ok   det-nw6-slid-1024-wrap-bf16in kv16=0: 0 diffs
+  ok   off-nw6-slid-1024-wrap-bf16in kv16=0: 0 diffs
+  ok   tc-nw6-glob-2043-after-6144-bf16in kv16=0 max|diff| (rel=5.86e-04): 4.28e-05
+  ok   det-nw6-glob-2043-after-6144-bf16in kv16=0: 0 diffs
+  ok   off-nw6-glob-2043-after-6144-bf16in kv16=0: 0 diffs
+  ok   tc-nw6-glob-2043-after-6144-f32in kv16=0 max|diff| (rel=1.27e-03): 1.08e-04
+  ok   det-nw6-glob-2043-after-6144-f32in kv16=0: 0 diffs
+  ok   off-nw6-glob-2043-after-6144-f32in kv16=0: 0 diffs
+  ok   tc-pb0-glob-512-bf16in kv16=1 max|diff| (rel=1.64e-04): 1.32e-04
+  ok   det-pb0-glob-512-bf16in kv16=1: 0 diffs
+  ok   off-pb0-glob-512-bf16in kv16=1: 0 diffs
+  ok   tc-pb0-slid-512-f32in kv16=1 max|diff| (rel=2.94e-04): 1.83e-04
+  ok   det-pb0-slid-512-f32in kv16=1: 0 diffs
+  ok   off-pb0-slid-512-f32in kv16=1: 0 diffs
+  ok   tc-nw3-slid-131-sink0 kv16=1 max|diff| (rel=1.85e-03): 2.01e-04
+  ok   det-nw3-slid-131-sink0 kv16=1: 0 diffs
+  ok   off-nw3-slid-131-sink0 kv16=1: 0 diffs
+  ok   tc-nw3-glob-76-8k kv16=1 max|diff| (rel=1.76e-03): 1.34e-04
+  ok   det-nw3-glob-76-8k kv16=1: 0 diffs
+  ok   off-nw3-glob-76-8k kv16=1: 0 diffs
+  ok   tc-nw6-slid-293-chat2 kv16=1 max|diff| (rel=1.18e-04): 1.37e-05
+  ok   det-nw6-slid-293-chat2 kv16=1: 0 diffs
+  ok   off-nw6-slid-293-chat2 kv16=1: 0 diffs
+  ok   tc-nw6-slid-1024-wrap-bf16in kv16=1 max|diff| (rel=1.09e-04): 1.28e-05
+  ok   det-nw6-slid-1024-wrap-bf16in kv16=1: 0 diffs
+  ok   off-nw6-slid-1024-wrap-bf16in kv16=1: 0 diffs
+  ok   tc-nw6-glob-2043-after-6144-bf16in kv16=1 max|diff| (rel=9.16e-05): 4.90e-06
+  ok   det-nw6-glob-2043-after-6144-bf16in kv16=1: 0 diffs
+  ok   off-nw6-glob-2043-after-6144-bf16in kv16=1: 0 diffs
+  ok   tc-nw6-glob-2043-after-6144-f32in kv16=1 max|diff| (rel=7.30e-05): 5.61e-06
+  ok   det-nw6-glob-2043-after-6144-f32in kv16=1: 0 diffs
+  ok   off-nw6-glob-2043-after-6144-f32in kv16=1: 0 diffs
+prefill flash-relattn bf16_qr cp.async + fused qr_clip 0-bit
+  ok   0bit-pb0-glob-512-bind kv16=0: 0 diffs
+  ok   0bit-pb0-slid-512-nobind kv16=0: 0 diffs
+  ok   0bit-nw3-slid-131-sink0 kv16=0: 0 diffs
+  ok   0bit-nw3-glob-76-8k kv16=0: 0 diffs
+  ok   0bit-nw6-slid-293-chat2 kv16=0: 0 diffs
+  ok   0bit-nw6-slid-1024-wrap kv16=0: 0 diffs
+  ok   0bit-nw6-glob-2043-6k kv16=0: 0 diffs
+  ok   0bit-pb0-glob-512-bind kv16=1: 0 diffs
+  ok   0bit-pb0-slid-512-nobind kv16=1: 0 diffs
+  ok   0bit-nw3-slid-131-sink0 kv16=1: 0 diffs
+  ok   0bit-nw3-glob-76-8k kv16=1: 0 diffs
+  ok   0bit-nw6-slid-293-chat2 kv16=1: 0 diffs
+  ok   0bit-nw6-slid-1024-wrap kv16=1: 0 diffs
+  ok   0bit-nw6-glob-2043-6k kv16=1: 0 diffs
+prefill moe-mt16 4-stage cp.async + 2-stage weight prefetch + L2 xh 0-bit
+  ok   vm-0bit fmt=140 fp16_nq=0: 0 diffs
+  ok   vm-0bit fmt=140 fp16_nq=1: 0 diffs
+  ok   vm-0bit fmt=108 fp16_nq=0: 0 diffs
+  ok   vm-0bit fmt=108 fp16_nq=1: 0 diffs
+prefill direct-f16-oproj + dual-write norms/mixes + 0-spill moe 0-bit
+  ok   mm3-5mat S=64: 0 diffs
+  ok   mm3-5mat S=64: 0 diffs
+  ok   mm3-5mat S=64: 0 diffs
+  ok   mm3-5mat S=64: 0 diffs
+  ok   nm3-noy12-5mat S=64: 0 diffs
+  ok   nm3-noy12-5mat S=64: 0 diffs
+  ok   post-vmf16 S=64: 0 diffs
+  ok   mm3-5mat S=512: 0 diffs
+  ok   mm3-5mat S=512: 0 diffs
+  ok   mm3-5mat S=512: 0 diffs
+  ok   mm3-5mat S=512: 0 diffs
+  ok   nm3-noy12-5mat S=512: 0 diffs
+  ok   nm3-noy12-5mat S=512: 0 diffs
+  ok   post-vmf16 S=512: 0 diffs
+  ok   mm3-5mat S=1024: 0 diffs
+  ok   mm3-5mat S=1024: 0 diffs
+  ok   mm3-5mat S=1024: 0 diffs
+  ok   mm3-5mat S=1024: 0 diffs
+  ok   nm3-noy12-5mat S=1024: 0 diffs
+  ok   nm3-noy12-5mat S=1024: 0 diffs
+  ok   post-vmf16 S=1024: 0 diffs
+  ok   f16o-oproj S=131: 0 diffs
+  ok   f16o-oproj S=512: 0 diffs
+prefill 0-bit nvfp4 + imma-q8 + flash-relattn-v3 qualification
+  ok   nvfp4-0bit fp16_nq=0: 0 diffs
+  ok   nvfp4-0bit fp16_nq=1: 0 diffs
+  ok   q8-imma-moe fp16_nq=0 (rel_rmse=0.009116 <= 0.0110, max|d|=618.10742)
+  ok   q8-imma-moe-det fp16_nq=0: 0 diffs
+  ok   q8-imma-moe fp16_nq=1 (rel_rmse=0.009115 <= 0.0110, max|d|=573.29956)
+  ok   q8-imma-moe-det fp16_nq=1: 0 diffs
+  ok   imma-5mat-q S=128 (rel_rmse=0.003773 <= 0.0045, max|d|=1.36919)
+  ok   imma-5mat-kv S=128 (rel_rmse=0.003755 <= 0.0045, max|d|=1.32893)
+  ok   imma-5mat-r-sk S=128 (rel_rmse=0.003781 <= 0.0045, max|d|=1.25459)
+  ok   imma-5mat-det: 0 diffs
+  ok   imma-oproj S=128 (rel_rmse=0.003755 <= 0.0045, max|d|=1.25060)
+  ok   imma-oproj-det: 0 diffs
+  ok   fused-pre-i8-q-0bit S=128: 0 diffs
+  ok   fused-pre-i8-kv-0bit S=128: 0 diffs
+  ok   imma-5mat-q S=512 (rel_rmse=0.003759 <= 0.0045, max|d|=1.50161)
+  ok   imma-5mat-kv S=512 (rel_rmse=0.003761 <= 0.0045, max|d|=1.22469)
+  ok   imma-5mat-r-sk S=512 (rel_rmse=0.003765 <= 0.0045, max|d|=1.41886)
+  ok   imma-5mat-det: 0 diffs
+  ok   imma-oproj S=512 (rel_rmse=0.003766 <= 0.0045, max|d|=1.39284)
+  ok   imma-oproj-det: 0 diffs
+  ok   fused-pre-i8-q-0bit S=512: 0 diffs
+  ok   fused-pre-i8-kv-0bit S=512: 0 diffs
+  ok   tcv3-glob-pb0-512 (rel_rmse=0.000281 <= 0.0020, max|d|=0.00015)
+  ok   tcv3-det-glob-pb0-512: 0 diffs
+  ok   tcv3-glob-pb384-ext80 (rel_rmse=0.000261 <= 0.0020, max|d|=0.00005)
+  ok   tcv3-det-glob-pb384-ext80: 0 diffs
+  ok   tcv3-slid-pb384-wrap (rel_rmse=0.000251 <= 0.0020, max|d|=0.00003)
+  ok   tcv3-det-slid-pb384-wrap: 0 diffs
+  ok   fused-ctx-i8-oproj-0bit: 0 diffs
+  ok   tcv3-slid-pb640-tail293 (rel_rmse=0.000253 <= 0.0020, max|d|=0.00005)
+  ok   tcv3-det-slid-pb640-tail293: 0 diffs
+prefill 0-bit embd_q8_fast + kv_prep_w4 + tcv3_ring16 + disc_qg
+  ok   embd-q8-0bit norm=0: 0 diffs
+  ok   embd-q8-0bit norm=1: 0 diffs
+  ok   kv-slid-s64-bs8: 0 diffs
+  ok   ring-slid-s64-bs8: 0 diffs
+  ok   kv-slid-s293-straddle-pb37-i8: 0 diffs
+  ok   ring-slid-s293-straddle-pb37-i8: 0 diffs
+  ok   tcv3-slid-s293-straddle-pb37-i8: 0 diffs
+  ok   kv-slid-s1024-wrap-disc-i8: 0 diffs
+  ok   ring-slid-s1024-wrap-disc-i8: 0 diffs
+  ok   tcv3-slid-s1024-wrap-disc-i8: 0 diffs
+  ok   kv-glob-s293-straddle-pb37-f16: 0 diffs
+  ok   ring-glob-s293-straddle-pb37-f16: 0 diffs
+  ok   tcv3-glob-s293-straddle-pb37-f16: 0 diffs
+  ok   kv-glob-s1024-lpt-disc-i8: 0 diffs
+  ok   ring-glob-s1024-lpt-disc-i8: 0 diffs
+  ok   tcv3-glob-s1024-lpt-disc-i8: 0 diffs
+  ok   kv-glob-s1024-pb1024-disc-i8: 0 diffs
+  ok   ring-glob-s1024-pb1024-disc-i8: 0 diffs
+  ok   tcv3-glob-s1024-pb1024-disc-i8: 0 diffs
+prefill 0-bit mix_evict/norm_2304/loop_prep_4w + norm_x + loopgate_mt + router_fused
+  ok   mix-norm S=64 hc=0: 0 diffs
+  ok   mix-norm S=64 hc=0: 0 diffs
+  ok   mix3-norm S=64 hc=0: 0 diffs
+  ok   mix3-norm S=64 hc=0: 0 diffs
+  ok   mix3-norm S=64 hc=0: 0 diffs
+  ok   norm-multi-r S=64 hc=0: 0 diffs
+  ok   norm-multi-r S=64 hc=0: 0 diffs
+  ok   norm-multi-r S=64 hc=0: 0 diffs
+  ok   mix-norm S=64 hc=2: 0 diffs
+  ok   mix-norm S=64 hc=2: 0 diffs
+  ok   mix3-norm S=64 hc=2: 0 diffs
+  ok   mix3-norm S=64 hc=2: 0 diffs
+  ok   mix3-norm S=64 hc=2: 0 diffs
+  ok   norm-multi-r S=64 hc=2: 0 diffs
+  ok   norm-multi-r S=64 hc=2: 0 diffs
+  ok   norm-multi-r S=64 hc=2: 0 diffs
+  ok   loop-prep-swap S=64: 0 diffs
+  ok   loop-prep-swap S=64: 0 diffs
+  ok   loop-prep-swap S=64: 0 diffs
+  ok   mix-norm S=293 hc=0: 0 diffs
+  ok   mix-norm S=293 hc=0: 0 diffs
+  ok   mix3-norm S=293 hc=0: 0 diffs
+  ok   mix3-norm S=293 hc=0: 0 diffs
+  ok   mix3-norm S=293 hc=0: 0 diffs
+  ok   norm-multi-r S=293 hc=0: 0 diffs
+  ok   norm-multi-r S=293 hc=0: 0 diffs
+  ok   norm-multi-r S=293 hc=0: 0 diffs
+  ok   mix-norm S=293 hc=2: 0 diffs
+  ok   mix-norm S=293 hc=2: 0 diffs
+  ok   mix3-norm S=293 hc=2: 0 diffs
+  ok   mix3-norm S=293 hc=2: 0 diffs
+  ok   mix3-norm S=293 hc=2: 0 diffs
+  ok   norm-multi-r S=293 hc=2: 0 diffs
+  ok   norm-multi-r S=293 hc=2: 0 diffs
+  ok   norm-multi-r S=293 hc=2: 0 diffs
+  ok   loop-prep-swap S=293: 0 diffs
+  ok   loop-prep-swap S=293: 0 diffs
+  ok   loop-prep-swap S=293: 0 diffs
+  ok   mix-norm S=1024 hc=0: 0 diffs
+  ok   mix-norm S=1024 hc=0: 0 diffs
+  ok   mix3-norm S=1024 hc=0: 0 diffs
+  ok   mix3-norm S=1024 hc=0: 0 diffs
+  ok   mix3-norm S=1024 hc=0: 0 diffs
+  ok   norm-multi-r S=1024 hc=0: 0 diffs
+  ok   norm-multi-r S=1024 hc=0: 0 diffs
+  ok   norm-multi-r S=1024 hc=0: 0 diffs
+  ok   mix-norm S=1024 hc=2: 0 diffs
+  ok   mix-norm S=1024 hc=2: 0 diffs
+  ok   mix3-norm S=1024 hc=2: 0 diffs
+  ok   mix3-norm S=1024 hc=2: 0 diffs
+  ok   mix3-norm S=1024 hc=2: 0 diffs
+  ok   norm-multi-r S=1024 hc=2: 0 diffs
+  ok   norm-multi-r S=1024 hc=2: 0 diffs
+  ok   norm-multi-r S=1024 hc=2: 0 diffs
+  ok   loop-prep-swap S=1024: 0 diffs
+  ok   loop-prep-swap S=1024: 0 diffs
+  ok   loop-prep-swap S=1024: 0 diffs
+  ok   gemm-norm-sink S=64: 0 diffs
+  ok   gemm-norm-wp S=64: 0 diffs
+  ok   gemm-mt-router S=64: 0 diffs
+  ok   router-fused S=64: 0 cnt diffs
+  ok   loopgate-3g S=64: 0 diffs
+  ok   loopgate-3g S=64: 0 diffs
+  ok   loopgate-3g S=64: 0 diffs
+  ok   gemm-norm-sink S=512: 0 diffs
+  ok   gemm-norm-wp S=512: 0 diffs
+  ok   gemm-mt-router S=512: 0 diffs
+  ok   router-fused S=512: 0 cnt diffs
+  ok   loopgate-3g S=512: 0 diffs
+  ok   loopgate-3g S=512: 0 diffs
+  ok   loopgate-3g S=512: 0 diffs
+  ok   gemm-norm-sink S=1024: 0 diffs
+  ok   gemm-norm-wp S=1024: 0 diffs
+  ok   gemm-mt-router S=1024: 0 diffs
+  ok   router-fused S=1024: 0 cnt diffs
+  ok   loopgate-3g S=1024: 0 diffs
+  ok   loopgate-3g S=1024: 0 diffs
+  ok   loopgate-3g S=1024: 0 diffs
+prefill 0-bit sconv_ck4 + route_place_win + vm_scatter_sconv3_2s
+  ok   sconv-ck4-y S=64 post=1: 0 diffs
+  ok   sconv-ck4-ring S=64 post=1: 0 diffs
+  ok   sconv-ck4-y S=64 post=2: 0 diffs
+  ok   sconv-ck4-ring S=64 post=2: 0 diffs
+  ok   sconv-ck4-blk S=64: 0 diffs
+  ok   sconv-ck4-y S=512 post=1: 0 diffs
+  ok   sconv-ck4-ring S=512 post=1: 0 diffs
+  ok   sconv-ck4-y S=512 post=2: 0 diffs
+  ok   sconv-ck4-ring S=512 post=2: 0 diffs
+  ok   sconv-ck4-blk S=512: 0 diffs
+  ok   sconv-ck4-y S=1024 post=1: 0 diffs
+  ok   sconv-ck4-ring S=1024 post=1: 0 diffs
+  ok   sconv-ck4-y S=1024 post=2: 0 diffs
+  ok   sconv-ck4-ring S=1024 post=2: 0 diffs
+  ok   sconv-ck4-blk S=1024: 0 diffs
+  ok   route-place-win: 0 cnt diffs
+  ok   vm-scatter-sconv3-2s-x: 0 diffs
+  ok   vm-scatter-sconv3-2s-ring: 0 diffs
+prefill 0-bit tc_f16_coal_i8 + nvfp4_rows64_0spill + lg_down_3g
+  ok   nvfp4-rows64-single128: 0 diffs
+  ok   q8imma-rows64-single128: 0 diffs
+  ok   lg-lz S=293 sep=0: 0 diffs
+  ok   lg-yq S=293 sep=0: 0 diffs
+  ok   lg-yk S=293 sep=0: 0 diffs
+  ok   lg-yv S=293 sep=0: 0 diffs
+  ok   lg-lz S=293 sep=1: 0 diffs
+  ok   lg-yq S=293 sep=1: 0 diffs
+  ok   lg-yk S=293 sep=1: 0 diffs
+  ok   lg-yv S=293 sep=1: 0 diffs
+  ok   lg-lz S=1024 sep=0: 0 diffs
+  ok   lg-yq S=1024 sep=0: 0 diffs
+  ok   lg-yk S=1024 sep=0: 0 diffs
+  ok   lg-yv S=1024 sep=0: 0 diffs
+  ok   lg-lz S=1024 sep=1: 0 diffs
+  ok   lg-yq S=1024 sep=1: 0 diffs
+  ok   lg-yk S=1024 sep=1: 0 diffs
+  ok   lg-yv S=1024 sep=1: 0 diffs
+prefill 0-bit 5mat_128 + head_s1_nc12
+  ok   5mat-v2-q S=512: 0 diffs
+  ok   5mat-v2-kv S=512: 0 diffs
+  ok   5mat-v2-r-sk S=512: 0 diffs
+  ok   5mat-v2-ag S=512: 0 diffs
+  ok   5mat-v2-prei8-q S=512: 0 diffs
+  ok   5mat-v2-prei8-r S=512: 0 diffs
+  ok   5mat-v2-q S=1024: 0 diffs
+  ok   5mat-v2-kv S=1024: 0 diffs
+  ok   5mat-v2-r-sk S=1024: 0 diffs
+  ok   5mat-v2-ag S=1024: 0 diffs
+  ok   5mat-v2-prei8-q S=1024: 0 diffs
+  ok   5mat-v2-prei8-r S=1024: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 0 cap 1600 ext 1024 sink 1: 0 diffs
+  ok   relattn-bits S 1 pos 1500 win 1024 cap 1024 ext 1024 sink 1: 0 diffs
+cuda-inkc-check: all passed

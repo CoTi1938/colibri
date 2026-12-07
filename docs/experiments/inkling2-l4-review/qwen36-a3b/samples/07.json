@@ -1,0 +1,102 @@
+{
+  "workload": "16,384",
+  "source_samples_sha256": "493511dea08bf9f6dded16e969fd3669549e3bf895672b4b903bff37a0de1e46",
+  "runs": [
+    {
+      "arm": "A",
+      "block": "ABBA",
+      "position": 0,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4681633336,
+      "generation_end_ns": 6556375136,
+      "read_tok_s": 3499.6333168625574,
+      "gen_tok_s": 67.74266194950152,
+      "source_response_sha256": "8a573cd356896722c08be5a0e462d8d0efb5dc4bd9f42ea8312aa72b31b89576"
+    },
+    {
+      "arm": "B",
+      "block": "ABBA",
+      "position": 1,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4676310464,
+      "generation_end_ns": 6552553023,
+      "read_tok_s": 3503.61682059611,
+      "gen_tok_s": 67.68847630643688,
+      "source_response_sha256": "143ff75a051da0b28ccbab8ee470330c233efde60327109c81fcbf0f797b8976"
+    },
+    {
+      "arm": "B",
+      "block": "ABBA",
+      "position": 2,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4691005711,
+      "generation_end_ns": 6572431311,
+      "read_tok_s": 3492.641239293516,
+      "gen_tok_s": 67.50200486269561,
+      "source_response_sha256": "c3d6c13bd78dbeeeab477568890af0e6be8566c0c90c5daeec9749791185be79"
+    },
+    {
+      "arm": "A",
+      "block": "ABBA",
+      "position": 3,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4743119742,
+      "generation_end_ns": 6627577816,
+      "read_tok_s": 3454.2665779488557,
+      "gen_tok_s": 67.39338049077763,
+      "source_response_sha256": "daf48d964b21be26204ada2700b7883f8521ada8359f225ecda9bc6c99a6291c"
+    },
+    {
+      "arm": "B",
+      "block": "BAAB",
+      "position": 0,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4736323331,
+      "generation_end_ns": 6624241978,
+      "read_tok_s": 3459.2232951589426,
+      "gen_tok_s": 67.2698477775033,
+      "source_response_sha256": "2ca98072abc9d558db185fcc797b27f8d17fbbfa1b41323d0c629e054decad18"
+    },
+    {
+      "arm": "A",
+      "block": "BAAB",
+      "position": 1,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4807413603,
+      "generation_end_ns": 6697008009,
+      "read_tok_s": 3408.069567755891,
+      "gen_tok_s": 67.21019050264907,
+      "source_response_sha256": "04112e4747e9a1bff49b0e592f40b2c4b784f9eed6d41b3ed6c6390a94658d85"
+    },
+    {
+      "arm": "A",
+      "block": "BAAB",
+      "position": 2,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4788047659,
+      "generation_end_ns": 6675787124,
+      "read_tok_s": 3421.8539928697896,
+      "gen_tok_s": 67.27623295198737,
+      "source_response_sha256": "0ae1d207d5e04587ab8a53dc569acb8b053f231ef4da3c46988f0f7cd2fd07f1"
+    },
+    {
+      "arm": "B",
+      "block": "BAAB",
+      "position": 3,
+      "prompt_tokens": 16384,
+      "generated_tokens": 128,
+      "first_token_ns": 4767719695,
+      "generation_end_ns": 6656704170,
+      "read_tok_s": 3436.4436351369854,
+      "gen_tok_s": 67.23189188730628,
+      "source_response_sha256": "fb2a8299043732bfcebf157dc8f63cf796366e4a7d2dcb1ee8e249acf3983152"
+    }
+  ]
+}

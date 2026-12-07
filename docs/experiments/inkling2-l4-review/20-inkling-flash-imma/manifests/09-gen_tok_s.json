@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "hypothesis": "Enable FLASH and IMMA together (no attribution to either alone)",
+  "commit": "75024ed15352743c44a160425e8da58286871ec0",
+  "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf:e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz; 12 logical CPUs",
+    "ram": "MemTotal:       55530568 kB",
+    "storage": "overlay overlay /",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39; libc ('glibc', '2.39'); gcc 13.3.0; nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "gpu": "NVIDIA L4",
+    "sm": "8.9",
+    "vram": "23034",
+    "power_w": "72.00",
+    "driver": "580.82.07"
+  },
+  "warmup_runs": 1,
+  "command": "env COLI_CUDA=1 COLI_CUDA_INK2_PREFILL_FLASH_ATTN=0 COLI_CUDA_INK2_PREFILL_IMMA=0 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 CTX_MAX=933 INK2_MTP=0 KV_SLOTS=1 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" USAGE_SAVE=0 \"$CANDIDATE_BIN\"/inkling vs env COLI_CUDA=1 COLI_CUDA_INK2_PREFILL_FLASH_ATTN=1 COLI_CUDA_INK2_PREFILL_IMMA=1 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 CTX_MAX=933 INK2_MTP=0 KV_SLOTS=1 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" USAGE_SAVE=0 \"$CANDIDATE_BIN\"/inkling; stdin: SUBMIT in the order of the recorded group",
+  "build_command": "make -C c -j4 CUDA=1 CUDA_ARCH=sm_89 inkling",
+  "order": [
+    "ABCCBA",
+    "BCAACB"
+  ],
+  "prompt_hash": "99c9bc3f0eabc9d76eb25a695761b0f20c4c669488affe99ccc2129c7a23c8d5",
+  "changed_variables": [
+    "prefill_pair"
+  ],
+  "baseline": {
+    "config": {
+      "build": "75024ed15352743c44a160425e8da58286871ec0",
+      "prefill_pair": "off",
+      "ctx": 933,
+      "request": 57,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        50.40653405283032,
+        50.3697874107054,
+        50.34796983400668,
+        49.65084937548435
+      ]
+    },
+    "median_tok_s": 50.358878622356045,
+    "runtime_switches": {
+      "COLI_CUDA_INK2_PREFILL_FLASH_ATTN": "0",
+      "COLI_CUDA_INK2_PREFILL_IMMA": "0"
+    },
+    "binary_sha256": "7973c48c08294c8898e8de7e39594fa42d3040f016adeb843e70b97bc219ce15",
+    "quality": {
+      "method": "A/B: all FP32 logits and text; all timed texts match own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/09.json",
+      "sha256": "0eb63a5f21bfb9b48f0dd91f26eeb7c643072cb080347bf795e192a6bd790f7d"
+    }
+  },
+  "trial": {
+    "config": {
+      "build": "75024ed15352743c44a160425e8da58286871ec0",
+      "prefill_pair": "on",
+      "ctx": 933,
+      "request": 57,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        50.48835801935152,
+        50.35413089140544,
+        50.25965867346479,
+        49.43228569056906
+      ]
+    },
+    "median_tok_s": 50.306894782435116,
+    "runtime_switches": {
+      "COLI_CUDA_INK2_PREFILL_FLASH_ATTN": "1",
+      "COLI_CUDA_INK2_PREFILL_IMMA": "1"
+    },
+    "binary_sha256": "7973c48c08294c8898e8de7e39594fa42d3040f016adeb843e70b97bc219ce15",
+    "quality": {
+      "method": "A/B: all FP32 logits and text; all timed texts match own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/09.json",
+      "sha256": "0eb63a5f21bfb9b48f0dd91f26eeb7c643072cb080347bf795e192a6bd790f7d"
+    }
+  },
+  "metric": "gen_tok_s",
+  "outcome": "regression",
+  "source_manifest_sha256": "6e4d3700c13e548c92fecdf0402cd8c0f5b81dad646459daedb2b5498c0e6ab6",
+  "workload": "Chat 1",
+  "command_note": "Portable path substitutions; SUBMIT payloads are private. Public samples retain counts, timestamps and hashes."
+}

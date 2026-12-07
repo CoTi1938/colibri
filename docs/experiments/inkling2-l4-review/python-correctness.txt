@@ -1,0 +1,7 @@
+Python check repair — separate from the Inkling CUDA series
+
+Historical candidate: 75024ed15352743c44a160425e8da58286871ec0. The Linux make check on this revision remains a failure: 3,972 Python tests, 11 failures, 15 errors and 549 skips. It is not replaced by a later passing receipt.
+
+Historical fix: 47671102bd445bae255a1e5dcda87ccddaa2f61b. On the same Linux machine make check returned 0: 4,024 Python tests, 553 skipped, no failures or errors. The 11 previously masked modules loaded 63 real tests instead of 11 discovery-error placeholders. The full Mac check on the fix returned 0: 3,789 tests, 718 skipped. Of the 26 initial issues, 25 were also reproduced on dev c8c28186. The Xet case failed in the candidate’s full suite, not in isolation. No claim that the full dev suite was run.
+
+Review packaging: 16ab18bd562961552388bb53d6888d4a9cb001f0 on 34321d36. The original three Python diffs were reproduced unchanged. On the Mac, the affected download, memory planner, doctor, Qwen image CLI and cgroup suites ran 236 tests, 65 skipped, no failures. This is not a full Linux qualification of the review tip. Production cgroup detection was not relaxed.

@@ -1,8 +1,20 @@
 # CoTi1938’s inference work in colibri
 
-I contribute to colibri, Vincenzo Fornaro’s C inference engine for mixture-of-experts models, by directing AI coding agents under strict hardware benchmarks and numerical verification. **All [65 of my pull requests](UPSTREAM-PRS.md) are in upstream `main`.** The first 45 were included by [v2.2.0](https://github.com/JustVugg/colibri/pull/2965). The other 20 make up the eight-GPU CUDA series: they were integrated on `dev` in [#3064](https://github.com/JustVugg/colibri/pull/3064) and reached `main` in the [2.3.0 merge, #3018](https://github.com/JustVugg/colibri/pull/3018).
+I contribute to colibri, Vincenzo Fornaro’s C inference engine for mixture-of-experts models, by directing AI coding agents under strict hardware benchmarks and numerical verification. **The [65 upstream contributions listed here](UPSTREAM-PRS.md) are in `main`.** The first 45 were included by [v2.2.0](https://github.com/JustVugg/colibri/pull/2965). The other 20 make up the eight-GPU CUDA series: they were integrated on `dev` in [#3064](https://github.com/JustVugg/colibri/pull/3064) and reached `main` in the [2.3.0 merge, #3018](https://github.com/JustVugg/colibri/pull/3018).
 
 [Eight-GPU measurements](#results-by-gpu) · [20 CUDA PRs and their benchmarks](#cuda-pull-requests-in-order) · [Metal on an 8 GB M1](#qwen36-on-apple-silicon) · [More upstream contributions](#more-work-in-upstream-main)
+
+## New for review: Inkling-2 Mini on NVIDIA L4
+
+**[Results and correctness — start here](docs/experiments/inkling2-l4-review/README.md)** · [CUDA test inventory](docs/experiments/inkling2-l4-review/cuda-tests.md) · [Review PRs](docs/experiments/inkling2-l4-review/pull-requests.md)
+
+| Configuration | Measurements on the L4 | Correctness |
+|---|---|---|
+| Inkling Mini, Flash and IMMA off | [Dev vs full branch · 17 workloads](docs/experiments/inkling2-l4-review/19-inkling-exact/base.md) | [17 texts and 2,103 FP32 vectors matched dev](docs/experiments/inkling2-l4-review/19-inkling-exact/correctness.txt) |
+| Inkling Mini, Flash and IMMA on | [Dev vs full branch, and on vs off](docs/experiments/inkling2-l4-review/20-inkling-flash-imma/base.md) | [Changed outputs, numerical tolerances and CUPTI](docs/experiments/inkling2-l4-review/20-inkling-flash-imma/correctness.txt) |
+| Qwen3.6-35B-A3B on the same code changes | [Dev vs full branch · 17 workloads](docs/experiments/inkling2-l4-review/qwen36-a3b/base.md) | [17 texts and 1,650 FP32 vectors matched dev](docs/experiments/inkling2-l4-review/qwen36-a3b/correctness.txt) |
+
+Turning Flash and IMMA on together increased median prompt throughput by **33% vs the same build with both off**, not vs dev. The workload reports link the samples, manifests and test limits. This is a **fork-only review**, separate from the merged work below.
 
 ## CUDA on eight NVIDIA GPUs
 

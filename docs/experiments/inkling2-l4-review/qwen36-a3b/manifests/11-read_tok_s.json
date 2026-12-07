@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "hypothesis": "Change build only: shared CUDA code, qwen36.c itself is unchanged",
+  "commit": "75024ed15352743c44a160425e8da58286871ec0",
+  "model": "Kreuzzelg/qwen36-35b-a3b-colibri-i4-gs64@c619aa594ad1e70af82168fb6b4878427896e21c",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz; 12 logical CPUs",
+    "ram": "MemTotal:       55530568 kB",
+    "storage": "overlay overlay /",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39; libc ('glibc', '2.39'); gcc 13.3.0; nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "gpu": "NVIDIA L4",
+    "sm": "8.9",
+    "vram": "23034",
+    "power_w": "72.00",
+    "driver": "580.82.07"
+  },
+  "warmup_runs": 1,
+  "command": "env COLI_CUDA=1 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 KV_SLOTS=1 Q36_MAXT=4335 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" \"$DEV_BIN\"/qwen36 vs env COLI_CUDA=1 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 KV_SLOTS=1 Q36_MAXT=4335 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" \"$CANDIDATE_BIN\"/qwen36; stdin: SUBMIT in the order of the recorded group",
+  "build_command": "make -C c -j4 CUDA=1 CUDA_ARCH=sm_89 qwen36",
+  "order": [
+    "ABBA",
+    "BAAB"
+  ],
+  "prompt_hash": "7a9c096ba31e9cb65f3103fcd06142f184b818fa493e3ff1aa2ebf4fc4271e9a",
+  "changed_variables": [
+    "build"
+  ],
+  "baseline": {
+    "config": {
+      "build": "c8c281865b6c3cacb289fa470755c3083d45e8db",
+      "ctx": 4335,
+      "request": 87,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        3445.4955441749357,
+        3426.4443173817226,
+        3412.156230681617,
+        3412.78578486798
+      ]
+    },
+    "median_tok_s": 3419.6150511248516,
+    "binary_sha256": "6b3ec7ea338cd15bf65c3ae7f6f8434e3c2ea0804112b7a6a7314078b5e9eb5c",
+    "quality": {
+      "method": "All FP32 logits and text match dev in a separate observer run; every timed text matches its own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/11.json",
+      "sha256": "082dc443f971e0540d0ad208cad3323cf1d2eeab176fafb09ca49747594f169b"
+    }
+  },
+  "trial": {
+    "config": {
+      "build": "75024ed15352743c44a160425e8da58286871ec0",
+      "ctx": 4335,
+      "request": 87,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        3555.3204416716667,
+        3538.330491832386,
+        3534.2088483263065,
+        3501.7703415112655
+      ]
+    },
+    "median_tok_s": 3536.2696700793463,
+    "binary_sha256": "8a756d57450e31e14812203a0382694df19cf135893fe737e2b40384c0147dc6",
+    "quality": {
+      "method": "All FP32 logits and text match dev in a separate observer run; every timed text matches its own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/11.json",
+      "sha256": "082dc443f971e0540d0ad208cad3323cf1d2eeab176fafb09ca49747594f169b"
+    }
+  },
+  "metric": "read_tok_s",
+  "outcome": "improvement",
+  "source_manifest_sha256": "0969218000f0afdc2169cb4a9da4ed6b8c142f997bc8ad37b503d3514bce56a8",
+  "workload": "Chat 3",
+  "command_note": "Portable path substitutions; SUBMIT payloads are private. Public samples retain counts, timestamps and hashes."
+}

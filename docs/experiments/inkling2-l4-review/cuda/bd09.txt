@@ -1,0 +1,9 @@
+PR 09 · 626a4327 (previous tip on dev 4ef6dc7c); NVIDIA L4
+Original full log SHA-256: a39c00192e4cd6b7a3fb551ff6b0cf9ad4a888cec2dad633d5f474d54985c615
+Selected runtime results (compilation and common suite omitted):
+
+  ok nvfp4-2stream persistent hcgp[8]: 0 diffs
+nvfp4-bits: all 0 diffs
+the batched launch checked bit for bit on 106 shapes
+OK
+[run rc=0 171s]

@@ -1,0 +1,36 @@
+PR 15 · a1cc0416 (previous tip on dev 4ef6dc7c); NVIDIA L4
+Original full log SHA-256: 7dc4d6b40ae66eb2106d52410c4479821d658a78a66c64d89e2d5b29d24e441d
+Selected runtime results (compilation and common suite omitted):
+
+  ok nvfp4-2stream persistent hcgp[8]: 0 diffs
+nvfp4-bits: all 0 diffs
+  ok router scratch layouts
+  ok router rank path=0 ties=0
+  ok router rank path=1 ties=0
+  ok router rank path=2 ties=0
+  ok router rank path=0 ties=1
+  ok router rank path=1 ties=1
+  ok router rank path=2 ties=1
+  ok ink2-pf-moe nvfp4-S64-fma1  : 0 diffs
+  ok ink2-pf-moe nvfp4-S512-fma1 : 0 diffs
+  ok ink2-pf-moe nvfp4-S1024-fma1: 0 diffs
+  ok ink2-pf-moe nvfp4-S64-fma0  : 0 diffs
+  ok ink2-pf-moe nvfp4-device-route-scales: 0 diffs
+  ok ink2-pf-moe q8_0-S64-fma1   : 0 diffs
+  ok ink2-pf-moe q8_0-S512-fma1  : 0 diffs
+  ok ink2-pf-moe q8_0-S1024-fma1 : 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S=  64: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S=  64: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S=  64: 0 diffs
+  ok ink2-persist-scr f32t_gemm S=64: 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S= 512: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S= 512: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S= 512: 0 diffs
+  ok ink2-persist-scr f32t_gemm S=512: 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S=1024: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S=1024: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S=1024: 0 diffs
+ink2-pf-moe: all 0 diffs
+the batched launch checked bit for bit on 106 shapes
+OK
+[run rc=0 171s]

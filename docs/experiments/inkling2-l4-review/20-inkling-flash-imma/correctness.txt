@@ -1,0 +1,9 @@
+Inkling-2 Mini · Flash and IMMA on — correctness on NVIDIA L4
+
+Full branch 75024ed15352743c44a160425e8da58286871ec0 vs dev c8c281865b6c3cacb289fa470755c3083d45e8db: enabling the approximate paths changes logits and can change generated text. No claim of FP32 identity to dev or rigorous language-quality evaluation. Timed outputs were checked against their own warm-up, not required to match the opposite arm.
+
+On the full branch, the dedicated CUDA suite passed. For the six PR 20 sections: 149 ok lines including 30 tolerance comparisons; repeated computations checked for determinism. Flash BF16/FP16 attention and INT8 products were compared with reference kernels under their numerical tolerances. The per-case errors, thresholds and exact comparisons are preserved in ../cuda/inkling-kernels.txt. No second run of this suite on the rebased PR tip.
+
+Isolated P5: 4ac679ea730bc1f02b25493d7710aacf1e8a79b6 vs ef27cab33b524c7ca27ba4227bd021362881d475. Both options on; 128 FP32 vectors matched exactly and CUPTI recorded 48 FP16 prefill launches on each build. This validates the last staging change, not the equivalence of Flash or IMMA to dev.
+
+17 texts and 2,103 identical logit vectors belong to the both-OFF control: see ../19-inkling-exact/correctness.txt. See ../cuda-tests.md for the complete GPU inventory and known failures.

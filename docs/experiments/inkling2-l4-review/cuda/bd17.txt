@@ -1,0 +1,56 @@
+PR 17 · 001a446a (previous tip on dev 4ef6dc7c); NVIDIA L4
+Original full log SHA-256: 7d87a54df2269389701509105c9e4f4076d75d42352b392aa3c9ac5e2f520ae4
+Selected runtime results (compilation and common suite omitted):
+
+  ok nvfp4-2stream persistent hcgp[8]: 0 diffs
+nvfp4-bits: all 0 diffs
+  ok router scratch layouts
+  ok router rank path=0 ties=0
+  ok router rank path=1 ties=0
+  ok router rank path=2 ties=0
+  ok router rank path=0 ties=1
+  ok router rank path=1 ties=1
+  ok router rank path=2 ties=1
+  ok ink2-pf-moe nvfp4-S64-fma1  : 0 diffs
+  ok ink2-pf-moe nvfp4-S512-fma1 : 0 diffs
+  ok ink2-pf-moe nvfp4-S1024-fma1: 0 diffs
+  ok ink2-pf-moe nvfp4-S64-fma0  : 0 diffs
+  ok ink2-pf-moe nvfp4-device-route-scales: 0 diffs
+  ok ink2-pf-moe q8_0-S64-fma1   : 0 diffs
+  ok ink2-pf-moe q8_0-S512-fma1  : 0 diffs
+  ok ink2-pf-moe q8_0-S1024-fma1 : 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S=  64: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S=  64: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S=  64: 0 diffs
+  ok ink2-persist-scr f32t_gemm S=64: 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S= 512: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S= 512: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S= 512: 0 diffs
+  ok ink2-persist-scr f32t_gemm S=512: 0 diffs
+  ok ink2-persist-scr hcm_gemm R_384  S=1024: 0 diffs
+  ok ink2-persist-scr hcm_gemm O_2304 S=1024: 0 diffs
+  ok ink2-persist-scr hcm_gemm Q_3072 S=1024: 0 diffs
+ink2-pf-moe: all 0 diffs
+  ok bdi_ue4m3h_pair             : 65536/65536 pairs, 0 diffs
+  ok bdi_km4_fast<0/4>           : 131072/131072 cases, 0 diffs
+  ok bdx_quant_q8_warp nr=1 I=3072: 0 diffs (incl. 0/-0/sub/huge/NaN)
+  ok bdx_quant_q8_warp nr=3 I=2304: 0 diffs (incl. 0/-0/sub/huge/NaN)
+  ok f32-gemv 2304x24 S=1        : 0 diffs
+  ok f32-gemv 2304x32 S=1        : 0 diffs
+  ok f32-gemv 2304x128 S=1       : 0 diffs
+  ok f32-gemv 4608x64 S=1        : 0 diffs
+  ok f32-gemv 4608x64 S=4        : 0 diffs
+  ok f32-gemv 1024x64 S=1        : 0 diffs
+  ok q8-s1 3072x2304             : 0 diffs
+  ok q8-s1 2304x4099             : 0 diffs
+  ok q8-s1 2304x3072             : 0 diffs
+  ok q8-5mat sep=0               : 0 diffs
+  ok q8-5mat sep=1               : 0 diffs
+  ok moe-s1-preq nvfp4           : 0 diffs (exact-sized ex.d)
+  ok moe-s1-cp nvfp4 (K=8)       : 0 diffs
+  ok moe-s1-preq q8_0            : 0 diffs (exact-sized ex.d)
+  ok moe-s1-cp q8_0 (K=8)        : 0 diffs
+ink2-dec-s1: all 0 diffs
+the batched launch checked bit for bit on 106 shapes
+OK
+[run rc=0 172s]

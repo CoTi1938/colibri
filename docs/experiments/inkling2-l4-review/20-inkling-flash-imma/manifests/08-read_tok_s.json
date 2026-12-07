@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "hypothesis": "Enable FLASH and IMMA together (no attribution to either alone)",
+  "commit": "75024ed15352743c44a160425e8da58286871ec0",
+  "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf:e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz; 12 logical CPUs",
+    "ram": "MemTotal:       55530568 kB",
+    "storage": "overlay overlay /",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39; libc ('glibc', '2.39'); gcc 13.3.0; nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "gpu": "NVIDIA L4",
+    "sm": "8.9",
+    "vram": "23034",
+    "power_w": "72.00",
+    "driver": "580.82.07"
+  },
+  "warmup_runs": 1,
+  "command": "env COLI_CUDA=1 COLI_CUDA_INK2_PREFILL_FLASH_ATTN=0 COLI_CUDA_INK2_PREFILL_IMMA=0 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 CTX_MAX=32896 INK2_MTP=0 KV_SLOTS=1 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" USAGE_SAVE=0 \"$CANDIDATE_BIN\"/inkling vs env COLI_CUDA=1 COLI_CUDA_INK2_PREFILL_FLASH_ATTN=1 COLI_CUDA_INK2_PREFILL_IMMA=1 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 CTX_MAX=32896 INK2_MTP=0 KV_SLOTS=1 SEED=1 SERVE=1 SNAP=\"$MODEL_DIR\" USAGE_SAVE=0 \"$CANDIDATE_BIN\"/inkling; stdin: SUBMIT in the order of the recorded group",
+  "build_command": "make -C c -j4 CUDA=1 CUDA_ARCH=sm_89 inkling",
+  "order": [
+    "ABCCBA",
+    "BCAACB"
+  ],
+  "prompt_hash": "64dfa6263227ff28ab65af66caa223ef55fd6264250e670b80a514495aa669c3",
+  "changed_variables": [
+    "prefill_pair"
+  ],
+  "baseline": {
+    "config": {
+      "build": "75024ed15352743c44a160425e8da58286871ec0",
+      "prefill_pair": "off",
+      "ctx": 32896,
+      "request": 128,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        1839.7441542679012,
+        1817.4306352676876,
+        1840.8940432302627,
+        1830.0016937635185
+      ]
+    },
+    "median_tok_s": 1834.87292401571,
+    "runtime_switches": {
+      "COLI_CUDA_INK2_PREFILL_FLASH_ATTN": "0",
+      "COLI_CUDA_INK2_PREFILL_IMMA": "0"
+    },
+    "binary_sha256": "7973c48c08294c8898e8de7e39594fa42d3040f016adeb843e70b97bc219ce15",
+    "quality": {
+      "method": "A/B: all FP32 logits and text; all timed texts match own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/08.json",
+      "sha256": "e6fb4326d43a367cc0b6626a3e9a180fb42fe3c9ff303492563b3b377e72fc41"
+    }
+  },
+  "trial": {
+    "config": {
+      "build": "75024ed15352743c44a160425e8da58286871ec0",
+      "prefill_pair": "on",
+      "ctx": 32896,
+      "request": 128,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        3225.689642746795,
+        3217.420579193478,
+        3222.7935662851164,
+        3270.3320638060554
+      ]
+    },
+    "median_tok_s": 3224.2416045159557,
+    "runtime_switches": {
+      "COLI_CUDA_INK2_PREFILL_FLASH_ATTN": "1",
+      "COLI_CUDA_INK2_PREFILL_IMMA": "1"
+    },
+    "binary_sha256": "7973c48c08294c8898e8de7e39594fa42d3040f016adeb843e70b97bc219ce15",
+    "quality": {
+      "method": "A/B: all FP32 logits and text; all timed texts match own warm-up. Not an LLM quality score.",
+      "passed": true
+    },
+    "evidence": {
+      "uri": "../samples/08.json",
+      "sha256": "e6fb4326d43a367cc0b6626a3e9a180fb42fe3c9ff303492563b3b377e72fc41"
+    }
+  },
+  "metric": "read_tok_s",
+  "outcome": "improvement",
+  "source_manifest_sha256": "18ba57b01308824bf0e5b44e5f1ef3e00db63e3f665c7c6adf97e26878aa2381",
+  "workload": "32,768",
+  "command_note": "Portable path substitutions; SUBMIT payloads are private. Public samples retain counts, timestamps and hashes."
+}
