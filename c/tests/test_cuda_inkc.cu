@@ -1162,6 +1162,30 @@ static void test_pf_proj_bits(void) {
         CcBuf *ykv0 = L4->buf((vs_off + (size_t)maxS * O5[2]) * 4, CC_DEV), *ykv1 = L4->buf((vs_off + (size_t)maxS * O5[2]) * 4, CC_DEV);
         CcBuf *yr0 = L4->buf((size_t)maxS * O5[3] * 4, CC_DEV), *yr1 = L4->buf((size_t)maxS * O5[3] * 4, CC_DEV);
         CcBuf *yg0 = L4->buf((size_t)maxS * O5[4] * 4, CC_DEV), *yg1 = L4->buf((size_t)maxS * O5[4] * 4, CC_DEV);
+        /* Engine entry, not the raw fused op. At 512 the Server Edition's five split-K
+         * workspaces exceed the cap, while each single projection fits. Check every
+         * output against standalone matmuls for shared and separate normalized inputs. */
+        {
+            const int S = 512;
+            const size_t nh = (size_t)S * D;
+            CcBuf *hqk = L4->buf(2 * nh * sizeof(uint16_t), CC_DEV), *hv = L4->buf(nh * sizeof(uint16_t), CC_DEV);
+            for (int sep : {0, 1}) {
+                int ok = hqk && hv && L4->begin() && L4->ink2_f32_to_f16(bx0, hqk, 0, nh) &&
+                         (!sep || (L4->ink2_f32_to_f16(bx1, hqk, nh, nh) && L4->ink2_f32_to_f16(bx2, hv, 0, nh))) &&
+                         L4->matmul(t5[0], bx0, 0, yq0, 0, S) && L4->matmul(t5[1], sep ? bx1 : bx0, 0, ykv0, 0, S) &&
+                         L4->matmul(t5[2], sep ? bx2 : bx0, 0, ykv0, vs_off, S) && L4->matmul(t5[3], bx0, 0, yr0, 0, S) &&
+                         L4->matmul(t5[4], bx0, 0, yg0, 0, S) && L4->submit(1);
+                ok = ok && L4->begin() && cc_ink2_qkrvag_f16x_pf(t5[0], t5[1], t5[2], t5[3], t5[4], hqk, 0,
+                        sep ? hqk : NULL, nh, sep ? hv : NULL, 0, yq1, ykv1, vs_off, yr1, yg1, S) == 1 && L4->submit(1);
+                CcBuf *ref[] = {yq0, ykv0, ykv0, yr0, yg0}, *out[] = {yq1, ykv1, ykv1, yr1, yg1};
+                for (int j = 0; j < 5; j++) {
+                    char w[64]; snprintf(w, sizeof w, "f16x-dispatch-512 output=%d sep=%d", j, sep);
+                    size_t off = j == 2 ? vs_off : 0, n = (size_t)S * O5[j];
+                    check_bits(down(ref[j], off, n), down(out[j], off, n), ok, w);
+                }
+            }
+            L4->free(hqk); L4->free(hv);
+        }
         for (int S : {9, 17, 63, 64, 131, 293, 512, 1024}) {
             /* At S=17 also cover every two-distinct-input alias pattern. */
             for (int sep = 0; sep <= (S == 17 ? 4 : 1); sep++) {
