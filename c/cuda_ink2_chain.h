@@ -252,6 +252,8 @@ typedef struct ColiCudaInk2ChainOps {
     /* the Inkling card tag before the chain has a context on it: the engine plans the device's memory, and with
      * it which forward runs (inkling2_cuda_profile.h), at the tier's start */
     int   (*ink2_device_profile)(int device);
+    /* Optional TLS permissions. Appended, preserving every v2 offset. */
+    void  (*ink2_request_denied)(unsigned denied);
 } ColiCudaInk2ChainOps;
 #define CC_INK2_L4_S1_FUSIONS 4096
 #define CC_INK2_L4_MOE_ROWS    8192

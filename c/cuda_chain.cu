@@ -5856,10 +5856,12 @@ static const void *cc_graph_scratch(void) { return nullptr; }
 static int cc_ink2_caps_(void) { return CC_INK2_MOE | CC_INK2_LOOPGATE | CC_INK2_MOE_ROWS; }
 
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+static void cc_ink2_request_denied_(unsigned denied) { ink2_backend_denied() = denied; }
 static int cc_ink2_l4_caps_(void) {
-    return CC_INK2_L4_MOE | CC_INK2_L4_LOOPGATE | CC_INK2_L4_PREFILL_MOE | CC_INK2_L4_FUSIONS | CC_INK2_L4_DEC_ROW |
+    const int allow_s1 = !(ink2_backend_denied() & INK2_S1);
+    return CC_INK2_L4_MOE | CC_INK2_L4_LOOPGATE | CC_INK2_L4_PREFILL_MOE | CC_INK2_L4_FUSIONS | (allow_s1 ? CC_INK2_L4_DEC_ROW : 0) |
            CC_INK2_L4_PF_DEV_ROUTE | CC_INK2_L4_PF_PROJ | CC_INK2_L4_PF_BF16 | CC_INK2_L4_PF_CONV_KV | CC_INK2_L4_PF_MOE_TILES | CC_INK2_L4_PF_VISIT_MAJOR |
-           CC_INK2_L4_MOE_ROWS | (cc_ink2_l4_s1() ? CC_INK2_L4_S1_FUSIONS : 0);
+           CC_INK2_L4_MOE_ROWS | (allow_s1 && cc_ink2_l4_s1() ? CC_INK2_L4_S1_FUSIONS : 0);
 }
 #endif
 #define CC_CHAIN_PREFIX(relattn_op, mix_op, caps_op) \
@@ -5994,7 +5996,7 @@ static const ColiCudaInk2ChainOps g_ink2_ops = {
     nullptr /* ink2_relattn_batch_pf */,
     cc_ink2_graph_begin_, cc_ink2_graph_end_, cc_ink2_graph_launch_, cc_ink2_graph_free_,
     cc_ink2_loopgate3, cc_ink2_sconv_fused_kvs, cc_ink2_mix_pair, cc_ink2_conv_qkrv_sink_s1, cc_ink2_f32_gemv_pair,
-    cc_ink2_device_profile_,
+    cc_ink2_device_profile_, cc_ink2_request_denied_,
 };
 extern "C" const ColiCudaInk2ChainOps *coli_cuda_ink2_chain_ops(uint32_t version) {
     return version == CC_INK2_CHAIN_VERSION ? &g_ink2_ops : nullptr;

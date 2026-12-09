@@ -212,7 +212,7 @@ static int ink2cc_attention_norm_ex_(Ink2CuChain *ch, Model *m, int i, int v, in
         if (q5 != 1) return 0;
         if (vm_disc && sep && n >= 1024 && !ch->kvh)
             (void)cc_ink2_discard_l2(ch->kvs, 0, (size_t)n * (size_t)c->hidden * sizeof(uint16_t));
-    } else if (n == 1 && fus && !oop_kv) {
+    } else if (n == 1 && fus && !oop_kv && ink2_allow(INK2_S1)) {
         if (nq_q8) q5 = cc_ink2_qkrvag_s1_preq(ch->t_q[i], ch->t_k[i], ch->t_v[i], ch->t_r[i], ch->t_ag[i],
                                                nq_q8, sep ? 3 : 1, ch->q, kv_in, vs, ch->r, ch->gt);
         if (q5 < 0) q5 = cc_ink2_qkrvag_s1(ch->t_q[i], ch->t_k[i], ch->t_v[i], ch->t_r[i], ch->t_ag[i],
@@ -727,7 +727,7 @@ static int ink2cc_forward_single(Model *m, float *xh, const int *ids, int S, int
     if (want_x && !xfin) return 0;
     int *dq = ch->dq, ndq = 0;   /* this frame's in-frame steps (i, v) */
     const int lazy = (m->mtp == NULL) && ink2cc_lazy_sync_wanted();
-    const int defer = ch->dm_defer && m->ink2_serve_decode && S == 1 && lazy && !want_x;
+    const int defer = ink2_allow(INK2_S1) && ch->dm_defer && m->ink2_serve_decode && S == 1 && lazy && !want_x;
     if (ch->dm_pending && (!defer || ch->dm_epoch != cut_epoch()))
         ink2cc_flush_books(m);
     int c0 = 0;
@@ -776,7 +776,7 @@ static int ink2cc_forward_single(Model *m, float *xh, const int *ids, int S, int
         const int lp = c->loop_p > 1, ls = lp ? c->loop_s : L, le = lp ? c->loop_e : L, nl_loop = le - ls;
         const int steps = L + (lp ? (c->loop_p - 1) * nl_loop : 0);
         const int last = c0 + n == S;
-        const int graph_ok = ch->graph_ops && ch->ids_up && S == 1 && lazy && !want_x && dmoe && D == 2304 &&
+        const int graph_ok = ink2_allow(INK2_S1) && ch->graph_ops && ch->ids_up && S == 1 && lazy && !want_x && dmoe && D == 2304 &&
                              ink2cc_fusions_wanted() && !ink2_gq_exact() && !memchr(ch->dm_on, 0, (size_t)L);
         int recording = 0, ok = 1;
         if (graph_ok) {
@@ -857,7 +857,7 @@ record_layers:
                 if (fus && nprev <= 9) {
                     CcInk2MixMulti mm = {n, D, nprev, 4, 0, D, 0, ch->maxb * D,
                                          (int)(ch->o_lq + (size_t)(i - ls) * 4 * D), D, 1e-6f, (float)(1.0 / sqrt((double)D))};
-                    if (n == 1 && D == 2304 && nprev >= 1 && nprev <= 4 && ink2cc_mix_pair_wanted() && cc_ink2_l6_ready()) {
+                    if (n == 1 && D == 2304 && nprev >= 1 && nprev <= 4 && ink2_allow(INK2_S1) && ink2cc_mix_pair_wanted() && cc_ink2_l6_ready()) {
                         mm_msg = mm; mixp = 1;
                     } else
                     ok = cc_ink2_mix_multi(ch->xprev, ch->pblk, ch->prm, ch->msg[0], ch->msg[1], ch->msg[2], ch->msg[3], &mm);
@@ -1032,7 +1032,7 @@ record_layers:
                 }
             }
             if (ch->kvs_pend) ok = ok && ink2cc_kvs_flush(ch);   /* none from before this layer */
-            ch->kvs_defer = ok && fus && n == 1 && ink2cc_sconv_kvs_wanted() && cc_ink2_l6_ready();
+            ch->kvs_defer = ok && fus && n == 1 && ink2_allow(INK2_S1) && ink2cc_sconv_kvs_wanted() && cc_ink2_l6_ready();
             {   /* the step's K/V rows: skipped when lazy (device kc/vc authoritative; synced on demand) */
                 const size_t reg = (size_t)2 * CC_MOE_FRAME_ROWS * ch->kvo_max;
                 CcBuf *aq8 = attn_q8_ok ? ch->nq_q8 : NULL;

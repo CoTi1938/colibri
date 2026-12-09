@@ -2410,7 +2410,7 @@ static int bd_tensor_gemv(DeviceContext *ctx, ColiCudaTensor *t, float *y, const
         exact = (e && *e == '1') || (q && *q == '1');
     }
 #if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
-    if (!exact && S == 1 && ctx->ink2_decode_fast && t->fmt == 108 &&
+    if (!exact && S == 1 && ctx->ink2_decode_fast && !(ink2_backend_denied() & INK2_S1) && t->fmt == 108 &&
         ink2_q8_s1_launch(ctx, y, x, (const bd_u32 *)t->weights, t->I, t->O, t->row_words, t->planar == 16, st))
         return cuda_ok(cudaGetLastError(), "ink2 q8 s1 gemv launch");
     if (!exact && t->planar == 16 && t->fmt == 108 && S >= 1 && S <= BD_GEMV_MAX_S &&
@@ -6887,7 +6887,7 @@ static int tensor_gemm_async(ColiCudaTensor *t, float *y_dev, const float *x_dev
         return f32_gemm_launch(ctx, y_dev, x_dev, (const float *)t->weights, S, t->I, t->O, st);
     if (t->fmt == 0 && S <= GEMV_I8_MAX_S && t->O <= 512 && t->I >= 1024) {   /* few outputs, long rows: quant_matmul's bits */
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
-        if (ctx->ink2_decode_fast)
+        if (ctx->ink2_decode_fast && !(ink2_backend_denied() & INK2_S1))
             return ink2_f32_gemv_launch(y_dev, x_dev, t, S, ctx->ink2_single_kernels, st);
 #endif
         coli_launch(f32_gemv_k, dim3((unsigned)t->O, (unsigned)S), 256, 0, st, y_dev, x_dev, (const float *)t->weights, t->I, t->O);
@@ -7902,7 +7902,7 @@ static int moe_bd_launch(DeviceContext *ctx, const CcExpert *tab, const float *x
         coli_launch(bd_stage_k, dim3(48u, (unsigned)sn), 256, 0, st, tab, ids, *p, ctx->moe_stage, sslot, ctx->moe_stage_n, gub, dnb);
     }
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
-    if (ctx->ink2_decode_fast && p->S == 1 && !stg && (tg == 40 || tg == 8) && (td == 40 || td == 8) &&
+    if (ctx->ink2_decode_fast && !(ink2_backend_denied() & INK2_S1) && p->S == 1 && !stg && (tg == 40 || tg == 8) && (td == 40 || td == 8) &&
         ink2_moe_bd_s1_launch(ctx, tab, x, nullptr, ids, hid, p, tg, td, st))
         return cuda_ok(cudaGetLastError(), "ink2 moe s1 launch");
 #endif
