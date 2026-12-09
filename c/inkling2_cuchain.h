@@ -298,13 +298,13 @@ static Ink2CuChain *ink2cc_new(Model *m) {
         !INK2CC_ARS(pk_vc, void *) || !INK2CC_ARS(pk_lo, int) || !INK2CC_ARS(pk_hi, int)) return NULL;
 #undef INK2CC_ARR
 #undef INK2CC_ARS
-    /* COLI_CUDA_INK2_DEFER_BOOKS=0: on an L4, a decode step's expert books written after every step, not when a step
-     * needs them; COLI_CUDA_INK2_GRAPH: the decode step replayed as a CUDA graph, on an L4 unless 0, elsewhere if 1 */
+    /* COLI_CUDA_INK2_DEFER_BOOKS=0: on a profiled card, a decode step's expert books written after every step, not when a step
+     * needs them; COLI_CUDA_INK2_GRAPH: the decode step replayed as a CUDA graph, on a profiled card unless 0, elsewhere if 1 */
     const char *defer = getenv("COLI_CUDA_INK2_DEFER_BOOKS");
-    ch->dm_defer = ch->single && cc_probe_qwen36_profile() == Q36_GPU_L4 && !(defer && !strcmp(defer, "0"));
+    ch->dm_defer = ch->single && ink2_cuda_single_kernels(g_ink2_profile) && !(defer && !strcmp(defer, "0"));
     const char *graph = getenv("COLI_CUDA_INK2_GRAPH");
     const ColiCudaInk2ChainOps *ops = ch->single ? cc_ink2_ops() : NULL;
-    const int graph_want = (graph && *graph) ? !strcmp(graph, "1") : (cc_probe_qwen36_profile() == Q36_GPU_L4);
+    const int graph_want = (graph && *graph) ? !strcmp(graph, "1") : ink2_cuda_single_kernels(g_ink2_profile);
     if (ch->single && ink2cc_graph_wanted() && graph_want && (cc_ink2_l4_caps() & CC_INK2_L4_S1_FUSIONS) &&
         ops && ops->size >= offsetof(ColiCudaInk2ChainOps, ink2_graph_free) + sizeof ops->ink2_graph_free &&
         ops->ink2_graph_begin && ops->ink2_graph_end && ops->ink2_graph_launch && ops->ink2_graph_free)
@@ -2056,7 +2056,7 @@ static void ink2cc_start(Model *m) {
 #if defined(__AVX2__)
     /* COLI_CUDA_INK2_GREEDY: a greedy step's token by the host's vector scan of the logits; 0 = the scalar scan,
      * check = both, exiting at the first disagreement */
-    if (g_cu_chain == 1 && ink2cc_single_path() && cc_probe_qwen36_profile() == Q36_GPU_L4) {
+    if (g_cu_chain == 1 && ink2cc_single_path() && ink2_cuda_single_kernels(g_ink2_profile)) {
         const char *greedy = getenv("COLI_CUDA_INK2_GREEDY");
         g_ink2_greedy = greedy && !strcmp(greedy, "0") ? 0 : 1;
         if (greedy && !strcmp(greedy, "check")) g_ink2_greedy = 2;

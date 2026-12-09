@@ -249,7 +249,7 @@ typedef struct ColiCudaInk2ChainOps {
                                     const CcInk2KvConvQkrvS1 *p, ColiCudaTensor *ts, CcBuf *sx, CcBuf *sy, size_t sy_off);
     int   (*ink2_f32_gemv_pair)(ColiCudaTensor *t0, CcBuf *x0, CcBuf *y0, size_t y0_off,
                                 ColiCudaTensor *t1, CcBuf *x1, CcBuf *y1, size_t y1_off);
-    /* a card's Q36_GPU_* before the chain has a context on it: the engine plans the device's memory, and with
+    /* the Inkling card tag before the chain has a context on it: the engine plans the device's memory, and with
      * it which forward runs (inkling2_cuda_profile.h), at the tier's start */
     int   (*ink2_device_profile)(int device);
 } ColiCudaInk2ChainOps;
@@ -657,10 +657,22 @@ static inline int cc_ink2_qkrvag_f16x_pf(ColiCudaTensor *tq, ColiCudaTensor *tk,
                                          CcBuf *xhq, size_t xhq_h_off, CcBuf *xhk, size_t xhk_h_off, CcBuf *xhv, size_t xhv_h_off,
                                          CcBuf *yq, CcBuf *ykv, size_t vs_off, CcBuf *yr, CcBuf *ygt, int S) {
     const ColiCudaInk2ChainOps *o = cc_ink2_ops();
-    return o && o->size >= offsetof(ColiCudaInk2ChainOps, ink2_qkrvag_f16x_pf) + sizeof o->ink2_qkrvag_f16x_pf &&
-           o->ink2_qkrvag_f16x_pf
-               ? o->ink2_qkrvag_f16x_pf(tq, tk, tv, tr, tag, xhq, xhq_h_off, xhk, xhk_h_off, xhv, xhv_h_off, yq, ykv, vs_off, yr, ygt, S)
-               : -1;
+    if (!o || o->size < offsetof(ColiCudaInk2ChainOps, ink2_qkrvag_f16x_pf) + sizeof o->ink2_qkrvag_f16x_pf ||
+        !o->ink2_qkrvag_f16x_pf) return -1;
+    int r = o->ink2_qkrvag_f16x_pf(tq, tk, tv, tr, tag, xhq, xhq_h_off, xhk, xhk_h_off, xhv, xhv_h_off, yq, ykv, vs_off, yr, ygt, S);
+    if (r >= 0) return r;  /* success or genuine launch failure; neither may be retried */
+    /* The five split-K workspaces together can exceed the persistent cache cap
+     * even if each fits alone. A decline submitted no work: keep the prepared
+     * FP16 inputs and launch each projection on the same stream. */
+    if (o->size < offsetof(ColiCudaInk2ChainOps, ink2_q8_gemm_f16x_pf) + sizeof o->ink2_q8_gemm_f16x_pf ||
+        !o->ink2_q8_gemm_f16x_pf) return -1;
+    r = o->ink2_q8_gemm_f16x_pf(tq, xhq, xhq_h_off, yq, 0, S);
+    if (r != 1) return r;
+    /* After Q is queued, a later decline is not a no-work return. */
+    return o->ink2_q8_gemm_f16x_pf(tag, xhq, xhq_h_off, ygt, 0, S) == 1 &&
+           o->ink2_q8_gemm_f16x_pf(tk, xhk ? xhk : xhq, xhk ? xhk_h_off : xhq_h_off, ykv, 0, S) == 1 &&
+           o->ink2_q8_gemm_f16x_pf(tv, xhv ? xhv : xhq, xhv ? xhv_h_off : xhq_h_off, ykv, vs_off, S) == 1 &&
+           o->ink2_q8_gemm_f16x_pf(tr, xhq, xhq_h_off, yr, 0, S) == 1;
 }
 static inline int cc_ink2_q8_f16x_ok(ColiCudaTensor *t, int S) {
     const ColiCudaInk2ChainOps *o = cc_ink2_ops();

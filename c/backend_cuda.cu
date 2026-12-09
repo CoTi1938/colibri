@@ -1,5 +1,5 @@
 #include "backend_cuda.h"
-#include "qwen36_cuda_profile.h"
+#include "inkling2_cuda_device.h"  /* also includes the Qwen card profiles */
 #define COLI_CUDA_CHAIN_NO_WRAPPERS
 #include "cuda_ink2_chain.h"   /* CcExpert, CcMoe: the chain's routed experts (coli_cuda_moe_async) */
 #include "fp8_format.h"   /* FP8_BLOCK: the shared fmt=8 scale-block edge (see that header) */
@@ -156,6 +156,7 @@ typedef struct {
     const void *qx_last_w[2]; uint64_t qx_slot_epoch[2], qx_epoch; int qx_only_i8[2];
     HcgHalfCache qx_half;
     int qwen36_active, l2_fetch_changed, device_profile;
+    int ink2_single_kernels;  /* private Inkling dispatch; independent of qwen36_active */
     size_t saved_l2_fetch_limit;
     unsigned kernel_mask;
     float *host_x,*host_y,*host_kv; size_t host_x_cap,host_y_cap,host_kv_cap;
@@ -2010,6 +2011,7 @@ extern "C" int coli_cuda_init(const int *devices, int count) {
         if (!cuda_ok(cudaGetDeviceProperties(&prop, device), "device properties")) { coli_cuda_shutdown(); return 0; }
         ctx->compute_major=prop.major;ctx->compute_minor=prop.minor;
         ctx->device_profile = q36_cuda_device_profile(prop.major, prop.minor, prop.name, prop.totalGlobalMem);
+        ctx->ink2_single_kernels = ink2_cuda_single_kernels(ink2_cuda_card_kind(ctx->device_profile, prop.major, prop.minor, prop.name));
         ctx->sms=prop.multiProcessorCount>0?prop.multiProcessorCount:1;
 #if defined(__HIP__) || defined(__HIP_PLATFORM_AMD__)
         ctx->smem_optin=48*1024;
@@ -6886,7 +6888,7 @@ static int tensor_gemm_async(ColiCudaTensor *t, float *y_dev, const float *x_dev
     if (t->fmt == 0 && S <= GEMV_I8_MAX_S && t->O <= 512 && t->I >= 1024) {   /* few outputs, long rows: quant_matmul's bits */
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
         if (ctx->ink2_decode_fast)
-            return ink2_f32_gemv_launch(y_dev, x_dev, t, S, ctx->device_profile == Q36_GPU_L4, st);
+            return ink2_f32_gemv_launch(y_dev, x_dev, t, S, ctx->ink2_single_kernels, st);
 #endif
         coli_launch(f32_gemv_k, dim3((unsigned)t->O, (unsigned)S), 256, 0, st, y_dev, x_dev, (const float *)t->weights, t->I, t->O);
         return cuda_ok(cudaGetLastError(), "chain f32 gemv launch");
