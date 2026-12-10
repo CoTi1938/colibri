@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "hypothesis": "Compare the complete exact Server Edition stack to pure dev on the same GPU.",
+  "commit": "5de5e9d6176b46bdf414982774c83da75725f555",
+  "commit_role": "Measured candidate, before integration for review.",
+  "model": "unsloth/Inkling-2-Mini-GGUF@8078d149286eec7193795413b9e0643da6d11fa1 / Inkling-2-Mini-UD-Q4_K_XL.gguf",
+  "model_sha256": "e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "sm": "12.0",
+    "vram": "97,887 MiB reported by the driver",
+    "driver": "580.196.07",
+    "cpu": "AMD EPYC 9B45; g4-standard-48 (48 vCPUs); 8 OpenMP threads",
+    "ram": "180 GiB provisioned for g4-standard-48",
+    "storage": "150 GB Hyperdisk Balanced boot volume (NVMe); GGUF linked into a local snapshot",
+    "os": "Ubuntu 24.04 x86-64; GCC 13.3.0, CUDA 12.8.93"
+  },
+  "warmup_runs": 1,
+  "warmup_policy": "One excluded warm-up per arm and group; 30 seconds between retained group runs.",
+  "order": [
+    "ABBA",
+    "BAAB"
+  ],
+  "command": "env COLI_CUDA=1 COLI_KV_PREFIX=0 COLI_PREFIX_STORE=0 COLI_VULKAN=0 INK2_MTP=0 KV_SLOTS=1 OMP_NUM_THREADS=8 OMP_PLACES=cores OMP_PROC_BIND=close SEED=1 SERVE=1 USAGE_SAVE=0 CTX_MAX=2176 SNAP=\"$MODEL_DIR\" BENCH_FLOAT32_MODE=record BENCH_BUFFER_VECTORS=129 BENCH_FLOAT32_REFERENCE=\"$RUN_DIR/logits.raw\" BENCH_FLOAT32_REPORT=\"$RUN_DIR/vectors.csv\" \"$ARM_DIR/identity\"",
+  "command_note": "One process per arm/group/run. Private instrumented binary; portable path substitutions. After READY: SUBMIT <id> 0 <payload_bytes> <goal> 0 1, then the payload. Named run directories are distinct. Warm-up B additionally enabled the policy trace.",
+  "build_command": "make -C c -j4 -f Makefile -f \"$RUN_DIR/capture.mk\" CUDA=1 CUDA_ARCH=sm_120 inkling private-f32",
+  "build_note": "The private makefile builds the server with the identical record-only observer in each arm. The public production build uses make -C c CUDA=1 CUDA_ARCH=sm_120 inkling; it is not the measured executable.",
+  "observer_sha256": "15842b0b76c1dd8e2b49886a16672936944bd5b1bebdc58aee0e43e059363996",
+  "prompt_hash": "04bec272ae807f422a6bed8afadd6d4134bbd2f7c36edaddb56d3c9fc481b5b4",
+  "changed_variables": [
+    "build"
+  ],
+  "workload": "2,048",
+  "metric": "read_tok_s",
+  "baseline": {
+    "config": {
+      "build": "3806eb15f0a1731064dcd08ed6d98bad053ace5b",
+      "ctx": 2176,
+      "request": 128,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1",
+        "OMP_NUM_THREADS": "8",
+        "OMP_PROC_BIND": "close",
+        "OMP_PLACES": "cores"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        2442.5399367414834,
+        2442.4504412613496,
+        2445.4359039231363,
+        2440.6243699646766
+      ]
+    },
+    "median_tok_s": 2442.4951890014163,
+    "binary_sha256": "d1fd97a95160341d3c5e27151e6439af973961ca076f07969c1e34b8d0964824",
+    "quality": {
+      "method": "Four timed pairs: full pre-sampling FP32 bytes, emitted text and token counts on each request.",
+      "passed": true,
+      "uri": "../correctness.txt",
+      "sha256": "1f09e98bda0ca6906336f549005e798b9116efc8ade868700b94cf9bb0e561ca"
+    },
+    "evidence": {
+      "uri": "../samples/04.json",
+      "sha256": "8ef9fe7d0163742b63a517b0ea22709da82bf3c6bbb613eb587680c8ce950a65"
+    }
+  },
+  "trial": {
+    "config": {
+      "build": "5de5e9d6176b46bdf414982774c83da75725f555",
+      "ctx": 2176,
+      "request": 128,
+      "server": {
+        "SERVE": "1",
+        "COLI_CUDA": "1",
+        "COLI_VULKAN": "0",
+        "KV_SLOTS": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "INK2_MTP": "0",
+        "USAGE_SAVE": "0",
+        "SEED": "1",
+        "OMP_NUM_THREADS": "8",
+        "OMP_PROC_BIND": "close",
+        "OMP_PLACES": "cores"
+      }
+    },
+    "samples": {
+      "tok_s": [
+        14047.260760488107,
+        14061.328497975686,
+        14015.386458062603,
+        14097.536560116274
+      ]
+    },
+    "median_tok_s": 14054.294629231896,
+    "binary_sha256": "c800fc15f8957e017bb4493be7d352cd4d7a0d79f6b2e6c348e6ab4745ecd733",
+    "quality": {
+      "method": "Four timed pairs: full pre-sampling FP32 bytes, emitted text and token counts on each request.",
+      "passed": true,
+      "uri": "../correctness.txt",
+      "sha256": "1f09e98bda0ca6906336f549005e798b9116efc8ade868700b94cf9bb0e561ca"
+    },
+    "evidence": {
+      "uri": "../samples/04.json",
+      "sha256": "8ef9fe7d0163742b63a517b0ea22709da82bf3c6bbb613eb587680c8ce950a65"
+    }
+  },
+  "change_pct": 475.40725945003066,
+  "outcome": "improvement"
+}

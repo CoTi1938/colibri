@@ -1,0 +1,26 @@
+Inkling-2-Mini UD-Q4_K_XL · RTX PRO 6000 Blackwell Server Edition · FP32 equality
+
+A 3806eb15f0a1731064dcd08ed6d98bad053ace5b (pure dev); B 5de5e9d6176b46bdf414982774c83da75725f555 (server profile, exact stack through #3314; no #3315). Both executables contained the same record-only observer, not a path-selection overlay.
+
+Every measured SERVE run copied the complete pre-sampling FP32 vectors (before repetition penalty) into RAM; serialization and file comparison were outside the timed client interval. In each adjacent A/B or B/A pair the complete framed streams were compared byte for byte. The emitted bytes, counts and per-row hashes also matched. Each group reused the same physical GPU across arms. All four A/B comparisons passed on all 17 workloads: 2,103 vectors per suite pass, 8,412 vector pairs across the four retained pairs, 200,058 FP32 values per vector. No discarded or repeated timed group. A hash is a receipt, not a replacement for the byte comparison. This is not a perplexity or language-quality evaluation.
+
+Workload order: base.md. Columns: ID, vectors in one pass, FP32 SHA-256 (values only), emitted text SHA-256.
+00  128  89bc5028440b1d4a7531e395a4254e70e3dc728b631680823aadd6b61b3898b5  f1b03da7a545d4a616cfa0e3c7e022541e41c4ae224e9991d8312215f07e10b6
+01  128  27604a03610bdc3497350b05d6b5b6a6990be78e7c829dec132031c77bbcd4a3  fdd49dc96ca236d8473f34794a2970b4c9a27217d946cfadeac2857e258d447d
+02  128  89bc5028440b1d4a7531e395a4254e70e3dc728b631680823aadd6b61b3898b5  f1b03da7a545d4a616cfa0e3c7e022541e41c4ae224e9991d8312215f07e10b6
+03  128  27604a03610bdc3497350b05d6b5b6a6990be78e7c829dec132031c77bbcd4a3  fdd49dc96ca236d8473f34794a2970b4c9a27217d946cfadeac2857e258d447d
+04  128  41b1e825a738f355421a89c3cb4e25ff9b3457cbb50f30dcaaf0da13259701c6  0c46747ae2170641221df60432f10c282e3b9a7a13512ce90a073cf75bf090c9
+05  128  5ce919bb35259443e37eab9f10162ff849420f223fb6f90d403a3ace427b2404  4f388d9b7deafc28a2030f11f8c5395d53e646821deee94b29343c28113af3aa
+06  128  159d33c253ee276704dc19d4dcf59e397de720b95c0ec9d33d7ea2d76003f4cc  19fc73b6b1b88fc802a885f0e4ef0d5c4599316e5e5ec6ac2af968507c8cb668
+07  128  d563d5534dbf0b87eba4c2ce1bf6d10ee11baddfe56b7b20458199012c488831  e4b6786acc39fc19afd8dd721dfcf13d6a07ef8008b5b7c5f219babde5800d7e
+08  128  14dcac11cc4ba301ece5d0b2bfea241cb2cf437fd521d4e7605d6b51074e8b9f  b1880cf99a9ed77d8008688e5de270b341ff6b7e6d2bd2f80d57ac16a0f36878
+09   57  85d83143debe4455e501de4de4a6b689cdd5cbeea37dc5dc351873bd463e6b45  5f93e00277aef076b02665e842e91a265288ab4f813d845d928610db9a951b20
+10   32  12e15e24333e00bc1ed79cf98d4f129df162d3febcba227a589e4fcaa19594ea  8a5810b52faed90fc02cde9b27597288c50c01c41cdd504084c4292a96d116cd
+11   87  3fe8bdd1c650ad5494dd36243aa38e5e0487bfa4f1b90d386c055cfe6b386fee  c6bd2c6bb0c848109d92e06aed2bfff8cffc91dcb77c3c59457d0c943953cc47
+12   44  883e76efbad9cb737bc8ab7fa179b51c50cbe5658544a758d868abc437e2610a  545edec2ba6bb7bc198dd3a233826aa5a716fd4ad361de59d6e92677fb1c72d5
+13   54  555d27f49fe127b6a409d9d22b160f37af9ade75f356585167d0136078cdf1c8  057ac905d127d91332e124036a803165322c3ee9733c75cea1b8c74fe4372f68
+14   24  0e2563f487899d293d200f84f76a86bf09b802e3f8e61a5060ef2280b915a07e  db31ca2e2b918dfaf77417af0a6327bfb983686a0be222a5e437319b3d6060a9
+15  467  947017a0abfcdea0e6d315e10df35b1d59bf84c3062b2c61ea3048de3e81995a  5208dedae9311638da39d5d7d1abeb9f1eca302e3fec8340ffa98d9e6d8c5f3c
+16  186  3c93992c515cdf5319843c99110d03b0375b214a332fbb5c8881561483aa49e7  719e728188db80c8a9f3b58c1bf808746ea5e9995f35bbd6ab4e24ffd25767a1
+
+The warm-up trace also checked the selected prefill/decode masks and their reset; see policy.md. These observations apply to the measured commits above. See cuda-tests.md for the separate general CUDA test and the failing synthetic cases from the earlier bring-up.

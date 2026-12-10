@@ -1,0 +1,43 @@
+Official CUDA target: make -C c cuda-test CUDA_ARCH=native
+Source: 5de5e9d6176b46bdf414982774c83da75725f555
+Card: NVIDIA RTX PRO 6000 Blackwell Server Edition (sm_120), CUDA 12.8.93, driver 580.196.07
+Exit code: 0
+Original log SHA-256: 0f750aa49abd7734b7264497c9a8dadab564d632975bb19c2b35713161ebd816
+
+Test executables, in invocation order:
+ 1. backend_cuda_test: PASS
+    cuda backend: q8/q4/q2/f32/e8 correctness ok on 1 device(s)
+ 2. gemv_sk_part_test: PASS
+    gemv_sk_part: COLI_CUDA_SK_PART=0 and =1 give the same 404203 floats, bit for bit
+ 3. expert_group_rows_test: PASS
+    expert group 32 rows: all bit-exact (0 of 23 formats not bit-exact)
+ 4. cuda_init_failure_test: PASS
+    CUDA initialization rollback: PASS
+ 5. ragged_attention_test: PASS
+    ragged_relative_rms=0 ragged_g64_relative_rms=0 warm_ms=32.187 cross_page_growth_ms=0.069 grow_1024_ms=1.233 steady_1024_ms=0.119
+ 6. vision_attention_test: PASS
+    vision attention: all passed
+ 7. vision_blocks_test: PASS
+    vision blocks: all passed
+ 8. cuda_fmt_trap_test: PASS
+    cuda fmt trap tests: ok
+ 9. bf16_cuda_test: PASS
+    ok
+10. fp8_warp_test: PASS
+    OK
+11. fp8_tc_test: PASS
+    OK test_fp8_tc_cuda
+12. absorb_determinism_test: PASS
+    absorb_determinism iters_per_cell=30 S_batch=128 S_ragged=128 batch_differing=0/145 batch_worst_pct_of_range=0 ragged_differing=0/29 ragged_worst_pct_of_range=0
+13. fp8_cuda_test: PASS
+    OK
+14. weights_owned_test: PASS
+    weights_owned upload-failure test passed (8 fail cycles, 0 bytes cumulative)
+15. mxfp4_cuda_test: PASS
+    test_mxfp4_cuda: ok
+16. mxfp4_expert_cuda_test: PASS
+    ok SiTU expert S=1 D=64 I=128 b1=1.5 b2=2.5
+17. mxfp4_group_cuda_test: PASS
+    test_mxfp4_group_cuda: ok
+18. alloc_footprint_test: PASS
+    test_alloc_footprint_cuda: ok

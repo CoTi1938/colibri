@@ -1,0 +1,26 @@
+512 rows; Q, K, V, R, attention gate; shared and separate normalized inputs.
+Targeted test from the PRO 6000 bring-up. Same CUDA objects on both sides; old vs corrected host dispatch.
+
+Old dispatch (operation declined):
+FAIL f16x-dispatch-512 output=0 sep=0: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=1 sep=0: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=2 sep=0: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=3 sep=0: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=4 sep=0: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=0 sep=1: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=1 sep=1: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=2 sep=1: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=3 sep=1: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+FAIL f16x-dispatch-512 output=4 sep=1: 1 diffs (first idx=0 ref=00000000 cand=00000000)
+
+Corrected dispatch:
+ok   f16x-dispatch-512 output=0 sep=0: 0 diffs
+ok   f16x-dispatch-512 output=1 sep=0: 0 diffs
+ok   f16x-dispatch-512 output=2 sep=0: 0 diffs
+ok   f16x-dispatch-512 output=3 sep=0: 0 diffs
+ok   f16x-dispatch-512 output=4 sep=0: 0 diffs
+ok   f16x-dispatch-512 output=0 sep=1: 0 diffs
+ok   f16x-dispatch-512 output=1 sep=1: 0 diffs
+ok   f16x-dispatch-512 output=2 sep=1: 0 diffs
+ok   f16x-dispatch-512 output=3 sep=1: 0 diffs
+ok   f16x-dispatch-512 output=4 sep=1: 0 diffs
