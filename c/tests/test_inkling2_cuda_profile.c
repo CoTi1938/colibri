@@ -8,6 +8,7 @@
 #include "../compat.h"
 #include "../st.h"
 #include "../inkling2_cuda_profile.h"
+#include "../inkling2_request_policy.h"
 
 static int checks, failures;
 static void ck(int cond, const char *what) {
@@ -15,8 +16,39 @@ static void ck(int cond, const char *what) {
     if (!cond) { failures++; fprintf(stderr, "FAIL: %s\n", what); }
 }
 
+static void request_rows(void) {
+    const int card = INK2_GPU_PRO6000_SERVER;
+    Ink2RequestPolicy first = ink2_request_policy(card, 0, 64, 1);
+    Ink2RequestPolicy again = ink2_request_policy(card, 0, 64, 0);
+    ck(first.row && again.row && first.row != again.row, "cold and warm 64 are distinct rows");
+    ck(first.prefill == (INK2_PROMPT | INK2_ROUTE | INK2_PARK) && first.decode == (INK2_ALL & ~INK2_PARK),
+       "first 64 has distinct permissions before and after the first token");
+    ck(again.prefill == first.prefill && again.decode == INK2_ALL, "warm 64 keeps its own decode policy");
+    Ink2RequestPolicy cold = ink2_request_policy(card, 0, 512, 1);
+    Ink2RequestPolicy warm = ink2_request_policy(card, 0, 512, 0);
+    ck(cold.row && warm.row && cold.row != warm.row && cold.prefill != warm.prefill, "512 cold vs in sequence");
+    const Ink2RequestPolicy outside[] = {
+        ink2_request_policy(card, 1, 511, 0), ink2_request_policy(card, 1, 512, 0),
+        ink2_request_policy(card, 0, 513, 1), ink2_request_policy(Q36_GPU_PRO6000, 0, 512, 1),
+        ink2_request_policy(Q36_GPU_L4, 0, 512, 1), ink2_request_policy(Q36_GPU_NONE, 0, 512, 1)
+    };
+    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; i++)
+        ck(!outside[i].row && outside[i].prefill == INK2_ALL && outside[i].decode == INK2_ALL,
+           "no overrides for reused prefixes, neighbouring shapes or unqualified devices");
+}
+
 static void table(void) {
     ck(ink2_cuda_pair(Q36_GPU_L4, INK2_MINI_UD_Q4_K_XL), "the L4 and the Mini's UD-Q4_K_XL are a pair");
+    const char *server = "NVIDIA RTX PRO 6000 Blackwell Server Edition";
+    const int pro = q36_cuda_device_profile(12, 0, server, (size_t)96 << 30);
+    const int kind = ink2_cuda_card_kind(pro, 12, 0, server);
+    ck(pro == Q36_GPU_PRO6000 && kind == INK2_GPU_PRO6000_SERVER && ink2_cuda_single_kernels(kind) &&
+       ink2_cuda_pair(kind, INK2_MINI_UD_Q4_K_XL), "the qualified PRO 6000 Server and GGUF");
+    ck(!ink2_cuda_pair(pro, INK2_MINI_UD_Q4_K_XL), "an old backend's broad PRO 6000 tag is insufficient");
+    ck(!ink2_cuda_single_kernels(ink2_cuda_card_kind(pro, 12, 0, "NVIDIA RTX PRO 6000 Blackwell Workstation Edition")) &&
+       !ink2_cuda_single_kernels(ink2_cuda_card_kind(pro, 12, 0, "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition")) &&
+       !ink2_cuda_single_kernels(ink2_cuda_card_kind(pro, 12, 1, server)), "neighbouring SKUs and SMs stay off");
+    ck(!ink2_cuda_pair(kind, INK2_CHECKPOINT_NONE) && ink2_cuda_single_kernels(Q36_GPU_L4), "keep checkpoint and L4 gates");
     ck(!ink2_cuda_pair(Q36_GPU_A100, INK2_MINI_UD_Q4_K_XL), "an A100 is not");
     ck(!ink2_cuda_pair(Q36_GPU_NONE, INK2_CHECKPOINT_NONE) && !ink2_cuda_pair(Q36_GPU_L4, INK2_CHECKPOINT_NONE),
        "no checkpoint is no pair");
@@ -113,6 +145,7 @@ static void files(void) { printf("inkling2 cuda profile: the file checks run on 
 
 int main(void) {
     table();
+    request_rows();
     files();
     if (failures) { fprintf(stderr, "inkling2 cuda profile: %d of %d checks failed\n", failures, checks); return 1; }
     printf("inkling2 cuda profile: %d checks passed\n", checks);

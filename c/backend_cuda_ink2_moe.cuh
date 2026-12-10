@@ -2214,7 +2214,7 @@ static int ink2_moe_bd_s1_launch(DeviceContext *ctx, const CcExpert *tab, const 
     const int qrd = bd_xq_row(p->I);
     float *gdx_d = reinterpret_cast<float *>(gq_d + (size_t)p->K * qrd);
     if (ink2_moe_cp_on() && p->D == 2304 && p->I == 1152 && (p->I % 32 == 0) && (p->D % 16 == 0)) {
-        const bool l4 = ctx->device_profile == Q36_GPU_L4;
+        const bool l4 = ctx->ink2_single_kernels;
         ink2_moe_cp_carve_init(ctx->device, l4);
         dim3 gg((unsigned)(p->I / 32), (unsigned)p->K);
         if (l4 && tg == 40) coli_launch(moe_bd_gu_s1_cp_k<40, false, 32>, gg, 128, 0, st, tab, ids, gq_g, gdx_g, gq_d, gdx_d, hid, *p);
@@ -4080,7 +4080,7 @@ extern "C" int coli_cuda_ink2_prefill_moe_async(int device, const float *x, floa
     plan_ns_offs(nvhcm64_ns_gu); plan_ns_offs(nvhcm64_ns_dn);
     auto &mixed_gu = tl_pf.mixed_gu;
     auto &mixed_dn = tl_pf.mixed_dn;
-    if (ctx->device_profile == Q36_GPU_L4 && nv_glu_fused && nv_coal_dn && p->dev_routed &&
+    if (ctx->ink2_single_kernels && nv_glu_fused && nv_coal_dn && p->dev_routed &&
         D == 2304 && I == 1152 && S >= 256) {
         ink2_mix_tiles(mixed_gu, nvc64_gu,      Ink2TileShape::Rows64,    2 * D, I, true);
         ink2_mix_tiles(mixed_gu, nvc128_64_gu,  Ink2TileShape::Split128,  2 * D, I, true);
@@ -4269,7 +4269,7 @@ extern "C" int coli_cuda_ink2_prefill_moe_async(int device, const float *x, floa
             }
             if (!sm15_gu_f.empty()) {
                 const size_t sm15 = (size_t)max_sm15_gu * 128u * sizeof(float4);
-                const bool row_situ = ctx->device_profile == Q36_GPU_L4 && p->dev_routed && D == 2304 && I == 1152;
+                const bool row_situ = ctx->ink2_single_kernels && p->dev_routed && D == 2304 && I == 1152;
                 auto kernel = row_situ ? ink2_pf_gu15_situ_k : bd_gemv_nvfp4_grp_gu_z_k<15, 3, 2>;
                 ink2_set_smem_carve((const void *)kernel, (int)sm15, row_situ ? &g_ink2_gu15_situ : &g_ink2_nvz15_gu, device);
                 coli_launch(kernel, dim3((unsigned)((I + 15) / 16), (unsigned)sm15_gu_f.size()), 256, sm15, st,

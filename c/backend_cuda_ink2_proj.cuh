@@ -144,7 +144,7 @@ static int ink2_q8_s1_preq_go(const DeviceContext *ctx, float *y, const bd_u32 *
     if (lpr != 8 && lpr != 16 && lpr != 32) return 0;
     const int rows_b = 4 * (32 / lpr);
     const int bx = 1 + (O - 1) / rows_b;
-    if (p16 && I == 3072 && ctx->device_profile == Q36_GPU_L4) {
+    if (p16 && I == 3072 && ctx->ink2_single_kernels) {
         coli_launch(bd_gemv_q8_tile16_s1_k, (unsigned)(O / 16), 256, 0, st, y, W, gq, gdx);
         return 1;
     }
@@ -315,7 +315,7 @@ static int ink2_qkrvag_s1_go(const DeviceContext *ctx, ColiCudaTensor *tq, ColiC
         m.x_idx[j] = (sep && j == 1) ? 1 : (sep && j == 2) ? 2 : 0;
     }
     m.off[5] = cur; m.rw = rw; m.I = I;
-    if (p16 && I == 2304 && ctx->device_profile == Q36_GPU_L4) {
+    if (p16 && I == 2304 && ctx->ink2_single_kernels) {
         coli_launch(bd_gemv_q8_5mat_tile16_s1_k, (unsigned)(cur / 16), 256, 0, st, m, gq, gdx);
         return cuda_ok(cudaGetLastError(), "ink2 q8 planar 5mat launch");
     }

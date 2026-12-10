@@ -298,13 +298,13 @@ static Ink2CuChain *ink2cc_new(Model *m) {
         !INK2CC_ARS(pk_vc, void *) || !INK2CC_ARS(pk_lo, int) || !INK2CC_ARS(pk_hi, int)) return NULL;
 #undef INK2CC_ARR
 #undef INK2CC_ARS
-    /* COLI_CUDA_INK2_DEFER_BOOKS=0: on an L4, a decode step's expert books written after every step, not when a step
-     * needs them; COLI_CUDA_INK2_GRAPH: the decode step replayed as a CUDA graph, on an L4 unless 0, elsewhere if 1 */
+    /* COLI_CUDA_INK2_DEFER_BOOKS=0: on a profiled card, a decode step's expert books written after every step, not when a step
+     * needs them; COLI_CUDA_INK2_GRAPH: the decode step replayed as a CUDA graph, on a profiled card unless 0, elsewhere if 1 */
     const char *defer = getenv("COLI_CUDA_INK2_DEFER_BOOKS");
-    ch->dm_defer = ch->single && cc_probe_qwen36_profile() == Q36_GPU_L4 && !(defer && !strcmp(defer, "0"));
+    ch->dm_defer = ch->single && ink2_cuda_single_kernels(g_ink2_profile) && !(defer && !strcmp(defer, "0"));
     const char *graph = getenv("COLI_CUDA_INK2_GRAPH");
     const ColiCudaInk2ChainOps *ops = ch->single ? cc_ink2_ops() : NULL;
-    const int graph_want = (graph && *graph) ? !strcmp(graph, "1") : (cc_probe_qwen36_profile() == Q36_GPU_L4);
+    const int graph_want = (graph && *graph) ? !strcmp(graph, "1") : ink2_cuda_single_kernels(g_ink2_profile);
     if (ch->single && ink2cc_graph_wanted() && graph_want && (cc_ink2_l4_caps() & CC_INK2_L4_S1_FUSIONS) &&
         ops && ops->size >= offsetof(ColiCudaInk2ChainOps, ink2_graph_free) + sizeof ops->ink2_graph_free &&
         ops->ink2_graph_begin && ops->ink2_graph_end && ops->ink2_graph_launch && ops->ink2_graph_free)
@@ -339,6 +339,42 @@ static void ink2cc_drop_graph(Ink2CuChain *ch) {
     if (ch->graph) ch->graph_ops->ink2_graph_free(ch->graph);
     ch->graph = NULL;
     ch->graph_frame = 0;
+}
+
+/* The single SERVE owner alone opens a policy. A graph may contain host
+ * dispatch decisions: discard it before changing even one permission. */
+static void ink2cc_request_apply(Model *m, unsigned allow) {
+    unsigned deny = INK2_ALL ^ allow;
+    if (deny == g_ink2_denied) return;
+    Ink2CuChain *ch = ink2cc_of(m);
+    if (ch && ch->graph_frame) ink2cc_drop_graph(ch);
+    cc_ink2_ops()->ink2_request_denied(deny);
+    g_ink2_denied = deny;
+}
+static void ink2cc_request_begin(Model *m, int reused, int fresh) {
+    if (g_ink2_profile != INK2_GPU_PRO6000_SERVER) return;
+    const ColiCudaInk2ChainOps *ops = cc_ink2_ops();
+    if (!ops || ops->size < offsetof(ColiCudaInk2ChainOps,ink2_request_denied)+sizeof ops->ink2_request_denied || !ops->ink2_request_denied) return;
+    Ink2CuChain *ch = ink2cc_of(m);
+    g_ink2_req = ink2_request_policy(g_ink2_profile,reused,fresh,!ch || !ch->forwards);
+    if (!g_ink2_req.row) return;
+    g_ink2_req_decode = 0;
+    g_ink2_req_heads[0] = g_ink2_req_heads[1] = 0;
+    const char *trace = getenv("COLI_CUDA_INK2_POLICY_TRACE");
+    g_ink2_req_trace = trace && *trace == '1';
+    ink2cc_request_apply(m,g_ink2_req.prefill);
+    if (g_ink2_req_trace) fprintf(stderr,"[ink2-policy] row=%u pre=%u dec=%u reused=%d fresh=%d phase=p applied=%u\n",(unsigned)g_ink2_req.row,(unsigned)g_ink2_req.prefill,(unsigned)g_ink2_req.decode,reused,fresh,INK2_ALL^g_ink2_denied);
+}
+static void ink2cc_request_decode(Model *m) {
+    g_ink2_req_decode = 1;
+    ink2cc_request_apply(m,g_ink2_req.decode);
+    if (g_ink2_req_trace) fprintf(stderr,"[ink2-policy] phase=d applied=%u\n", INK2_ALL^g_ink2_denied);
+}
+static void ink2cc_request_end(Model *m) {
+    if (!g_ink2_req.row) return;
+    ink2cc_request_apply(m,INK2_ALL);
+    if (g_ink2_req_trace) fprintf(stderr,"[ink2-policy] end applied=%u heads=%d/%d\n", INK2_ALL^g_ink2_denied,g_ink2_req_heads[0],g_ink2_req_heads[1]);
+    memset(&g_ink2_req,0,sizeof g_ink2_req); g_ink2_req_decode = g_ink2_req_trace = 0;
 }
 
 /* The chain's own device memory freed (the per-matrix path's copies of the dense matrices stay). */
@@ -781,7 +817,7 @@ static void ink2cc_cpu_step(Model *m, int pos_base, int S) {
 static int ink2cc_sync_fast_wanted(void) {
     static int on = -1;
     if (on < 0) { const char *e = getenv("COLI_CUDA_INK2_SYNC_FAST"); on = !(e && *e == '0'); }
-    return on;
+    return on && ink2_allow(INK2_HOST);
 }
 static uint16_t *ink2cc_sync_stage(Ink2CuChain *ch, size_t n) {
     if (ch->sync_stage_n < n) {
@@ -2056,7 +2092,7 @@ static void ink2cc_start(Model *m) {
 #if defined(__AVX2__)
     /* COLI_CUDA_INK2_GREEDY: a greedy step's token by the host's vector scan of the logits; 0 = the scalar scan,
      * check = both, exiting at the first disagreement */
-    if (g_cu_chain == 1 && ink2cc_single_path() && cc_probe_qwen36_profile() == Q36_GPU_L4) {
+    if (g_cu_chain == 1 && ink2cc_single_path() && ink2_cuda_single_kernels(g_ink2_profile)) {
         const char *greedy = getenv("COLI_CUDA_INK2_GREEDY");
         g_ink2_greedy = greedy && !strcmp(greedy, "0") ? 0 : 1;
         if (greedy && !strcmp(greedy, "check")) g_ink2_greedy = 2;

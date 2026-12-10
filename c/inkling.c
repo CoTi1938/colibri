@@ -67,6 +67,11 @@ static int g_cuda = 0;
 static int g_ink_cuda_dev = 0;   /* GPU_DEV */
 static int g_cu_chain = 0;       /* Inkling-2's CUDA chain on (1), for prompts only (2) (inkling2_cuchain.h) */
 static int g_ink2cc_want = 0;    /* planned at the tier's start: the tier leaves its memory */
+#include "inkling2_request_policy.h"
+static _Thread_local Ink2RequestPolicy g_ink2_req;
+static _Thread_local unsigned g_ink2_denied;
+static _Thread_local int g_ink2_req_decode, g_ink2_req_trace, g_ink2_req_heads[2];
+static int ink2_allow(unsigned bit) { return !(g_ink2_denied & bit); }
 #if defined(__AVX2__)
 #include "qwen36_cuda_profile.h"
 static int g_ink2_greedy = 0;     /* exact vector scan on L4, 2 also checks the scalar scan */
@@ -329,7 +334,12 @@ static void ink2_head_post(const Cfg *c, float *lo, int64_t n) {
     static int use_omp = -1;
     if (use_omp < 0) { const char *e = getenv("COLI_INK2_HEAD_OMP"); use_omp = !(e && *e == '0'); }
     const float cap = c->logit_cap;
-    #pragma omp parallel for schedule(static) if (use_omp && n >= 16384)
+    int parallel = use_omp && n >= 16384;
+#ifdef COLI_CUDA
+    parallel = parallel && ink2_allow(INK2_HOST);
+    if (g_ink2_req_trace && g_ink2_req.row) ++g_ink2_req_heads[g_ink2_req_decode];
+#endif
+    #pragma omp parallel for schedule(static) if (parallel)
     for (int64_t i = 0; i < n; i++) lo[i] = tanhf(lo[i] / cap) * cap;
 }
 
@@ -4502,7 +4512,7 @@ static int ink2_greedy(const float *logit, int n, int check) {
 static int sample_logits(const float *logit, int n, float temp, float top_p) {
     coli_logit_dump(logit, n);
 #if defined(COLI_CUDA) && defined(__AVX2__)
-    if (temp <= 0.f && g_cu_chain == 1 && g_ink2_greedy)
+    if (temp <= 0.f && g_cu_chain == 1 && g_ink2_greedy && ink2_allow(INK2_HOST))
         return ink2_greedy(logit, n, g_ink2_greedy == 2);
 #endif
     const int best = ink_argmax_scalar(logit, n);
@@ -4740,7 +4750,7 @@ static void ink_park(Model *m, int np, int max_tok) {
     int n = m->K && g_ink_mux_slots == 1 ? coli_park_rows_for(&g_ink_park, &m->kvp, m->kv_len, np, max_tok, 16) : 0, k = 0;
     if (!n) return;
 #ifdef COLI_CUDA
-    if (ink2cc_park_dev_save(m, n)) {
+    if (ink2_allow(INK2_PARK) && ink2cc_park_dev_save(m, n)) {
         ColiParkPart none = coli_park_whole(NULL, 0);
         if (coli_park_save(&g_ink_park, &m->kvp, m->kv_len, &none, 1, n)) g_ink_park_dev = 1;
         else ink2cc_park_dev_drop(m);
@@ -5064,6 +5074,10 @@ static int ink_serve_start(Model *m, Tok *T, SReq *q, int **ids_out, int *np_out
                     (m->kvp.len > 0 && m->kvp.len < np) ? " (diverged)" : "");
         fflush(stderr);
     }
+#ifdef COLI_CUDA
+    if (lone && !media && !m->mtp && !q->logprobs && !q->pin && g_cu_chain == 1)
+        ink2cc_request_begin(m, reuse, np - reuse);
+#endif
     if (!reuse && lone && !media) ink_park(m, np, q->max_tok);   /* a short request keeps the conversation (ink_park_decide) */
     if (!reuse) state_reset(m);
     clk->t0 = now_s();
@@ -5205,6 +5219,7 @@ static int serve_one(Model *m, Tok *T, SReq *q) {
         }
         if (cancelled || s == q->max_tok - 1) break;
 #ifdef COLI_CUDA
+        if (g_ink2_req.row && !g_ink2_req_decode) ink2cc_request_decode(m);
         m->ink2_serve_decode = 1;
 #endif
         logit = step(m, &tk, 1, len - 1, NULL); forwards++;
@@ -5578,6 +5593,9 @@ vkc_restart_if_lost("inkling");   /* a device lost for real: a fresh engine (the
         SReq q = g_q[0];
         memmove(g_q, g_q+1, (size_t)(--g_qn) * sizeof(SReq));
         int fatal=serve_one(m,T,&q);
+#ifdef COLI_CUDA
+        ink2cc_request_end(m); /* includes cancellation, EOF and every early return */
+#endif
         serve_tiers_emap(m);
         serve_request_dispose(&q);
         if(fatal<0){ while(g_qn) serve_request_dispose(&g_q[--g_qn]); coli_ps_report(&g_ink_ps); return; }

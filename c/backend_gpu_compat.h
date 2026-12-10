@@ -214,11 +214,12 @@ static inline hipError_t cudaGraphInstantiate(hipGraphExec_t *exec,
 #endif
 #if !defined(__HIP_PLATFORM_AMD__) && !defined(__HIP__)
 #include <cstdlib>
+#include "inkling2_request_bits.h"
 __global__ static void coli_pdl_probe_k(void) {}
 /* per translation unit (each .cu's fatbin is probed): on where the device is sm_90 or later
  * and this unit's code for it was compiled from sm_90 or later (code JIT-compiled from older
  * PTX has no wait in its kernels) */
-static inline int coli_pdl_on(void) {
+static inline int coli_has_sm90(void) {
     static const int has_sm90 = []() -> int {
         const char *e = std::getenv("COLI_CUDA_PDL");
         if (e && *e == '0') return 0;
@@ -233,7 +234,15 @@ static inline int coli_pdl_on(void) {
         (void)cudaGetLastError();
         return 0;
     }();
-    if (!has_sm90) return 0;
+    return has_sm90;
+}
+static inline int coli_pdl_on(void) {
+    if (ink2_backend_denied() & INK2_PDL) {
+        /* Pre-#3299: check the env and the current device, not whether the
+         * machine contains any SM90. Do NOT disable PDL on Blackwell. */
+        static const bool enabled=[](){ const char *e=std::getenv("COLI_CUDA_PDL"); return !(e && *e=='0'); }();
+        if (!enabled) return 0;
+    } else if (!coli_has_sm90()) return 0;
     static signed char on[16];
     static unsigned char known[16];
     int d = 0;

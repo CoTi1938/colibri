@@ -10,7 +10,7 @@
 #ifndef INKLING2_CUDA_PROFILE_H
 #define INKLING2_CUDA_PROFILE_H
 
-#include "qwen36_cuda_profile.h"      /* the cards: Q36_GPU_* */
+#include "inkling2_cuda_device.h"     /* Qwen card classes plus the exact PRO 6000 Server SKU */
 #include "qwen36_cuda_checkpoint.h"   /* a file's digest, its stamp and the same-file checks */
 
 /* ---- the checkpoints and the cards ---------------------------------------------------------------- */
@@ -32,6 +32,7 @@ static const Ink2Checkpoint ink2_checkpoints[INK2_CHECKPOINTS] = {
 
 static const struct { int card, checkpoint; } ink2_cuda_pairs[] = {
     {Q36_GPU_L4, INK2_MINI_UD_Q4_K_XL},
+    {INK2_GPU_PRO6000_SERVER, INK2_MINI_UD_Q4_K_XL},
 };
 
 static inline int ink2_cuda_pair(int card, int checkpoint) {
