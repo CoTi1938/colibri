@@ -1,42 +1,17 @@
-# How I got involved in Colibri
+# My work on Colibri
 
-I started with a question. Could I run a model with 35 billion parameters on my MacBook Air with just 8 GB of memory?
+I work on [Colibri](https://github.com/JustVugg/colibri) with a lot of help from LLMs. I test how fast models run on different machines, how much memory they need and whether the changes affect their answers.
 
-With help from LLMs, I worked out how to leave most of the model on disk and load the parts it needed as it went. That’s how I got [Qwen3.6-35B-A3B running on my Mac’s GPU](https://github.com/JustVugg/colibri/pull/2298) with [Colibri](https://github.com/JustVugg/colibri).
-
-What surprised me was where the code went next. Qwen-Image now uses some of the same code. The team also copied parts of it into Qwen3.8, one of [ten engines that build on that work](https://github.com/JustVugg/colibri/pull/3352) in the development version.
-
-## What I’ve been working on lately
-
-I’ve been testing ways to make models respond faster on NVIDIA graphics cards. For Qwen3.6, I tried 16 tasks on eight cards. **The model processed the prompt faster in all 128 comparisons.** Across 384 paired runs, the scores the model gave each possible next token matched exactly.
-
-[65 contributions in Colibri](UPSTREAM-PRS.md) · [Work under review](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Aopen)
-
-## Code and test results
-
-<details>
-<summary>The MacBook Air experiment and where the code went next</summary>
-
-## Qwen3.6 on Apple Silicon
-
-I started this work on my 8 GB MacBook Air. My [original Metal series](https://github.com/JustVugg/colibri/pull/2854) is in [upstream `main`](https://github.com/JustVugg/colibri/blob/main/c/qwen36_metal.m).
-
-The graph runs the forward pass on the M1 GPU while the model’s routed experts stay on disk. A bounded cache loads the experts as each layer needs them, so the 35B model can run within 8 GB of unified memory. [Graph PR](https://github.com/JustVugg/colibri/pull/2298) · [Metal implementation guide](https://github.com/JustVugg/colibri/blob/main/docs/qwen36-metal.md)
-
-Metal processed a 512-token prompt at **111 tokens/s**, against **3.13 tokens/s** on the CPU. The first decode step took **283 ms on Metal** and **1,032 ms on the CPU** (medians of four runs). The CPU and Metal runs produced different free-running outputs. In a separate test, both engines processed the same 1,024 continuation tokens one at a time. Metal ran at **8.79 tokens/s**, the CPU at **1.89**. Their mean negative log-likelihoods were 2.945 and 2.948 respectively. [Four-run timings](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/summary.txt) · [Same-text comparison](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/quality.txt)
-
-### Where the Metal code went next
-
-- **Qwen-Image · `main`.** The denoiser [calls two Qwen3.6 kernels directly](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458). It uses `q36_dot_i8` for [signed INT8 projections](https://github.com/JustVugg/colibri/pull/3074) and `q36_dot_gq` for [weights kept in packed GGUF blocks](https://github.com/JustVugg/colibri/pull/3159).
-- **Qwen3.8 · `dev`.** The [Qwen3.8 Metal source](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) credits the Qwen3.6 prompt kernels and identifies the code copied unchanged for GGUF block decoding and matrix multiplication. The three functions are `q36_gq_four`, `q36_gq_mm_step` and `q36_dot_gq_mm`.
-- **Shared runtime · `dev`.** The Colibri team built [a Metal backend for 10 engines](https://github.com/JustVugg/colibri/pull/3352) on the Qwen3.6 runtime. It [reuses command batches and GGUF kernels](https://github.com/JustVugg/colibri/blob/7ad6b10fe3c1b8f8977bd784cc9b71d2d2ff1053/c/vk_metal.c#L1-L13). Qwen3.8 is one of those ten, alongside Inkling-2, Kimi K3, DeepSeek V4 and others.
-
-</details>
-
-<details>
-<summary>Qwen3.6 on eight NVIDIA cards · results and 20 pull requests</summary>
+[65 pull requests in the main branch](UPSTREAM-PRS.md) · [23 under review as of 16 December 2026](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Aopen)
 
 ## CUDA on eight NVIDIA GPUs
+
+I started on an L4, then tuned Qwen3.6-35B-A3B for seven more cards. The [20 changes shipped in Colibri 2.3.0](https://github.com/JustVugg/colibri/pull/3018).
+
+Each card ran 16 tasks, from short prompts to an eight-turn chat. **Prompt processing was faster in 128 of 128 comparisons, and generation was faster in 127.** Across 384 paired runs, the scores for every possible next token matched exactly.
+
+<details>
+<summary>Results by GPU, test methods and the 20 CUDA pull requests</summary>
 
 This series combines 13 CUDA optimizations developed on the L4 with 7 GPU profiles that select the fastest verified execution paths on each additional card. All eight ran the same Qwen3.6-35B-A3B INT4 checkpoint. [Start with PR #2979](https://github.com/JustVugg/colibri/pull/2979) · [Integration batch #3064](https://github.com/JustVugg/colibri/pull/3064)
 
@@ -125,10 +100,17 @@ Steps 1–13 compare each L4 change with the previous step, starting from `dev`.
 
 </details>
 
-<details>
-<summary>Under review · Inkling-2 Mini and Qwen3.6</summary>
-
 ## Inkling-2 Mini on CUDA
+
+**Under review.** I optimized Inkling-2 Mini for one conversation at a time. Here are the median speed gains over the development build across 17 tasks per card. In these tests the text and next-token scores matched exactly.
+
+| GPU | Reading the prompt | Generating the reply |
+| --- | ---: | ---: |
+| [NVIDIA L4](docs/experiments/inkling2-l4-review/19-inkling-exact/base.md) | +248% | +82% |
+| [RTX PRO 6000 Blackwell Server Edition](https://github.com/CoTi1938/colibri/blob/5833f2df3856e32f50bba6fb5b8a4f8b434391bf/docs/experiments/inkling2-pro6000-server-2026-12-10/base.md) | +433% | +65% |
+
+<details>
+<summary>Full measurements, output checks and the faster settings that changed the answers</summary>
 
 I built a dedicated CUDA path for single conversations on NVIDIA L4, then extended it to the RTX PRO 6000 Blackwell Server Edition. Both proposals are under review. With Flash and IMMA off, the full changes preserved the generated text and every measured FP32 logit on both cards.
 
@@ -157,20 +139,16 @@ On a cold 512-token prompt, prefill rose from **1,608 to 9,692 tokens/s** and ge
 
 With [Flash and IMMA enabled](https://github.com/JustVugg/colibri/pull/3315), median prompt throughput increased **33%** over the same L4 build with both off. The generated text and logits changed. The reduced-precision tests passed their numerical tolerances. Text quality remains unverified.
 
-## Qwen3.6 GGUF profiles under review
-
-In a separate [eight-GPU study](https://github.com/JustVugg/colibri/pull/3075), I tested the CUDA profiles with the single-file Qwen3.6-35B-A3B UD-Q4_K_XL GGUF. Across the eight cards, median prefill gains ranged from **30.03% to 91.52%**. All 17 workloads on each card matched that card’s reference FP32 logits. The PR records the revision tested on each GPU and the timing variability.
-
 </details>
 
-<details>
-<summary>Other contributions and release history</summary>
+## Memory and startup
 
-| Upstream status · 16 December 2026 | Work |
-| --- | --- |
-| [65 of my PRs in `main`](UPSTREAM-PRS.md) | 45 by [v2.2.0](https://github.com/JustVugg/colibri/pull/2965), then the [20 Qwen3.6 CUDA changes](https://github.com/JustVugg/colibri/pull/3064) in [v2.3.0](https://github.com/JustVugg/colibri/pull/3018). |
-| [Runtime reuse on `dev`](https://github.com/JustVugg/colibri/pull/3352) | The Colibri team built on my Qwen3.6 Metal runtime to bring 10 more engines to Apple GPUs. |
-| [23 of my PRs open](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Aopen) | [20 steps for the L4](docs/experiments/inkling2-l4-review/pull-requests.md), [RTX PRO 6000 Server Edition](https://github.com/JustVugg/colibri/pull/3358), [Qwen3.6 GGUF profiles](https://github.com/JustVugg/colibri/pull/3075) and [Python test isolation](https://github.com/JustVugg/colibri/pull/3316). |
+On an L4, Qwen3.8 filled the card so completely that the CPU had to take over. Leaving room for calculations cut the wait for the [first token on a long prompt](https://github.com/JustVugg/colibri/pull/2413) from **450 to 46 seconds**. On a shorter test, generation slowed by 2.1%.
+
+I also worked on [Vulkan startup](https://github.com/JustVugg/colibri/pull/2422), [multi-turn chats](https://github.com/JustVugg/colibri/pull/2416) and how Colibri [counts available memory in Linux containers](https://github.com/JustVugg/colibri/pull/2397).
+
+<details>
+<summary>Seven examples with timings, trade-offs and code</summary>
 
 ## More work in upstream `main`
 
@@ -181,6 +159,46 @@ In a separate [eight-GPU study](https://github.com/JustVugg/colibri/pull/3075), 
 - **Sampling a token on the M1.** The chat sampler used to sort all 248,320 probabilities at every draw. Sorting just the candidates brought the draw from **23.6 to 1.1 ms** (42.4 → 906.3 draws/s) on three Qwen3.6 replies at the gateway defaults. Every tested draw at those settings picked the same token as before. [PR #2012](https://github.com/JustVugg/colibri/pull/2012) · [Sampling benchmark](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-serve-sampler-2026-10-08/manifest.json)
 - **An eight-turn agent session on the T4.** Keeping the RAM copies in sync as experts moved on and off the GPU cut a replay with tool calls from **71.6 to 43.1 seconds**. A separate five-turn chat with short follow-up prompts took 37.3 seconds on both builds. [PR #2416](https://github.com/JustVugg/colibri/pull/2416) · [Session timings](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-cuda-host-pool-follow-2026-10-26/sessions.txt#L117-L173)
 - **Container memory limits on Linux.** In a container limited to 24.22 GB, colibri’s planner estimated 24.18 GB of available memory, up from 14.88 GB. A test process then allocated and touched 22.18 GB with zero OOM kills. The C memory reader now respects cgroup limits, and the planner counts reclaimable file cache after memory-mapped reads. [C reader #2396](https://github.com/JustVugg/colibri/pull/2396) · [Planner #2397](https://github.com/JustVugg/colibri/pull/2397)
+
+</details>
+
+## Qwen3.6 on Apple Silicon
+
+My [first big project](https://github.com/JustVugg/colibri/pull/2298) was getting Qwen3.6 to use the GPU on my M1 MacBook Air. Most of the model stayed on disk. The Mac loaded the parts it needed as it went.
+
+[Qwen-Image](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458) calls the same Metal kernels. In the development version, [Qwen3.8](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) includes code copied directly from them. It’s also one of [ten engines](https://github.com/JustVugg/colibri/pull/3352) that use the shared runtime.
+
+<details>
+<summary>MacBook Air measurements and where the Metal code went next</summary>
+
+I started this work on my 8 GB MacBook Air. My [original Metal series](https://github.com/JustVugg/colibri/pull/2854) is in [upstream `main`](https://github.com/JustVugg/colibri/blob/main/c/qwen36_metal.m).
+
+The graph runs the forward pass on the M1 GPU while the model’s routed experts stay on disk. A bounded cache loads the experts as each layer needs them, so the 35B model can run within 8 GB of unified memory. [Graph PR](https://github.com/JustVugg/colibri/pull/2298) · [Metal implementation guide](https://github.com/JustVugg/colibri/blob/main/docs/qwen36-metal.md)
+
+Metal processed a 512-token prompt at **111 tokens/s**, against **3.13 tokens/s** on the CPU. The first decode step took **283 ms on Metal** and **1,032 ms on the CPU** (medians of four runs). The CPU and Metal runs produced different free-running outputs. In a separate test, both engines processed the same 1,024 continuation tokens one at a time. Metal ran at **8.79 tokens/s**, the CPU at **1.89**. Their mean negative log-likelihoods were 2.945 and 2.948 respectively. [Four-run timings](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/summary.txt) · [Same-text comparison](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/quality.txt)
+
+### Where the Metal code went next
+
+- **Qwen-Image · `main`.** The denoiser [calls two Qwen3.6 kernels directly](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458). It uses `q36_dot_i8` for [signed INT8 projections](https://github.com/JustVugg/colibri/pull/3074) and `q36_dot_gq` for [weights kept in packed GGUF blocks](https://github.com/JustVugg/colibri/pull/3159).
+- **Qwen3.8 · `dev`.** The [Qwen3.8 Metal source](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) credits the Qwen3.6 prompt kernels and identifies the code copied unchanged for GGUF block decoding and matrix multiplication. The three functions are `q36_gq_four`, `q36_gq_mm_step` and `q36_dot_gq_mm`.
+- **Shared runtime · `dev`.** The Colibri team built [a Metal backend for 10 engines](https://github.com/JustVugg/colibri/pull/3352) on the Qwen3.6 runtime. It [reuses command batches and GGUF kernels](https://github.com/JustVugg/colibri/blob/7ad6b10fe3c1b8f8977bd784cc9b71d2d2ff1053/c/vk_metal.c#L1-L13). Qwen3.8 is one of those ten, alongside Inkling-2, Kimi K3, DeepSeek V4 and others.
+
+</details>
+
+<details>
+<summary>Other work under review and release history</summary>
+
+I tested [CUDA support for Qwen3.6 in GGUF format](https://github.com/JustVugg/colibri/pull/3075) on the same eight NVIDIA cards and [isolated Python tests](https://github.com/JustVugg/colibri/pull/3316) from local settings.
+
+## Qwen3.6 GGUF profiles under review
+
+In a separate [eight-GPU study](https://github.com/JustVugg/colibri/pull/3075), I tested the CUDA profiles with the single-file Qwen3.6-35B-A3B UD-Q4_K_XL GGUF. Across the eight cards, median prefill gains ranged from **30.03% to 91.52%**. All 17 workloads on each card matched that card’s reference FP32 logits. The PR records the revision tested on each GPU and the timing variability.
+
+| Upstream status · 16 December 2026 | Work |
+| --- | --- |
+| [65 of my PRs in `main`](UPSTREAM-PRS.md) | 45 by [v2.2.0](https://github.com/JustVugg/colibri/pull/2965), then the [20 Qwen3.6 CUDA changes](https://github.com/JustVugg/colibri/pull/3064) in [v2.3.0](https://github.com/JustVugg/colibri/pull/3018). |
+| [Runtime reuse on `dev`](https://github.com/JustVugg/colibri/pull/3352) | The Colibri team built on my Qwen3.6 Metal runtime to bring 10 more engines to Apple GPUs. |
+| [23 of my PRs open](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Aopen) | [20 steps for the L4](docs/experiments/inkling2-l4-review/pull-requests.md), [RTX PRO 6000 Server Edition](https://github.com/JustVugg/colibri/pull/3358), [Qwen3.6 GGUF profiles](https://github.com/JustVugg/colibri/pull/3075) and [Python test isolation](https://github.com/JustVugg/colibri/pull/3316). |
 
 </details>
 
