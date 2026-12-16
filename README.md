@@ -4,6 +4,39 @@ I work on [Colibri](https://github.com/JustVugg/colibri) with a lot of help from
 
 [65 pull requests in the main branch](UPSTREAM-PRS.md) · [23 under review as of 16 December 2026](https://github.com/JustVugg/colibri/pulls?q=is%3Apr+author%3ACoTi1938+is%3Aopen)
 
+## Qwen3.6 on Apple Silicon
+
+My [first big project](https://github.com/JustVugg/colibri/pull/2298) was getting Qwen3.6 to use the GPU on my M1 MacBook Air. Most of the model stayed on disk. The Mac loaded the parts it needed as it went.
+
+[Qwen-Image](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458) calls the same Metal kernels. In the development version, [Qwen3.8](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) includes code copied directly from them. It’s also one of [ten engines](https://github.com/JustVugg/colibri/pull/3352) that use the shared runtime.
+
+<details>
+<summary>How the 8 GB Mac handled a 35B model, with CPU and GPU results</summary>
+
+Qwen3.6 uses different parts of the model, called *experts*, for different tokens. My [Metal implementation](https://github.com/JustVugg/colibri/pull/2298) keeps a small set of experts in memory. When the model asks for a missing one, Colibri reads it from disk.
+
+### What changed on the M1?
+
+| Test | CPU | Metal |
+| --- | ---: | ---: |
+| Read a 512-token prompt | 3.13 tokens/s | 111 tokens/s |
+| Compute the first token after the prompt | 1,032 ms | 283 ms |
+| Process the same 1,024 follow-up tokens one at a time | 1.89 tokens/s | 8.79 tokens/s |
+
+The first two rows show [medians of four runs](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/summary.txt). When I let the two versions write freely, their replies differed. For the last row, I fed both versions [the same text](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/quality.txt) so they had to do the same work. The last row measures replay speed. It can’t tell us which version writes a better answer.
+
+**What about a model downloaded as a GGUF file?** I added [direct support for the compressed weights](https://github.com/JustVugg/colibri/pull/2306), then [sped up the GPU calculations](https://github.com/JustVugg/colibri/pull/2307). Against that first GGUF version, the [512-token test](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-gguf-metal-2026-10-19/README.md#the-kernels-the-change-before-against-this-one-on-the-gguf) went from 12.8 to 69.1 tokens/s for reading and from 5.22 to 7.48 for generation.
+
+### Where the Metal code went next
+
+- **Qwen-Image** [calls the original code](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458) for [8-bit weights](https://github.com/JustVugg/colibri/pull/3074) and [compressed GGUF weights](https://github.com/JustVugg/colibri/pull/3159). Both are in `main`.
+- **Qwen3.8** [copied three functions directly](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) to read compressed weights and multiply matrices on the GPU.
+- **Ten engines, including Qwen3.8,** use [a shared backend](https://github.com/JustVugg/colibri/pull/3352) that [builds on the original runtime](https://github.com/JustVugg/colibri/blob/7ad6b10fe3c1b8f8977bd784cc9b71d2d2ff1053/c/vk_metal.c#L1-L13). This and the Qwen3.8 copy are on `dev`.
+
+[Original contributions](https://github.com/JustVugg/colibri/pull/2854) · [Runtime source](https://github.com/JustVugg/colibri/blob/main/c/qwen36_metal.m) · [Implementation guide](https://github.com/JustVugg/colibri/blob/main/docs/qwen36-metal.md)
+
+</details>
+
 ## CUDA on eight NVIDIA GPUs
 
 I started on an L4, then tuned Qwen3.6-35B-A3B for seven more cards. The [20 changes shipped in Colibri 2.3.0](https://github.com/JustVugg/colibri/pull/3018).
@@ -152,39 +185,6 @@ I also worked on [Vulkan startup](https://github.com/JustVugg/colibri/pull/2422)
 - **RTX PRO 4000.** I [sent 248,320 scores back together](https://github.com/JustVugg/colibri/pull/2421) after each token. Generation rose from [74.7 to 145.1 tokens/s](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-cuda-lmhead-device-2026-10-27/pro4000-normal.txt#L604-L654) with identical scores. The extra copy slowed the L4 by 0.6–0.7%.
 - **T4.** Keeping [copies in system memory up to date](https://github.com/JustVugg/colibri/pull/2416) cut an eight-turn chat with tool calls from [71.6 to 43.1 seconds](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-cuda-host-pool-follow-2026-10-26/sessions.txt#L117-L173). A shorter chat still took 37.3 seconds in both versions.
 - **MacBook Air.** I [sorted only the candidates for the next token](https://github.com/JustVugg/colibri/pull/2012). In three replies at the default settings, selection time fell from [23.6 to 1.1 ms](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-serve-sampler-2026-10-08/manifest.json) and every choice stayed the same.
-
-</details>
-
-## Qwen3.6 on Apple Silicon
-
-My [first big project](https://github.com/JustVugg/colibri/pull/2298) was getting Qwen3.6 to use the GPU on my M1 MacBook Air. Most of the model stayed on disk. The Mac loaded the parts it needed as it went.
-
-[Qwen-Image](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458) calls the same Metal kernels. In the development version, [Qwen3.8](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) includes code copied directly from them. It’s also one of [ten engines](https://github.com/JustVugg/colibri/pull/3352) that use the shared runtime.
-
-<details>
-<summary>How the 8 GB Mac handled a 35B model, with CPU and GPU results</summary>
-
-Qwen3.6 uses different parts of the model, called *experts*, for different tokens. My [Metal implementation](https://github.com/JustVugg/colibri/pull/2298) keeps a small set of experts in memory. When the model asks for a missing one, Colibri reads it from disk.
-
-### What changed on the M1?
-
-| Test | CPU | Metal |
-| --- | ---: | ---: |
-| Read a 512-token prompt | 3.13 tokens/s | 111 tokens/s |
-| Compute the first token after the prompt | 1,032 ms | 283 ms |
-| Process the same 1,024 follow-up tokens one at a time | 1.89 tokens/s | 8.79 tokens/s |
-
-The first two rows show [medians of four runs](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/summary.txt). When I let the two versions write freely, their replies differed. For the last row, I fed both versions [the same text](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-metal-graph-2026-10-05/quality.txt) so they had to do the same work. The last row measures replay speed. It can’t tell us which version writes a better answer.
-
-**What about a model downloaded as a GGUF file?** I added [direct support for the compressed weights](https://github.com/JustVugg/colibri/pull/2306), then [sped up the GPU calculations](https://github.com/JustVugg/colibri/pull/2307). Against that first GGUF version, the [512-token test](https://github.com/JustVugg/colibri/blob/e479104ae01bdc40ce81e675299b1d230891b321/docs/experiments/qwen36-gguf-metal-2026-10-19/README.md#the-kernels-the-change-before-against-this-one-on-the-gguf) went from 12.8 to 69.1 tokens/s for reading and from 5.22 to 7.48 for generation.
-
-### Where the Metal code went next
-
-- **Qwen-Image** [calls the original code](https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/qwenimage.c#L441-L458) for [8-bit weights](https://github.com/JustVugg/colibri/pull/3074) and [compressed GGUF weights](https://github.com/JustVugg/colibri/pull/3159). Both are in `main`.
-- **Qwen3.8** [copied three functions directly](https://github.com/JustVugg/colibri/blob/091682090f710460d31278e7174257ba8e46056a/c/metal/qwen38.metal#L1-L6) to read compressed weights and multiply matrices on the GPU.
-- **Ten engines, including Qwen3.8,** use [a shared backend](https://github.com/JustVugg/colibri/pull/3352) that [builds on the original runtime](https://github.com/JustVugg/colibri/blob/7ad6b10fe3c1b8f8977bd784cc9b71d2d2ff1053/c/vk_metal.c#L1-L13). This and the Qwen3.8 copy are on `dev`.
-
-[Original contributions](https://github.com/JustVugg/colibri/pull/2854) · [Runtime source](https://github.com/JustVugg/colibri/blob/main/c/qwen36_metal.m) · [Implementation guide](https://github.com/JustVugg/colibri/blob/main/docs/qwen36-metal.md)
 
 </details>
 
