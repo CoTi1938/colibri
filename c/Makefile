@@ -2196,6 +2196,21 @@ qwen38-tiny-int4-check: qwen38-tiny-int4-generate qwen38-tiny-fp8-generate qwen3
 	echo "qwen38 int4-g64 experts: ref_int4.json reproduced in $$n configurations, last logits identical across paths; FP8 control ok"
 	./tests/test_qwen38_tier_engine$(EXE) ./qwen38_tiny_int4
 
+# Requires a real card. Test the reference and the same conversations served
+# alone and together, with and without the dense CUDA chain.
+.PHONY: qwen38-cuda-int4-serve-check
+qwen38-cuda-int4-serve-check: qwen38-tiny-int4-generate qwen38$(EXE)
+	$(PYTHON) tools/make_edge_tiny_tokenizer.py --vocab-size 64 ./qwen38_tiny_int4
+	@set -e; export SNAP=./qwen38_tiny_int4 OMP_NUM_THREADS=2 COLI_CUDA=1 COLI_VULKAN=0 Q38_TRUNK_MIN_KB=0 \
+		Q38_EXPERT_INT4=1 Q38_MAXT=128 Q38_MTP=0 USAGE_SAVE=0 COLI_PREFIX_STORE=0 MUX_TINY_BYTES=1 MUX_TOL=0; \
+	for chain in 1 0; do \
+		export COLI_CUDA_CHAIN=$$chain; \
+		if [ "$$chain" = 1 ]; then export MUX_EXPECT='4 layers on CUDA device'; \
+		else export MUX_EXPECT='int4-g64 sidecar.*experts on the CUDA tier'; fi; \
+		./qwen38$(EXE) 8 8 "$$SNAP/ref_int4.json"; \
+		$(PYTHON) tests/serve_mux_check.py ./qwen38$(EXE) "$$SNAP" 4; \
+	done
+
 # The grouped decode (q38_moe_decode_grouped) with a RAM cache smaller than a step's distinct
 # experts: it takes them in waves of the cache's slots. The int4 fixture in the gguf-256 geometry
 # (the grouped path needs dims % 32; the default fixture's are 8) at caps 1, 2 and 8, the prompt
@@ -3772,6 +3787,10 @@ tests/test_qwen36_tier_int8$(EXE): tests/test_qwen36_tier_int8.c qwen36_tier.c
 # A GGUF's experts on the same fake backend (qt_init_gguf): the file's rows as the backend's
 # block formats, each layer's own types, and swaps only between same-typed layers.
 tests/test_qwen36_tier_gguf$(EXE): tests/test_qwen36_tier_gguf.c qwen36_tier.c
+	$(CC) $(CFLAGS) -DCOLI_CUDA $< -o $@ $(LDFLAGS)
+
+# Incomplete int4 groups are pair-ordered at the end of every row.
+tests/test_qwen36_tier_int4_layout$(EXE): tests/test_qwen36_tier_int4_layout.c qwen36_tier.c
 	$(CC) $(CFLAGS) -DCOLI_CUDA $< -o $@ $(LDFLAGS)
 
 # int4 experts with group scales in the tier's arena (coli_cuda_tensor_upload_g_at), and without it

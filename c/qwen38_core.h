@@ -6868,9 +6868,11 @@ static void q38_moe_ex(Model *m,Layer *l,int layer,const float *x,int S,float *o
             S-=base;
         }
     }
-    /* An MTP verify on the CUDA tier routes row by row as decode does, so
-     * the tier's resident experts serve it (the batched path is CPU only). */
-    if(S<=1||!m->prefill_batch||(g_q38_rowwise&&qt_ready()&&layer<m->c.layers))
+    /* An MTP verify and a multiplexed int4 decode need the same resident
+     * experts as single-row decode. The CUDA chain can reach this host
+     * fallback directly, bypassing q38_forward_rows and its rowwise flag. */
+    const int decode_rows = g_q38_rowwise || (m->mux_rows && g_q38_i4_tier);
+    if(S<=1||!m->prefill_batch||(decode_rows&&qt_ready()&&layer<m->c.layers))
         q38_moe_decode_ex(m,l,layer,x,S,out,logits_in,routed_only);
     else q38_moe_prefill(m,l,layer,x,S,out,logits_in,routed_only);
 }
@@ -7591,6 +7593,10 @@ static float *q38_forward_rows(Model *m,const Q38Row *rows,const int *ids,int S)
     Cfg *c=&m->c;int H=c->hidden,W=c->hc_width,C=c->hc_count;
     m->timers.forwards++;
     m->mux_rows=rows;
+    /* The CUDA tier's resident trunk and int4 experts use the decode path
+     * for a single row. Keep that path for each multiplexed decode row. */
+    const int rowwise = g_q38_rowwise;
+    if (g_q38_i4_tier && qt_ready()) g_q38_rowwise = 1;
     float *hyper=falloc((int64_t)S*W);
     q38_ple_prefetch(m,ids,S);
     for(int s=0;s<S;s++){
@@ -7613,6 +7619,7 @@ static float *q38_forward_rows(Model *m,const Q38Row *rows,const int *ids,int S)
     float *logit=falloc((int64_t)S*c->vocab);
     double phase_started=now_s();
     q38_weight_matmul(logit,mixed,&m->lm_head,S,H,c->vocab);
+    g_q38_rowwise = rowwise;
     q38_tm_add(m,Q38_TM_LM_HEAD,phase_started);
     free(hyper);free(mixed);free(inject);free(block);
     return logit;

@@ -564,6 +564,11 @@ logits identical to the bit across them, and the CUDA tier taking the int4
 experts on the fake backend (its int4 mode, planar sources, each expert copied
 inside the call) with the reference still reproduced.
 
+On a CUDA host, `make -C c CUDA=1 CUDA_ARCH=native qwen38-cuda-int4-serve-check`
+also checks real uploads for rows shorter than a 64-code block. The eight
+requests across four slots must reproduce their individual replies, both with
+the dense chain on and with only the tier handling the resident experts.
+
 ### The sidecar on several drives
 
 A sidecar can be read from copies on other drives. `COLI_MODEL_MIRROR` lists

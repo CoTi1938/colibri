@@ -262,6 +262,26 @@ static void planar_to_pairs_signed(uint8_t *dst, const uint8_t *src, size_t byte
     }
 }
 
+/* A sidecar is planar only within each complete 64-code block of a row.
+ * The last partial group is already in pair order, including when it is
+ * the entire row. The three matrices may have different row widths. */
+static void qt_planar_matrix(uint8_t *dst, const uint8_t *src, size_t bytes, int cols, int sign){
+    if (!(cols % 64)) {
+        if (sign) planar_to_pairs_signed(dst, src, bytes);
+        else planar_to_pairs(dst, src, bytes);
+        return;
+    }
+    const size_t stride = ((size_t)cols + 1) / 2, planar = (size_t)(cols / 64) * 32;
+    for (size_t off = 0; off < bytes; off += stride) {
+        size_t row = bytes - off < stride ? bytes - off : stride;
+        size_t blocks = row < planar ? row / 32 * 32 : planar;
+        if (sign) planar_to_pairs_signed(dst + off, src + off, blocks);
+        else planar_to_pairs(dst + off, src + off, blocks);
+        for (size_t j = blocks; j < row; j++)
+            dst[off + j] = src[off + j] ^ (sign ? 0x88 : 0);
+    }
+}
+
 /* Staging: packed int4 (g|u|d) two's-complement -> offset-binary (XOR 0x88,
  * the upload format of backend_cuda fmt=2), or planar -> pairs, + copy the
  * scales (gs|us|ds). */
@@ -275,9 +295,9 @@ static void stage(uint8_t *dw, float *dsc, int layer,
         return;
     }
     if(G.wfmt==4 && G_src_planar){
-        planar_to_pairs(dw,      g4, mb);
-        planar_to_pairs(dw+mb,   u4, mb);
-        planar_to_pairs(dw+2*mb, d4, mb);
+        qt_planar_matrix(dw,      g4, mb, G.D, 0);
+        qt_planar_matrix(dw+mb,   u4, mb, G.D, 0);
+        qt_planar_matrix(dw+2*mb, d4, mb, G.Ih, 0);
     } else if(G.wfmt==1 || G.wfmt==8){
         /* int8: il formato del backend e' gia' quello in RAM, si copia e basta.
          * Niente XOR: quello serve a portare i nibble int4 da complemento a due
@@ -946,6 +966,9 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
     if(G.on) return 0;
     const char *e=getenv("COLI_CUDA");
     if(!(e && *e=='1')) return 0;
+    /* The three packed matrices use D * Ih / 2 bytes each. A padded
+     * nibble at the end of each odd row would need a different stride. */
+    if (expert_is_int4 > 0 && G_src_planar && ((D | Ih) & 1)) return 0;
     if(topk>QT_MAX_ROWS){ fprintf(stderr,"[qtier] topk>%d unsupported\n",QT_MAX_ROWS); return 0; }
     /* cap > n_experts holds every expert too (a slot per expert, never recycled):
      * it used to be refused along with the smaller caps */
@@ -1935,9 +1958,9 @@ void qt_chain_promote_stage(void *dst,const QtPromo *p){
     if(!dst || !p) return;
     uint8_t *dw=(uint8_t*)dst;
     if(G.wfmt==4 && G_src_planar){
-        planar_to_pairs_signed(dw,         p->g, p->mb);
-        planar_to_pairs_signed(dw+p->mb,   p->u, p->mb);
-        planar_to_pairs_signed(dw+2*p->mb, p->d, p->mb);
+        qt_planar_matrix(dw,         p->g, p->mb, G.D, 1);
+        qt_planar_matrix(dw+p->mb,   p->u, p->mb, G.D, 1);
+        qt_planar_matrix(dw+2*p->mb, p->d, p->mb, G.Ih, 1);
     } else {
         memcpy(dw,         p->g, p->mb);
         memcpy(dw+p->mb,   p->u, p->mb);
