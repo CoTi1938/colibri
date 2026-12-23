@@ -209,11 +209,71 @@ static void test_gate_carry(void) {
     CHECK(b.t_w[1] == 0.0, "from a gate that is off");
 }
 
+static void test_gate_det(void) {
+    /* spec_lookup_ex reports exact matched suffix length */
+    int out[8] = {0}, mlen = -1;
+    int h3[] = {7, 8, 9, 5, 1, 8, 9, 6, 2, 7, 8, 9};
+    int n = spec_lookup_ex(h3, 12, 2, 4, 1, out, &mlen);
+    CHECK(n == 1 && out[0] == 5 && mlen == 3, "spec_lookup_ex 3-gram: n=%d mlen=%d", n, mlen);
+    n = spec_lookup_ex(h3, 12, 2, 2, 1, out, &mlen);
+    CHECK(n == 1 && out[0] == 6 && mlen == 2, "spec_lookup_ex 2-gram: n=%d mlen=%d", n, mlen);
+
+    /* SpecShadow: exact match, mid-proposal mismatch, and position gap drop */
+    SpecGate g; spec_gate_init(&g, 0); g.det = 2;
+    SpecShadow sh = {0};
+    int prop[3] = {10, 20, 30};
+    spec_shadow_arm(&sh, 100, prop, 3, 3);
+    CHECK(sh.on == 1 && sh.n == 3 && sh.mlen == 3, "shadow armed");
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 10, 101);
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 20, 102);
+    CHECK(sh.on == 1 && g.verifies[SPEC_SRC_LOOKUP] == 0, "shadow still tracking");
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 30, 103);
+    CHECK(sh.on == 0 && g.verifies[SPEC_SRC_LOOKUP] == 1 && g.hit[SPEC_SRC_LOOKUP][2] == 1 &&
+          g.det_tacc[1][0] > 0.50 && g.det_tacc[0][0] == 0.35,
+          "shadow full hit updates acc and 3+-gram tier only");
+
+    spec_shadow_arm(&sh, 200, prop, 3, 2);
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 10, 201);
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 99, 202);   /* diverges at draft 2 */
+    CHECK(sh.on == 0 && g.verifies[SPEC_SRC_LOOKUP] == 2 && g.prop[SPEC_SRC_LOOKUP][0] == 2 &&
+          g.prop[SPEC_SRC_LOOKUP][1] == 2 && g.prop[SPEC_SRC_LOOKUP][2] == 1 && g.det_tacc[0][1] < 0.35,
+          "shadow divergence judges j+1 positions and updates 2-gram tier");
+
+    spec_shadow_arm(&sh, 300, prop, 3, 3);
+    spec_shadow_feed(&sh, &g, SPEC_SRC_LOOKUP, 10, 305);   /* position gap -> dropped, no update */
+    CHECK(sh.on == 0 && g.verifies[SPEC_SRC_LOOKUP] == 2, "shadow gap dropped cleanly");
+
+    /* SpecGate-D pick: cold unverified prior declines costly PCIe + uncaptured graph, shadow hits unlock 3+-gram only */
+    spec_gate_init(&g, 0); g.det = 2;
+    g.det_bus_gbs = 12.355; g.det_capture_ms = 24.0; g.det_graphs = (1u << 1);
+    spec_gate_forward(&g, 1, 0.0172);
+    spec_gate_det_bytes(&g, 1, 44.5e6);
+    double val = 0.0;
+    CHECK(spec_gate_det_pick(&g, SPEC_SRC_LOOKUP, 4, 3, &val) == 0,
+          "cold v32 p2048-like step declines unverified 3-gram (no wasted S=2 capture)");
+    /* missing det_graphs bit adds capture_ms / SPEC_DET_AMORT */
+    double ex_uncap = spec_gate_det_extra_ms(&g, 2);
+    g.det_graphs |= (1u << 2);
+    double ex_cap = spec_gate_det_extra_ms(&g, 2);
+    CHECK(fabs((ex_uncap - ex_cap) - (24.0 / SPEC_DET_AMORT)) < 1e-9,
+          "graph capture amortization: %g vs %g", ex_uncap, ex_cap);
+    /* after 3 shadow 3-gram hits, 3-gram drafts while 2-gram stays declined */
+    for (int i = 0; i < 3; i++) {
+        spec_gate_result(&g, SPEC_SRC_LOOKUP, 2, 2);
+        spec_gate_det_result_tier(&g, 3, 2, 2);
+    }
+    CHECK(spec_gate_det_pick(&g, SPEC_SRC_LOOKUP, 4, 3, &val) >= 1 && val > 1.0,
+          "warm 3-gram tier picks k>=1 (val=%g)", val);
+    CHECK(spec_gate_det_pick(&g, SPEC_SRC_LOOKUP, 4, 2, &val) == 0,
+          "noisy 2-gram tier remains blocked");
+}
+
 int main(void) {
     test_lookup();
     test_gate();
     test_gate_p();
     test_gate_carry();
+    test_gate_det();
     if (fails) { printf("test_spec_draft: %d failure(s)\n", fails); return 1; }
     printf("test_spec_draft: prompt lookup and the gate behave as spec_draft.h says\n");
     return 0;

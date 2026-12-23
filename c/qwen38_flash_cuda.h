@@ -4045,3 +4045,35 @@ static void q38fx_report(Model *m) {
                 (unsigned long long)ch->gr_hits, (unsigned long long)ch->gr_misses,
                 (unsigned long long)ch->gr_captures, (unsigned long long)ch->gr_failed, (unsigned long long)ch->gr_inval);
 }
+
+static double q38fx_frame_bus_bytes(Model *m) {
+    Q38FlashChain *ch = g_cuda_chain && m ? q38fx_of(m) : NULL;
+    return ch && ch->ok ? ch->sg_frame_bytes : 0.0;
+}
+static void q38fx_spec_det_inputs(Model *m, SpecGate *g, int pb) {
+    Q38FlashChain *ch = g_cuda_chain && m ? q38fx_of(m) : NULL;
+    if (!ch || !ch->ok || !g) return;
+    const Cfg *c = &m->c;
+    const int nbmax = (ch->qsc && ch->rows > 0) ? (int)(cc_bytes(ch->qsc) / 4 / (2 * q38fx_score_count(ch))) : 0;
+    const int gcap = q38fx_graph_slots_cap();
+    unsigned mask = 0;
+    for (int r = 1; r <= Q38_SPEC_ROWS && r < 32; r++) {
+        int am = 0, anb = 0, sgx = 0, qt = 0;
+        q38fx_s1_attn_plan(c, r, pb, nbmax, &am, &anb, &sgx, &qt);
+        for (int k = 0; k < gcap; k++) {
+            if (ch->gr_slots[k].used && ch->gr_slots[k].exec &&
+                ch->gr_slots[k].key.n == r && ch->gr_slots[k].key.cap == ch->cap &&
+                ch->gr_slots[k].key.attn_mode == am &&
+                ch->gr_slots[k].key.attn_nb == anb &&
+                ch->gr_slots[k].key.score_grid_x == sgx &&
+                (!ch->ret_vnbanks || ch->gr_slots[k].key.ret_vnbanks == ch->ret_vnbanks)) {
+                mask |= 1u << r;
+                break;
+            }
+        }
+    }
+    g->det_graphs = mask;
+    g->det_bus_gbs = q38fx_verify_bus(ch, g->det_bus_gbs);
+    const int hi_res = q38fx_hi_res(ch, m);
+    g->det_capture_ms = hi_res ? 22.4 : (q38fx_usable_ar_n(ch) * 100 >= c->layers * c->experts * 20 ? 27.6 : 32.7);
+}

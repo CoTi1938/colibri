@@ -601,7 +601,7 @@ TEST_EXCLUDE = test_uring test_deepseek_v4 test_v4_ownership test_v4_serve_frami
 	test_segment_adapters_registration test_segment_adapters_real test_olmoe_segment_real \
 	test_edge_adapters_registration test_edge_adapters_real \
 	test_xdna_execution test_xdna_failure \
-	test_gsgemv_sse41 test_qgemv_sse41 test_olmoe_dot_i8_16_sse41 test_st_f16_bf16_simd_sse41 test_qwen38_tier_engine test_qwen38_fp8_scale_layout test_qwen38_dn_gpu test_qwen38_cuda_chain test_l7_slru_d2d test_l8_prefill_verify \
+	test_gsgemv_sse41 test_qgemv_sse41 test_olmoe_dot_i8_16_sse41 test_st_f16_bf16_simd_sse41 test_qwen38_tier_engine test_qwen38_fp8_scale_layout test_qwen38_dn_gpu test_qwen38_cuda_chain test_l7_slru_d2d test_l8_prefill_verify test_l9_graph_fusions \
 	test_e8x4g64_loader test_qwenimage_vae test_qwenimage_vision test_vk_tier \
 	test_i4_grouped_sse41 test_i4_grouped_sse41_o1 test_i4_grouped_sse41_no_contract test_idot_ssse3 test_int_kernel_exact_ssse3 \
 	test_ggml_quants test_gguf_c test_gq_dot
@@ -2073,7 +2073,10 @@ ifneq ($(EXE),)
 .PHONY: qwen38
 qwen38: qwen38$(EXE)
 endif
-Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_mma.h q38_cuda_policy.h cuda_chain.h coli_env.h qwen38_flash_cuda.h q38_flash_layers.h q38_flash_residency.h q38_flash_stage.h q38_flash_prefill.h
+Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h spec_draft.h q38_lookup.h \
+    qwen38_cuda_chain.h q38_mma.h q38_cuda_policy.h cuda_chain.h coli_env.h \
+    qwen38_flash_cuda.h q38_flash_layers.h q38_flash_residency.h q38_flash_stage.h \
+    q38_flash_prefill.h
 qwen38$(EXE): qwen38.c $(Q38_CHAIN_HEADERS) $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(VK_SPV) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) .build-config
 	$(CC) $(QWEN36_CFLAGS) $(CHAIN_METAL_CFLAGS) $(QWEN38_METAL_CFLAGS) qwen38.c $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) -o qwen38$(EXE) $(QWEN36_LDFLAGS)
 
@@ -2161,9 +2164,10 @@ qwen38-history-check: tests/test_qwen38_cuda_chain$(EXE)
 
 qwen38-cuda-chain-check: qwen38-tiny-fp8-generate qwen38-tiny-fp8-mtp-generate tests/test_qwen38_cuda_chain$(EXE) qwen38-history-check
 	./tests/test_qwen38_cuda_chain$(EXE)
-	$(MAKE) tests/test_l7_slru_d2d$(EXE) tests/test_l8_prefill_verify$(EXE)
+	$(MAKE) tests/test_l7_slru_d2d$(EXE) tests/test_l8_prefill_verify$(EXE) tests/test_l9_graph_fusions$(EXE)
 	./tests/test_l7_slru_d2d$(EXE)
 	./tests/test_l8_prefill_verify$(EXE)
+	./tests/test_l9_graph_fusions$(EXE)
 
 qwen38-tiny-fp8-mtp-generate:
 	$(PYTHON) tools/make_qwen38_tiny.py --out ./qwen38_tiny_fp8_mtp --fp8-experts --mtp
@@ -4042,6 +4046,10 @@ tests/test_l7_slru_d2d$(EXE): tests/test_l7_slru_d2d.c qwen38.c qwen36_tier.c $(
 
 # Lotto 8 host-side invariants (STAGE_FIFO 3-phase split, 4-bank verify cache books, SNAP_UP) on the fake tier; no fixture.
 tests/test_l8_prefill_verify$(EXE): tests/test_l8_prefill_verify.c qwen38.c qwen36_tier.c $(Q38_CHAIN_HEADERS) $(VK_OBJ)
+	$(CC) $(CFLAGS) -DCOLI_CUDA $< $(VK_OBJ) -o $@ $(LDFLAGS)
+
+# Lotto 9 host-side invariants (CcS1Step, dynamic env toggles, bucketed attention/QSA plan, graph cache invalidation).
+tests/test_l9_graph_fusions$(EXE): tests/test_l9_graph_fusions.c qwen38.c qwen36_tier.c $(Q38_CHAIN_HEADERS) $(VK_OBJ)
 	$(CC) $(CFLAGS) -DCOLI_CUDA $< $(VK_OBJ) -o $@ $(LDFLAGS)
 
 tests/test_serve_poll$(EXE): tests/test_serve_poll.c

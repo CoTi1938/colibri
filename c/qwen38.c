@@ -1328,6 +1328,15 @@ static Q38Spec q38_spec_begin(Model *m, const int *prompt, int np) {
                                       &sp.lk_force_row);
     spec_gate_init(&sp.gate, !q38_env_bool("COLI_SPEC_GATE", 1));
     if (g_q38_gate_kept) spec_gate_carry(&sp.gate, &g_q38_gate_last, 4.0);
+    if (!sp.gate.off && !sp.lk_force) {
+        const char *edet = getenv("COLI_SPEC_DET");
+        int det_def = 0;
+#ifdef COLI_CUDA
+        if (g_cuda_chain) det_def = 2;
+#endif
+        int det = (edet && *edet) ? atoi(edet) : det_def;
+        sp.gate.det = det < 0 ? 0 : det > 2 ? 2 : det;
+    }
     if (q38_df_on() && !sp.gate.off) sp.gate.since_plain = SPEC_REFRESH;   /* DFlash2: a request's first step plain, T(1) measured */
     sp.pstep = q38_env_bool("Q38_MTP_PSTEP", q38_df_on() ? 1 : m->mtp_pstep);   /* off by default: measured 1-5% slower on the Vulkan chain at depth 2; on beside the CUDA chain's card head (q38_mtp_card_defaults) */
     sp.pfirst = q38_env_bool("Q38_MTP_PFIRST", 1);
@@ -1338,6 +1347,15 @@ static Q38Spec q38_spec_begin(Model *m, const int *prompt, int np) {
         if (sp.hist) { memcpy(sp.hist, prompt, (size_t)np * sizeof(int)); sp.hist_n = np; }
         else { sp.lookup = 0; sp.hist_cap = 0; }
     }
+#ifdef COLI_CUDA
+    if (sp.lookup && sp.hist && sp.hist_n > 0 && !sp.on && !sp.lk_force && !sp.gate.off && sp.gate.det == 2) {
+        const Q38FlashChain *ch = g_cuda_chain ? q38fx_of(m) : NULL;
+        const int automatic = ch && ch->ok && !ch->failed && ch->q38_auto;
+        sp.lex_mode = q38_cuda_draft_mode(getenv("COLI_CUDA_Q38_LEX_DRAFT"), automatic);
+        sp.tool_mode = q38_cuda_draft_mode(getenv("COLI_CUDA_Q38_TOOL_DRAFT"), automatic);
+        if (sp.tool_mode) sp.tool.prompt = sp.hist_n;
+    }
+#endif
     return sp;
 }
 
@@ -1817,6 +1835,9 @@ typedef struct {
     float *mtp_pend;
     int mtp_len, mtp_pend_n, mtp_pend_tok[Q38_SPEC_ROWS];
     int dev;   /* dn_rec, dn_conv and ple_conv still in the CUDA chain's copy (q38cc_snap_down): q38_prefix_settle */
+#ifdef COLI_CUDA
+    Q38Replies replies;
+#endif
 } Q38PrefixCache;
 
 static Q38PrefixCache g_q38_prefix;
@@ -2007,6 +2028,9 @@ static void q38_prefix_cache_dispose(Q38PrefixCache *cache){
 }
 
 static void q38_prefix_cache_invalidate(void){
+#ifdef COLI_CUDA
+    memset(&g_q38_prefix.replies,0,sizeof g_q38_prefix.replies);
+#endif
     g_q38_prefix.valid=0;g_q38_prefix.len=0;g_q38_prefix.pinned=0;g_q38_prefix.dev=0;
 }
 
@@ -2147,6 +2171,9 @@ static int q38_prefix_cache_save(Model *m,const int *ids,int len,const float *lo
                                  int pinned){
     if(!m||!ids||len<1||!logits||!q38_prefix_cache_layout(m)||
        !q38_prefix_ids_reserve(len))return 0;
+#ifdef COLI_CUDA
+    memset(&g_q38_prefix.replies,0,sizeof g_q38_prefix.replies);
+#endif
     memcpy(g_q38_prefix.ids,ids,(size_t)len*sizeof(int));
     memcpy(g_q38_prefix.logits,logits,(size_t)m->c.vocab*sizeof(float));
     q38_prefix_copy_state(m,1,0);g_q38_prefix.len=len;g_q38_prefix.valid=1;
@@ -2326,6 +2353,9 @@ static int q38_serve_budget(int np, int max_tok, int max_ctx, int read_only){
 typedef struct {
     double started; uint64_t hits, misses; Q38Timers timers; QtCounters qt;
     uint64_t prefill_hits, prefill_misses; Q38Timers prefill_timers; QtCounters prefill_qt;
+#ifdef COLI_CUDA
+    Q38Replies replies;
+#endif
 } Q38ReqClock;
 
 static QtCounters q38_qt_delta(const QtCounters *after,const QtCounters *before){
@@ -3734,6 +3764,10 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
             g_q38_last_snapped=0;
         }
     }
+#ifdef COLI_CUDA
+    int restored_reply=0;
+    clk->replies.used=0;
+#endif
     const char *reused_from="the live state";
     if(!q->logprobs&&!prefix_off){
         int live=kv_prefix_reuse(&m->kvp,ids,np);
@@ -3742,6 +3776,9 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
     if(!reuse&&!prefix_off&&!q->logprobs){
         int sr=q38_prefix_restore(m,ids,np);
         if(sr>0){reuse=sr;reused_from="the prompt-end snapshot";}
+#ifdef COLI_CUDA
+        restored_reply=sr;
+#endif
     }
     {
         int ps=coli_pin_best(&g_q38_pins,ids,np);
@@ -3803,6 +3840,11 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
     int pin_rows=0;
 #ifdef COLI_CUDA
     if(q->pin&&snap_ok&&g_cuda_chain)pin_rows=q38_pin_chunk_rows(m);
+    /* Only carry a directly restored snapshot. A pin, a disk lookup, a
+     * new prompt, or an equal-length retry gives no new conversation. */
+    if(lone&&snap_ok&&restored_reply>0&&reuse==restored_reply&&reuse<np&&
+       g_q38_prefix.owner==m&&g_q38_prefix.valid&&g_q38_prefix.len==reuse&&g_q38_prefix.replies.used)
+        clk->replies=g_q38_prefix.replies;
 #endif
     if(reuse==np){
         const float *cached=q38_prefix_cached_logits(m);
@@ -3903,6 +3945,21 @@ static int serve_one_turn(Model *m, ServeReq *q){
      * is still sampled from the exact logits below, greedy or not. */
     Q38Spec spec=q38_spec_begin(m,ids,np);
     spec.greedy=q->temp<=0.f&&q->logprobs<=0;   /* every pick the argmax and nothing else read: a step's pick may come without its logits */
+#ifdef COLI_CUDA
+    /* The reply index lives with the same in-memory prefix as the KV
+     * state. Also match the assistant header beyond the saved boundary. */
+    const Q38FlashChain *reply_chain=g_cuda_chain?q38fx_of(m):NULL;
+    const int boundary=g_q38_prefix.len,reply_tail_n=np-boundary;
+    const int save_reply=reply_chain&&g_q38_mux_slots<=1&&g_q38_last_snapped&&
+        g_q38_prefix.valid&&g_q38_prefix.owner==m&&boundary>0&&reply_tail_n>0&&reply_tail_n<=8&&
+        !m->mtp&&!(m->vis_map&&m->vis_rows_n>0)&&spec.greedy&&
+        spec.lookup&&!spec.on&&!spec.force&&!spec.lk_force&&spec.gate.det==2&&!spec.gate.off&&
+        q38_cuda_option("COLI_CUDA_Q38_LOOKUP",reply_chain->q38_auto&&reply_chain->placement.prior)&&
+        q38_cuda_option("COLI_CUDA_Q38_REPLY_LOOKUP",q38_cuda_auto());
+    if(save_reply&&q38_reply_same_tail(&clk.replies,ids+boundary,reply_tail_n))
+        spec.replies=&clk.replies;
+#endif
+    if(n_eos>0){memcpy(spec.eos_ids,eos_ids,(size_t)n_eos*sizeof(int));spec.n_eos=n_eos;}
     int picked=-1;
     double first_token_at=0.0,last_token_at=0.0;
     unsigned char sbuf[16]; int sbn=0;
@@ -3955,6 +4012,19 @@ static int serve_one_turn(Model *m, ServeReq *q){
     }
     q38_spec_end(m, &spec);
 #ifdef COLI_CUDA
+    /* hist ends at the last committed token fed before EOS or the limit.
+     * It excludes every rejected proposal and the prompt itself is skipped. */
+    if(save_reply&&!cancelled&&!input_eof&&!stopped&&spec.lookup&&spec.hist&&
+       spec.hist_n>np&&spec.hist_n<=spec.hist_cap&&g_q38_prefix.valid&&
+       g_q38_prefix.owner==m&&g_q38_prefix.len==boundary){
+        Q38Replies *r=&g_q38_prefix.replies;
+        if(spec.replies)*r=*spec.replies;
+        memcpy(r->tail,ids+boundary,(size_t)reply_tail_n*sizeof *ids);
+        r->reply_tail_n=reply_tail_n;
+        q38_reply_append(r,spec.hist+np,spec.hist_n-np);
+    }
+#endif
+#ifdef COLI_CUDA
     q38fx_books_flush(m);
 #endif
     /* I vettori dell'immagine valgono per QUESTO turno soltanto: lasciarli
@@ -3963,7 +4033,7 @@ static int serve_one_turn(Model *m, ServeReq *q){
      * silenziosamente invece di dare errore. */
     q38_vision_detach(m);
     free(lo); free(ids);
-    if(cancelled){coli_serve_write_error(stdout,q->id,"CANCELLED");return input_eof?-1:0;}
+    if(cancelled){q38_spec_free(&spec);coli_serve_write_error(stdout,q->id,"CANCELLED");return input_eof?-1:0;}
     if(stopped)limited=0;
     unsigned char tail[3];int tail_n=0;
     if(utf8_finish(sbuf,&sbn,tail,sizeof tail,&tail_n)<0){

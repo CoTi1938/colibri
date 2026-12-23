@@ -62,6 +62,10 @@
 #define SPEC_T_W        8.0        /* a forward time's memory, in forwards */
 #define SPEC_PBINS      10         /* bins of a per-draft estimate p (spec_gate_pick_p) */
 #define SPEC_P_W        64.0       /* a bin's memory, in judged drafts */
+#define SPEC_DET_ROW_MS 3.5        /* non-PCIe ms of a verify's extra row (median 3.47 ms over 12 cells) */
+#define SPEC_DET_AMORT  8.0        /* a CUDA-graph capture of a new row count, amortized over this many verifies */
+#define SPEC_DET_MARGIN 0.05       /* plain steps a verify must save beyond its cost */
+#define SPEC_DET_TIERS  2          /* 0: short 2-gram lookup match, 1: 3+-gram lookup match */
 
 enum { SPEC_SRC_MTP = 0, SPEC_SRC_LOOKUP = 1, SPEC_NSRC = 2 };
 
@@ -75,6 +79,13 @@ typedef struct {
     int picks[SPEC_NSRC];                     /* picks so far (the probe's clock) */
     int since_plain;                          /* forwards since the last plain step */
     int off;                                  /* 1: every proposal drafted in full (tests, fixed depths) */
+    int det;                                  /* SpecGate-D: 1 = byte-counter cost + shadow judging, 2 = + n-gram match tier */
+    double det_bus_gbs, det_capture_ms;       /* bus GB/s (decimal, e.g. 12.355), one graph capture's ms */
+    double det_b1, det_b1_w;                  /* bytes over the bus of a plain step (EMA) */
+    double det_bx[SPEC_MAX_DRAFTS + 2], det_bx_w[SPEC_MAX_DRAFTS + 2]; /* extra bus bytes of an n-row forward */
+    double det_tacc[SPEC_DET_TIERS][SPEC_MAX_DRAFTS];   /* lookup acceptance by (match_n>=3, position) */
+    double det_tacc_w[SPEC_DET_TIERS][SPEC_MAX_DRAFTS];
+    unsigned det_graphs;                      /* bit n: a graph of n rows already captured for this context bucket */
     double pb[SPEC_NSRC][SPEC_PBINS];         /* P(accepted | its drafts before it were, estimate in bin b) */
     double pb_w[SPEC_NSRC][SPEC_PBINS];
     /* the run's counts, for the engines' report lines */
@@ -93,6 +104,11 @@ static inline void spec_gate_init(SpecGate *g, int off) {
         g->acc_w[SPEC_SRC_MTP][j] = g->acc_w[SPEC_SRC_LOOKUP][j] = 2.0;
     }
     g->rho = SPEC_RHO0; g->rho_w = 1.0;
+    g->det_bus_gbs = 12.355; g->det_capture_ms = 24.0;
+    for (int j = 0; j < SPEC_MAX_DRAFTS; j++) {
+        g->det_tacc[0][j] = 0.35; g->det_tacc_w[0][j] = 2.0;   /* 2-gram: noisy coincidence prior */
+        g->det_tacc[1][j] = 0.50; g->det_tacc_w[1][j] = 2.0;   /* 3+-gram: neutral unverified prior (shadow raises on true repeats) */
+    }
     for (int src = 0; src < SPEC_NSRC; src++)
         for (int b = 0; b < SPEC_PBINS; b++) { g->pb[src][b] = (b + 0.5) / SPEC_PBINS; g->pb_w[src][b] = 2.0; }
 }
@@ -175,9 +191,14 @@ static inline void spec_gate_result_p(SpecGate *g, int src, int judged, int acce
     }
 }
 
+static inline double spec_gate_det_extra_ms(const SpecGate *g, int rows);
+static inline int spec_gate_det_pick(SpecGate *g, int src, int maxk, int mlen, double *value);
+
 /* T(n) in units of T(1): measured, or the fitted line. */
 static inline double spec_gate_rows_cost(const SpecGate *g, int rows) {
     if (rows <= 1) return 1.0;
+    if (g->det && g->t_w[1] > 0.0 && g->t[1] > 0.0)
+        return 1.0 + spec_gate_det_extra_ms(g, rows) / (1e3 * g->t[1]);
     if (rows <= SPEC_MAX_DRAFTS + 1 && g->t_w[rows] > 0.0 && g->t_w[1] > 0.0 && g->t[1] > 0.0)
         return g->t[rows] / g->t[1];
     return 1.0 + (rows - 1) * g->rho;
@@ -252,6 +273,7 @@ static inline int spec_gate_pick(SpecGate *g, int src, int maxk, double *value) 
     if (maxk > SPEC_MAX_DRAFTS) maxk = SPEC_MAX_DRAFTS;
     if (g->off) { if (value) *value = spec_gate_value(g, src, maxk, NULL); return maxk; }
     if (g->since_plain >= SPEC_REFRESH) { g->declined[src]++; return 0; }   /* keep T(1) measured */
+    if (g->det) return spec_gate_det_pick(g, src, maxk, 0, value);          /* no probes: shadow judging feeds acc[] */
     int best = 0; double bv = 1.0;
     for (int k = 1; k <= maxk; k++) {
         double v = spec_gate_value(g, src, k, NULL);
@@ -293,8 +315,10 @@ static inline void spec_gate_describe(const SpecGate *g, int src, char *buf, siz
 
 /* Prompt lookup: up to k tokens proposed for what follows h[0..len), from the most recent
  * earlier occurrence of the longest suffix of n tokens, max_n >= n >= min_n, that has one
- * with at least one token after it. Returns how many were written to out. */
-static inline int spec_lookup(const int *h, int len, int min_n, int max_n, int k, int *out) {
+ * with at least one token after it. Returns how many were written to out, and sets *match_n
+ * (when non-NULL) to the matched suffix length n. */
+static inline int spec_lookup_ex(const int *h, int len, int min_n, int max_n, int k, int *out, int *match_n) {
+    if (match_n) *match_n = 0;
     if (!h || !out || k < 1 || min_n < 1 || len < min_n + 1) return 0;
     if (max_n > len - 1) max_n = len - 1;
     for (int n = max_n; n >= min_n; n--) {
@@ -303,10 +327,84 @@ static inline int spec_lookup(const int *h, int len, int min_n, int max_n, int k
             if (h[i + n - 1] != suf[n - 1] || memcmp(h + i, suf, (size_t)n * sizeof(int))) continue;
             int g = 0;
             for (int j = i + n; j < len && g < k; j++) out[g++] = h[j];
+            if (match_n) *match_n = n;
             return g;
         }
     }
     return 0;
+}
+static inline int spec_lookup(const int *h, int len, int min_n, int max_n, int k, int *out) {
+    return spec_lookup_ex(h, len, min_n, max_n, k, out, NULL);
+}
+
+/* ---- SpecGate-D: deterministic byte-counter row cost + shadow judging of declined proposals ---- */
+static inline void spec_gate_det_bytes(SpecGate *g, int rows, double bytes) {
+    if (!g || !g->det || rows < 1 || rows > SPEC_MAX_DRAFTS + 1 || !(bytes >= 0.0)) return;
+    if (rows == 1) { spec_ema(&g->det_b1, &g->det_b1_w, bytes, SPEC_T_W); return; }
+    if (g->det_b1_w > 0.0)
+        spec_ema(&g->det_bx[rows], &g->det_bx_w[rows], bytes > g->det_b1 ? bytes - g->det_b1 : 0.0, SPEC_T_W);
+}
+
+static inline void spec_gate_det_result_tier(SpecGate *g, int mlen, int judged, int accepted) {
+    if (!g || judged < 1) return;
+    int tier = mlen >= 3 ? 1 : 0;
+    if (judged > SPEC_MAX_DRAFTS) judged = SPEC_MAX_DRAFTS;
+    if (accepted > judged) accepted = judged;
+    for (int j = 0; j < judged; j++)
+        spec_ema(&g->det_tacc[tier][j], &g->det_tacc_w[tier][j], j < accepted ? 1.0 : 0.0, SPEC_ACC_W);
+}
+
+static inline double spec_gate_det_extra_ms(const SpecGate *g, int rows) {
+    if (rows <= 1) return 0.0;
+    const double xb = (rows <= SPEC_MAX_DRAFTS + 1 && g->det_bx_w[rows] > 0.0)
+                      ? g->det_bx[rows] : (rows - 1) * 0.77 * g->det_b1;
+    double ms = (rows - 1) * SPEC_DET_ROW_MS + (g->det_bus_gbs > 0.0 ? xb / (g->det_bus_gbs * 1e6) : 0.0);
+    if (rows < 32 && !(g->det_graphs & (1u << rows))) ms += g->det_capture_ms / SPEC_DET_AMORT;
+    return ms;
+}
+
+static inline int spec_gate_det_pick(SpecGate *g, int src, int maxk, int mlen, double *value) {
+    if (value) *value = 1.0;
+    if (maxk <= 0 || src < 0 || src >= SPEC_NSRC) return 0;
+    if (maxk > SPEC_MAX_DRAFTS) maxk = SPEC_MAX_DRAFTS;
+    if (g->off) { if (value) *value = spec_gate_value(g, src, maxk, NULL); return maxk; }
+    if (g->since_plain >= SPEC_REFRESH) { g->declined[src]++; return 0; }
+    int best = 0; double bg = 0.0, e = 0.0, p = 1.0;
+    const double t1 = (g->t_w[1] > 0.0 && g->t[1] > 0.0) ? 1e3 * g->t[1] : 0.0;
+    const int use_tier = (g->det >= 2 && src == SPEC_SRC_LOOKUP && mlen > 0);
+    const int tier = mlen >= 3 ? 1 : 0;
+    for (int k = 1; k <= maxk && t1 > 0.0; k++) {
+        const double ak = use_tier ? g->det_tacc[tier][k - 1] : g->acc[src][k - 1];
+        p *= ak; e += p;
+        const double gain = e - spec_gate_det_extra_ms(g, k + 1) / t1 - SPEC_DET_MARGIN;
+        if (gain > bg) { bg = gain; best = k; }
+    }
+    if (!best) g->declined[src]++;
+    if (value) *value = 1.0 + bg;
+    return best;
+}
+
+typedef struct { int on, pos, n, j, mlen; int d[SPEC_MAX_DRAFTS]; } SpecShadow;
+static inline void spec_shadow_arm(SpecShadow *s, int pos, const int *d, int n, int mlen) {
+    if (!s || s->on || n < 1) return;
+    if (n > SPEC_MAX_DRAFTS) n = SPEC_MAX_DRAFTS;
+    s->on = 1; s->pos = pos; s->n = n; s->j = 0; s->mlen = mlen;
+    memcpy(s->d, d, (size_t)n * sizeof(int));
+}
+static inline void spec_shadow_feed(SpecShadow *s, SpecGate *g, int src, int tok, int pos) {
+    if (!s || !s->on) return;
+    if (pos != s->pos + 1 + s->j) { s->on = 0; return; }
+    if (tok == s->d[s->j]) {
+        if (++s->j == s->n) {
+            spec_gate_result(g, src, s->n, s->n);
+            if (src == SPEC_SRC_LOOKUP) spec_gate_det_result_tier(g, s->mlen, s->n, s->n);
+            s->on = 0;
+        }
+        return;
+    }
+    spec_gate_result(g, src, s->j + 1, s->j);
+    if (src == SPEC_SRC_LOOKUP) spec_gate_det_result_tier(g, s->mlen, s->j + 1, s->j);
+    s->on = 0;
 }
 
 #endif /* COLI_SPEC_DRAFT_H */

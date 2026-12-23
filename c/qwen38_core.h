@@ -19,6 +19,9 @@
 #include "kv16.h"         /* Q38_KV=f16: K and V rounded to float16 (q38_kv16) */
 #include "prompt_break.h"   /* a served prompt that a STOP or CANCEL stops between two layers */
 #include "spec_draft.h"   /* prompt-lookup drafts and the gate that decides when drafting pays */
+#ifdef COLI_CUDA
+#include "q38_lookup.h"
+#endif
 #include "draft_vocab.h"  /* the tokens the MTP head scores for a draft (Q38_MTP_VOCAB) */
 #include "expert_ffn.h"   /* the int4-g64 routed experts (experts-int4g64/ sidecar) run through its f32 kernel */
 #include "fma_compat.h"   /* coli_fmaf: fmaf where the CPU fuses, else a vectorizable exact product (#2606) */
@@ -8294,6 +8297,12 @@ typedef struct {
     int depth;                   /* Q38_MTP_DRAFTS: drafts per verify, 0 = the gate picks 1..3 */
     int lookup, lookup_max;      /* COLI_LOOKUP: prompt-lookup drafts, up to COLI_LOOKUP_DRAFTS */
     int lk_force, lk_force_row;  /* COLI_LOOKUP_FORCE (tests): the oracle's tokens as the proposal */
+#ifdef COLI_CUDA
+    const Q38Replies *replies;
+    Q38ToolDraft tool;
+    Q38HistoryIndex history_index;
+    int tool_mode, lex_mode;
+#endif
     int *hist, hist_n, hist_cap; /* the tokens fed so far and the one about to be: what lookup searches */
     SpecGate gate;
     /* a verify whose rows past the first await the caller's picks: rows
@@ -8318,6 +8327,9 @@ typedef struct {
      * ahead_tok: a greedy verify's picks past its first row (its ahead_logit NULL) */
     int greedy, next_tok;
     int ahead_tok[Q38_SPEC_ROWS];
+    SpecShadow shadow;
+    int ahead_mlen;
+    int eos_ids[4], n_eos;
 } Q38Spec;
 
 /* Copy slots for a verify of up to rows+1 rows: allocated the first time they are
@@ -8355,6 +8367,11 @@ refused:
     return 1;
 }
 
+#ifdef COLI_CUDA
+static int q38fx_verify_room(Model *m, int k);
+static void q38fx_spec_det_inputs(Model *m, SpecGate *g, int pb);
+static double q38fx_frame_bus_bytes(Model *m);
+#endif
 /* Back to the state after the verify's first `keep` rows, `len` positions fed. */
 static void q38_spec_rollback(Model *m,int len,int keep) {
     Cfg *c=&m->c; int slot=keep-1;
@@ -8397,7 +8414,12 @@ static void q38_spec_settle(Model *m,Q38Spec *sp,int keep,int rejected) {
     }
     if(sp->ahead_src==SPEC_SRC_MTP&&sp->pstep)
         spec_gate_result_p(&sp->gate,sp->ahead_src,keep-1+(rejected?1:0),keep-1,sp->ahead_p);
-    else spec_gate_result(&sp->gate,sp->ahead_src,keep-1+(rejected?1:0),keep-1);
+    else {
+        spec_gate_result(&sp->gate,sp->ahead_src,keep-1+(rejected?1:0),keep-1);
+        if(sp->ahead_src==SPEC_SRC_LOOKUP&&sp->ahead_mlen>0)
+            spec_gate_det_result_tier(&sp->gate,sp->ahead_mlen,keep-1+(rejected?1:0),keep-1);
+    }
+    sp->ahead_mlen=0;
     free(sp->ahead_logit);free(sp->ahead_streams);
     sp->ahead_logit=sp->ahead_streams=NULL;sp->ahead_n=sp->ahead_i=0;
 }
@@ -8424,6 +8446,9 @@ static void q38_spec_hist_push(Q38Spec *sp,int tok,int pos) {
         sp->hist=h;sp->hist_cap=cap;
     }
     if(pos>sp->hist_n){sp->lookup=0;return;}   /* a gap: the caller's history is not ours */
+#ifdef COLI_CUDA
+    if (pos < sp->history_index.count) sp->history_index.count = 0;
+#endif
     sp->hist[pos]=tok;sp->hist_n=pos+1;
 }
 
@@ -8437,6 +8462,8 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
     sp->tokens++;
     sp->next_tok=-1;
     q38_spec_hist_push(sp,tok,pos);
+    if(sp->gate.det&&sp->greedy&&!sp->lk_force)
+        spec_shadow_feed(&sp->shadow,&sp->gate,SPEC_SRC_LOOKUP,tok,pos);
     if(sp->ahead_n){
         int i=sp->ahead_i;
         if(tok==sp->ids[i]&&pos==sp->ahead_pos+i&&sp->force!='r'){
@@ -8455,7 +8482,7 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
     int room=more-1;
     if(room>Q38_SPEC_ROWS-1)room=Q38_SPEC_ROWS-1;
     if(pos+room>=m->kv_cap)room=m->kv_cap-1-pos;
-    int d[Q38_SPEC_ROWS],k=0,src=SPEC_SRC_MTP,made=0;   /* made: the head's drafts before a trim */
+    int d[Q38_SPEC_ROWS],k=0,src=SPEC_SRC_MTP,made=0,lk_mlen=0;   /* made: the head's drafts before a trim */
     double t_verify=0.0;   /* when the verify's cost began (0: at its forward) */
 #ifdef COLI_CUDA
     const int dfl=g_q38_df.on;   /* DFlash2's drafter drafts in the head's place: its whole block in one pass */
@@ -8466,8 +8493,16 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
 #endif
     if(room>0&&(head_ready||sp->lookup)){
         /* the lookup's proposal, gated; the forced mode proposes the oracle's tokens */
-        int kl=0,dl[Q38_SPEC_ROWS];double vl=0.0;
+        int kl=0,dl[Q38_SPEC_ROWS],nl=0;double vl=0.0;
         if(sp->lookup){
+#ifdef COLI_CUDA
+            Q38Lookup suffix = {0};
+            const int *prev = NULL;
+            const Q38FlashChain *chain=g_cuda_chain ? q38fx_of(m) : NULL;
+            const int vote=chain && sp->gate.det==2 && !sp->gate.off && sp->greedy &&
+                           !sp->lk_force && !head_ready && !sp->on && !dfl &&
+                           q38_cuda_option("COLI_CUDA_Q38_LOOKUP",chain->q38_auto && chain->placement.prior);
+#endif
             int want=room<sp->lookup_max?room:sp->lookup_max,n=0;
             if(sp->lk_force)
                 while(n<want){
@@ -8475,8 +8510,57 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
                     if(t<0)break;
                     dl[n++]=t;
                 }
-            else n=spec_lookup(sp->hist,sp->hist_n,2,4,want,dl);
-            if(n>0)kl=spec_gate_pick(&sp->gate,SPEC_SRC_LOOKUP,n,&vl);
+            else {
+                const char *ee = getenv("COLI_SPEC_EOS_TRIM");
+                const int eos_trim = !(ee && *ee == '0');
+#ifdef COLI_CUDA
+                if(vote){
+                    if (sp->lex_mode && q38_cuda_option("COLI_CUDA_Q38_HISTORY_INDEX", chain->q38_auto))
+                        prev = q38_history_links(&sp->history_index, sp->hist, sp->hist_n, sp->hist_cap, V);
+                    n=q38_lookup_suffix_from(sp->hist,sp->hist_n,want,dl,&suffix,prev);
+                    if(sp->replies)
+                        n=q38_reply_lookup(sp->replies,sp->hist,sp->hist_n,want,dl,&suffix,n);
+                    lk_mlen=suffix.length;
+                }else
+#endif
+                    n=spec_lookup_ex(sp->hist,sp->hist_n,2,4,want,dl,&lk_mlen);
+                if((sp->gate.det||eos_trim)&&sp->n_eos>0){
+                    for(int j=0;j<n;j++){
+                        int stop=0;
+                        for(int e=0;e<sp->n_eos;e++)if(dl[j]==sp->eos_ids[e]){stop=1;break;}
+                        if(stop){n=j;break;}
+                    }
+                }
+            }
+            if(n>0){
+#ifdef COLI_CUDA
+                if(sp->gate.det)q38fx_spec_det_inputs(m,&sp->gate,pos);
+                if(vote)kl=q38_lookup_pick(&sp->gate,n,&suffix,&vl);
+                else
+#endif
+                    kl=sp->gate.det?spec_gate_det_pick(&sp->gate,SPEC_SRC_LOOKUP,n,lk_mlen,&vl)
+                                   :spec_gate_pick(&sp->gate,SPEC_SRC_LOOKUP,n,&vl);
+            }
+            nl=n;
+#ifdef COLI_CUDA
+            if (vote && want > kl && (sp->tool_mode || sp->lex_mode)) {
+                int guess[Q38_SPEC_ROWS], mode = sp->tool_mode;
+                int ng = mode && (!kl || mode == 2) ?
+                    q38_tool_hint(&sp->tool, sp->hist, sp->hist_n, guess, want, V) : 0;
+                if (!ng && sp->lex_mode && (!kl || sp->lex_mode == 2)) {
+                    mode = sp->lex_mode;
+                    ng = q38_lex_hint_from(sp->hist, sp->hist_n, guess, want, V, prev);
+                }
+                if (ng > kl) {
+                    if (!n) q38fx_spec_det_inputs(m, &sp->gate, pos);
+                    const int take = q38_tool_pick(&sp->gate, mode, dl, kl, guess, ng,
+                                                   sp->eos_ids, sp->n_eos);
+                    /* The greedy verifier and rollback remain in charge. The
+                     * extra proposal is not evidence about suffix matches. */
+                    if (take > kl) { kl = take; lk_mlen = 0; nl = 0; }
+                }
+            }
+#endif
         }
         /* the head's depth: fixed, or the gate's pick */
         int km=0;double vm=0.0;
@@ -8492,6 +8576,11 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
         if(kl>0&&(km==0||sp->lk_force||vl>vm||(vl==vm&&kl>km))){k=kl;src=SPEC_SRC_LOOKUP;memcpy(d,dl,(size_t)k*sizeof(int));}
         else if(km>0)k=km;
         if(k>0&&!q38_spec_alloc(m,k))k=0;   /* no memory for the copies: a plain step */
+#ifdef COLI_CUDA
+        if(k>0)k=q38fx_verify_room(m,k);
+#endif
+        if(sp->gate.det&&nl>0&&!(k>0&&src==SPEC_SRC_LOOKUP)&&sp->greedy&&!sp->lk_force)
+            spec_shadow_arm(&sp->shadow,pos,dl,nl,lk_mlen);
 #ifdef COLI_CUDA
         if(k>0&&src==SPEC_SRC_MTP&&dfl){
             float pr[Q38_SPEC_ROWS],*emb=falloc(c->hidden);
@@ -8567,6 +8656,9 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
         m->greedy_out=NULL;
         if(sp->greedy&&logit&&!m->greedy_done)sp->next_tok=argmax_first(logit,V);
         spec_gate_forward(&sp->gate,1,now_s()-t0);
+#ifdef COLI_CUDA
+        spec_gate_det_bytes(&sp->gate,1,q38fx_frame_bus_bytes(m));
+#endif
         return logit;
     }
     /* the head reads its pending rows before the verify's: the MTP draft did, a
@@ -8594,13 +8686,16 @@ static float *q38_spec_step(Model *m,Q38Spec *sp,int tok,int pos,int more) {
     m->greedy_out=NULL;
     if(sp->greedy&&logit&&!m->greedy_done)for(int r=0;r<S;r++)picks[r]=argmax_first(logit+(int64_t)r*V,V);
     spec_gate_forward(&sp->gate,S,now_s()-t_verify);
+#ifdef COLI_CUDA
+    spec_gate_det_bytes(&sp->gate,S,q38fx_frame_bus_bytes(m));
+#endif
     m->snap_rows=0;g_q38_rowwise=0;
     sp->forwards++;
     if(src==SPEC_SRC_MTP){
         sp->drafts+=(uint64_t)k;sp->verifies++;
         for(int j=0;j<k;j++)sp->depth_prop[j]++;
     } else {sp->lk_drafts+=(uint64_t)k;sp->lk_verifies++;}
-    sp->ahead_n=S;sp->ahead_i=1;sp->ahead_pos=pos;sp->ahead_src=src;
+    sp->ahead_n=S;sp->ahead_i=1;sp->ahead_pos=pos;sp->ahead_src=src;sp->ahead_mlen=(src==SPEC_SRC_LOOKUP)?lk_mlen:0;
     sp->head_ok=m->mtp&&m->mtp_len==pos&&streams;
     if(sp->greedy){sp->next_tok=picks[0];memcpy(sp->ahead_tok,picks+1,(size_t)k*sizeof(int));}
     else{
@@ -8618,6 +8713,10 @@ static void q38_spec_end(Model *m,Q38Spec *sp) {
 }
 
 static void q38_spec_free(Q38Spec *sp) {
+#ifdef COLI_CUDA
+    free(sp->history_index.data);
+    memset(&sp->history_index, 0, sizeof sp->history_index);
+#endif
     free(sp->hist);sp->hist=NULL;sp->hist_n=sp->hist_cap=0;
 }
 
