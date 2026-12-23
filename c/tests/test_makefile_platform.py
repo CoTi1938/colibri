@@ -190,6 +190,38 @@ class MakefilePlatformTests(unittest.TestCase):
         self.assertNotIn(missing_libomp, result.stdout)
         self.assertNotIn("-fopenmp", result.stdout)
 
+    def test_q38_native_cache_and_portable_targets(self):
+        for lt in (0, 1):
+            with self.subTest(lt=lt):
+                out = self._dry_run("qwen38", "x86_64-unknown-linux-gnu", CUDA=1,
+                                    CUDA_ARCH="portable", CUDA_Q38_LT=lt, NVCC="no-nvcc-installed").stdout
+                backend = next(line for line in out.splitlines() if "-c backend_cuda.cu" in line)
+                chain = next(line for line in out.splitlines() if "-c cuda_chain.cu" in line)
+                link = next(line for line in out.splitlines() if "qwen38.c " in line and "-o qwen38" in line)
+                self.assertEqual("-DCOLI_Q38_LT" in backend, bool(lt))
+                self.assertNotIn("-DCOLI_Q38_LT", chain)
+                self.assertEqual("-lcublasLt" in link, bool(lt))
+                for line in (backend, chain):
+                    self.assertIn("arch=compute_90,code=compute_90", line)
+                    self.assertIn("arch=compute_120,code=compute_120", line)
+                    self.assertNotIn("-arch=native", line)
+        dll = self._dry_run("cuda-dll", "x86_64-w64-mingw32", CUDA_ARCH="portable", NVCC="no-nvcc-installed").stdout
+        self.assertIn("-o coli_cuda.dll", dll)
+        self.assertIn("arch=compute_90,code=compute_90", dll)
+        self.assertNotIn("-DCOLI_Q38_LT", dll)
+        self.assertNotIn("-lcublasLt", dll)
+
+    def test_q38_static_package_has_no_direct_blas_dependency(self):
+        for arch, target in (("x86_64", "portable"), ("aarch64", "portable-arm")):
+            with self.subTest(arch=arch):
+                out = self._dry_run("qwen38", arch + "-unknown-linux-gnu", CUDA=1,
+                                    CUDA_ARCH=target, CUDA_STATIC=1, NVCC="no-nvcc-installed").stdout
+                link = next(line for line in out.splitlines() if "qwen38.c " in line and "-o qwen38" in line)
+                self.assertIn("-lcudart_static", link)
+                self.assertIn("cuda_fp4.o", link)
+                self.assertNotIn("-lcublas", link)
+                self.assertNotIn("-DCOLI_Q38_LT", out)
+
     def test_dsv4_dll_takes_the_pre_ampere_preset_and_no_tc(self):
         # The loader tells Pascal/Volta/Turing users to build with
         # CUDA_ARCH=portable-pre-ampere NO_TC=1; cuda-dsv4-dll is the Windows build.

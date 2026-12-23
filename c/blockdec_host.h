@@ -13,10 +13,19 @@
 #include "ggml_grids.h"
 #include "shaders/blockdec_table.h"
 
-static const uint16_t BD_BLK[43] = {1,32,32,32,0,0,32,32,32,0,256,256,256,256,256,0,256,256,256,256,32,256,256,256,
+/* Allow fixed-width CUDA kernels to derive their stride from the same
+ * block sizes as the host loader, including mixed-format expert pairs. */
+#if defined(__cplusplus) && (__cplusplus >= 201103L || defined(__CUDACC__) || defined(__HIPCC__))
+#define BD_TABLE_CONST constexpr
+#else
+#define BD_TABLE_CONST const
+#endif
+static BD_TABLE_CONST uint16_t BD_BLK[43] = {1,32,32,32,0,0,32,32,32,0,256,256,256,256,256,0,256,256,256,256,32,256,256,256,
                                     0,0,0,0,0,256,32,0,0,0,256,256,0,0,0,32,64,128,64};
-static const uint16_t BD_BYTES[43] = {4,64,18,20,0,0,22,24,34,0,84,110,144,176,210,0,66,74,98,50,18,110,82,136,
+static BD_TABLE_CONST uint16_t BD_BYTES[43] = {4,64,18,20,0,0,22,24,34,0,84,110,144,176,210,0,66,74,98,50,18,110,82,136,
                                       0,0,0,0,0,56,64,0,0,0,54,66,0,0,0,17,36,18,18};
+
+#undef BD_TABLE_CONST
 
 /* the table's BDT_WORDS words; vq2: its BDT_WORDS - BDT_VQ2 codebook words, or NULL (zeros) */
 static inline void bdtab_fill(uint32_t *t, const uint32_t *vq2) {

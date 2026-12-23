@@ -21,12 +21,15 @@ COVERED_FILES = (
     "cuda_glm53c.cuh",
     "cuda_inkc.cuh",
     "cuda_k3c.cuh",
+    "q38_gemv.cuh",
+    "q38_lt.cuh",
 )
 
 # Kernels that wait later by design: what they read before COLI_PDL_WAIT() no kernel in front writes.
 LATE_WAIT = {
     # its constant fp8 weights' loads go before the wait, as the reference engine's k_ink_gemv_multi_fp8_m1_l1
     "ccg_ink2_f8mv_k",
+    "q38_hcmix_k",  # both specializations checked below
 }
 
 _COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
@@ -55,7 +58,7 @@ def _parse_kernels(text: str) -> dict[str, str]:
         if not nm:
             continue
         name = nm.group(1)
-        body_prefix = clean[brace + 1 : brace + 256].lstrip()
+        body_prefix = clean[brace + 1 : brace + 1024].lstrip()
         kernels[name] = body_prefix
     return kernels
 
@@ -67,6 +70,21 @@ def _parse_coli_launches(text: str) -> set[str]:
 
 
 class CudaPdlWaitTest(unittest.TestCase):
+    def test_q38_backend_kernels_open_with_pdl_wait(self):
+        # Some launches live in backend_cuda.cu, outside COVERED_FILES.
+        for path in C_DIR.glob("q38_*.cuh"):
+            kernels = _parse_kernels(path.read_text(encoding="utf-8"))
+            for name, body in kernels.items():
+                with self.subTest(path=path.name, kernel=name):
+                    if name == "q38_hcmix_k":
+                        # Only resident weights may be fetched before the wait.
+                        self.assertTrue(body.startswith("if constexpr (!Resident) COLI_PDL_WAIT();"))
+                        late = body.index("if constexpr (Resident) COLI_PDL_WAIT();")
+                        self.assertLess(body.index("q38_fetch_commit();"), late)
+                        self.assertNotRegex(body[:late], r"(?<!\.)\b(?:hn|x|mixed)\b")
+                        continue
+                    self.assertRegex(body, r"^COLI_PDL_WAIT\s*\(\s*\)\s*;")
+
     def test_coli_launched_kernels_open_with_pdl_wait(self):
         all_kernels: dict[str, tuple[str, str]] = {}
         launches_by_file: dict[str, set[str]] = {}

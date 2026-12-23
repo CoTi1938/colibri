@@ -320,7 +320,8 @@ endif
 # there detects nothing and the shipped coli_cuda.dll fails at first kernel dispatch.
 # For a portable/release DLL that runs on any Ampere..Blackwell card AND JITs on
 # newer archs, build with CUDA_ARCH=portable: it emits SASS for sm_80/86/89/90/120
-# plus a compute_120 PTX fallback (sm_120 / RTX 50-series needs CUDA >= 12.8).
+# plus PTX for the intervening 10.x/11.x devices (compute_90) and future
+# devices (compute_120). sm_120 / RTX 50-series needs CUDA >= 12.8.
 # sm_121 (GB10 Spark) needs CUDA >= 12.9, so its gencode joins only when the
 # detected toolkit supports it — the portable floor stays 12.8. The version
 # probe fails closed: no or unparsable nvcc means no compute_121 (the
@@ -331,6 +332,7 @@ CUDA_GENCODE = -gencode arch=compute_80,code=sm_80 \
                -gencode arch=compute_86,code=sm_86 \
                -gencode arch=compute_89,code=sm_89 \
                -gencode arch=compute_90,code=sm_90 \
+               -gencode arch=compute_90,code=compute_90 \
                -gencode arch=compute_120,code=sm_120 \
                -gencode arch=compute_120,code=compute_120
 NVCC_RELEASE := $(shell "$(NVCC)" --version 2>/dev/null | sed -n 's/.*release \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
@@ -656,7 +658,9 @@ INK_CUDA_OBJ = $(CUDA_OBJ)
 endif
 endif
 
-# Linux CUDA direct-link path (unchanged).
+# Linux CUDA direct link. CUDA_Q38_LT=0 builds the native dense cache
+# without the optional cuBLASLt plans. DLL and HIP builds do not need them.
+CUDA_Q38_LT ?= 1
 ifeq ($(CUDA),1)
 ifneq (,$(DARWIN))
 $(error CUDA=1 is supported only on Linux)
@@ -675,7 +679,11 @@ ifeq ($(CUDA_STATIC),1)
 # cuBLAS: readelf found libcudart their only CUDA library.
 LDFLAGS  += -L$(CUDA_HOME)/lib64 -lcudart_static -ldl -lrt -lpthread -lstdc++
 else
-LDFLAGS  += -L$(CUDA_HOME)/lib64 -Wl,-rpath,$(CUDA_HOME)/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+ifeq ($(CUDA_Q38_LT),1)
+Q38_LT_FLAG = -DCOLI_Q38_LT
+Q38_LT_LIB  = -lcublasLt
+endif
+LDFLAGS  += -L$(CUDA_HOME)/lib64 -Wl,-rpath,$(CUDA_HOME)/lib64 -lcudart $(Q38_LT_LIB) -lcublas -lstdc++
 endif
 CUDA_OBJ  = backend_cuda.o cuda_chain.o cu_xb.o cu_tier.o cuda_fp4.o
 # inkling's bf16 dense matrices (backend_cuda_ink.o), and the expert tier Inkling-2's
@@ -1241,7 +1249,9 @@ libcoli_xdna.so: backend_xdna_helper.cpp
 # shell that has the MSVC environment set (e.g. after vcvars64.bat, or from a
 # "x64 Native Tools Command Prompt"). COLI_CUDA_BUILDING_DLL enables
 # __declspec(dllexport) so the 15 API symbols are exported.
-cuda-dll: backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cuda.h cuda_chain.h cu_tier_ops.h fp8_format.h backend_cuda_ink.h ledger_map.h qwen36_cuda_profile.h
+Q38_CUDA_HEADERS = q38_cuda_policy.h blockdec_host.h q38_lt.cuh q38_gemv.cuh cuda_bd.cuh
+Q38_CHAIN_CUDA_HEADERS =
+cuda-dll: $(Q38_CUDA_HEADERS) $(Q38_CHAIN_CUDA_HEADERS) backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cuda.h cuda_chain.h cu_tier_ops.h fp8_format.h backend_cuda_ink.h ledger_map.h qwen36_cuda_profile.h
 	@command -v "$(NVCC)" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }
 	@command -v cl >/dev/null 2>&1 || { echo "cl.exe (MSVC) not in PATH — run vcvars64.bat first" >&2; exit 1; }
 	# The banner is localized ("for x64" / "per x64" / "pour x64"): match the arch token only (#1531).
@@ -1271,7 +1281,7 @@ cuda-dll: backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cud
 # survives. No path is hardcoded — see the HIP SDK contract above.
 #
 #   make hip-dll HIP_DLL=1 HIP_SDK_ROOT=<sdk> HIP_ARCH=gfx1151
-hip-dll: backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cuda.h cuda_chain.h cu_tier_ops.h fp8_format.h backend_gpu_compat.h backend_cuda_ink.h qwen36_cuda_profile.h
+hip-dll: $(Q38_CUDA_HEADERS) $(Q38_CHAIN_CUDA_HEADERS) backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cuda.h cuda_chain.h cu_tier_ops.h fp8_format.h backend_gpu_compat.h backend_cuda_ink.h qwen36_cuda_profile.h
 	@test -x "$(HIPCC)" || command -v "$(HIPCC)" >/dev/null 2>&1 || { echo "hipcc not found at \"$(HIPCC)\": set HIP_SDK_ROOT=<path>, HIP_BIN_DIR=<path> or HIPCC=<path>" >&2; exit 1; }
 	@test -d "$(HIP_INCLUDE_DIR)" || { echo "HIP include dir not found: \"$(HIP_INCLUDE_DIR)\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
 	@test -f "$(HIP_INCLUDE_DIR)/hip/hip_runtime.h" || { echo "hip/hip_runtime.h missing under \"$(HIP_INCLUDE_DIR)\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
@@ -1290,13 +1300,13 @@ backend_cuda_ink.o: backend_cuda_ink.cu backend_cuda_ink.h backend_gpu_compat.h 
 	@command -v "$(GPUCC)" >/dev/null 2>&1 || { echo "$(GPUCC_NAME) not found" >&2; exit 1; }
 	"$(GPUCC)" $(GPUFLAGS) -c backend_cuda_ink.cu -o $@
 
-backend_cuda.o: backend_cuda.cu backend_cuda.h cuda_bd.cuh cuda_uma.h cuda_route.cuh cuda_chain.h fp8_format.h backend_gpu_compat.h ledger_map.h .build-config qwen36_cuda_profile.h
+backend_cuda.o: backend_cuda.cu backend_cuda.h $(Q38_CUDA_HEADERS) cuda_uma.h cuda_route.cuh cuda_chain.h fp8_format.h backend_gpu_compat.h ledger_map.h .build-config qwen36_cuda_profile.h
 	@command -v "$(GPUCC)" >/dev/null 2>&1 || { echo "$(GPUCC_NAME) not found" >&2; exit 1; }
-	"$(GPUCC)" $(GPUFLAGS) -c backend_cuda.cu -o $@
+	"$(GPUCC)" $(GPUFLAGS) $(Q38_LT_FLAG) -c backend_cuda.cu -o $@
 
 # The dense chain on a CUDA device (cuda_chain.h): the backend's twin of vk_chain.c,
 # built into the same backend (one table export, coli_cuda_chain_ops).
-cuda_chain.o: cuda_chain.cu cuda_chain.h cuda_lt.cuh cuda_route.cuh cuda_dsv4c.cuh cuda_glm53c.cuh cuda_k3c.cuh cuda_inkc.cuh cuda_dflash.cuh cuda_hy4c.cuh backend_cuda.h backend_gpu_compat.h .build-config qwen36_cuda_profile.h
+cuda_chain.o: cuda_chain.cu cuda_chain.h $(Q38_CHAIN_CUDA_HEADERS) cuda_lt.cuh q38_cuda_policy.h q38_pool.h cuda_route.cuh cuda_dsv4c.cuh cuda_glm53c.cuh cuda_k3c.cuh cuda_inkc.cuh cuda_dflash.cuh cuda_hy4c.cuh backend_cuda.h backend_gpu_compat.h .build-config qwen36_cuda_profile.h
 	@command -v "$(GPUCC)" >/dev/null 2>&1 || { echo "$(GPUCC_NAME) not found" >&2; exit 1; }
 	"$(GPUCC)" $(GPUFLAGS) -c cuda_chain.cu -o $@
 

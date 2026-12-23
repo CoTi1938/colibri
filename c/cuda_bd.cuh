@@ -21,6 +21,7 @@
 #ifndef CUDA_BD_CUH
 #define CUDA_BD_CUH
 #include <mutex>   /* bd_xq_scratch's lock, under hipcc as well */
+#include <type_traits>
 #if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
 #include <cuda_fp16.h>   /* HIP: hip_fp16.h, through backend_gpu_compat.h */
 #endif
@@ -52,14 +53,68 @@ __device__ __forceinline__ bd_u32 bd_ldu(const bd_u32 *__restrict__ W, bd_u32 b)
     return (b & 2u) == 0u ? bd_w(W, a) : (bd_w(W, a) >> 16) | (bd_w(W, a + 1u) << 16);
 }
 /* the word at any byte b of W (MXFP4's 17-byte blocks start anywhere) */
-__device__ __forceinline__ bd_u32 bd_ldb(const bd_u32 *__restrict__ W, bd_u32 b) {
+template <class Row> __device__ __forceinline__ bd_u32 bd_ldb(Row W, bd_u32 b) {
     const bd_u32 a = b >> 2, sh = (b & 3u) * 8u;
     return sh == 0u ? bd_w(W, a) : (bd_w(W, a) >> sh) | (bd_w(W, a + 1u) << (32u - sh));
+}
+__device__ __forceinline__ bd_u32 bd_align16(bd_u32 a, bd_u32 b) {
+#if defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    return __funnelshift_r(a, b, 16);
+#else
+    return (a >> 16) | (b << 16);
+#endif
+}
+__device__ __forceinline__ bd_u32 bd_fsr(bd_u32 lo, bd_u32 hi, bd_u32 s) {
+#if defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    return __funnelshift_r(lo, hi, s);
+#else
+    s &= 31u;
+    return s == 0u ? lo : ((lo >> s) | (hi << (32u - s)));
+#endif
+}
+__device__ __forceinline__ bd_u32 bd_fsrc(bd_u32 lo, bd_u32 hi, bd_u32 s) {
+#if defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    return __funnelshift_rc(lo, hi, s);
+#else
+    return s >= 32u ? hi : (s == 0u ? lo : ((lo >> s) | (hi << (32u - s))));
+#endif
 }
 __device__ __forceinline__ float bd_h2f(bd_u32 h) { return __half2float(__ushort_as_half((unsigned short)(h & 0xffffu))); }
 __device__ __forceinline__ float bd_f16at(const bd_u32 *__restrict__ W, bd_u32 b) { return bd_h2f(bd_w(W, b >> 2) >> ((b & 2u) * 8u)); }
 __device__ __forceinline__ bd_u32 bd_u8at(const bd_u32 *__restrict__ W, bd_u32 b) { return (bd_w(W, b >> 2) >> ((b & 3u) * 8u)) & 0xffu; }
 __device__ __forceinline__ bd_u32 bd_u16at(const bd_u32 *__restrict__ W, bd_u32 b) { return (bd_w(W, b >> 2) >> ((b & 2u) * 8u)) & 0xffffu; }
+struct BdSmRow { const bd_u32 *p; };
+__device__ __forceinline__ bd_u32 bd_w(BdSmRow W, bd_u32 i) { return W.p[i]; }
+__device__ __forceinline__ uint4 bd_w4(BdSmRow W, bd_u32 i) { return reinterpret_cast<const uint4 *>(W.p)[i]; }
+__device__ __forceinline__ bd_u32 bd_u8at(BdSmRow W, bd_u32 b) { return (W.p[b >> 2] >> ((b & 3u) * 8u)) & 0xffu; }
+__device__ __forceinline__ bd_u32 bd_ldu(BdSmRow W, bd_u32 b) {
+    bd_u32 a = b >> 2;
+    return (b & 2u) == 0u ? bd_w(W, a) : (bd_w(W, a) >> 16) | (bd_w(W, a + 1u) << 16);
+}
+__device__ __forceinline__ bd_u32 bd_u16at(BdSmRow W, bd_u32 b) { return (W.p[b >> 2] >> ((b & 2u) * 8u)) & 0xffffu; }
+__device__ __forceinline__ float bd_f16at(BdSmRow W, bd_u32 b) { return bd_h2f(W.p[b >> 2] >> ((b & 2u) * 8u)); }
+struct BdCsRow { const bd_u32 *__restrict__ p; };
+__device__ __forceinline__ bd_u32 bd_w(BdCsRow W, bd_u32 i) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    return __ldcs(W.p + i);
+#else
+    return __ldg(W.p + i);
+#endif
+}
+__device__ __forceinline__ uint4 bd_w4(BdCsRow W, bd_u32 i) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    return __ldcs(reinterpret_cast<const uint4 *>(W.p) + i);
+#else
+    return __ldg(reinterpret_cast<const uint4 *>(W.p) + i);
+#endif
+}
+__device__ __forceinline__ bd_u32 bd_ldu(BdCsRow W, bd_u32 b) {
+    bd_u32 a = b >> 2;
+    return (b & 2u) == 0u ? bd_w(W, a) : (bd_w(W, a) >> 16) | (bd_w(W, a + 1u) << 16);
+}
+__device__ __forceinline__ float bd_f16at(BdCsRow W, bd_u32 b) { return bd_h2f(bd_w(W, b >> 2) >> ((b & 2u) * 8u)); }
+__device__ __forceinline__ bd_u32 bd_u8at(BdCsRow W, bd_u32 b) { return (bd_w(W, b >> 2) >> ((b & 3u) * 8u)) & 0xffu; }
+__device__ __forceinline__ bd_u32 bd_u16at(BdCsRow W, bd_u32 b) { return (bd_w(W, b >> 2) >> ((b & 2u) * 8u)) & 0xffffu; }
 __device__ __forceinline__ float bd_sbyte(bd_u32 w, int k) { return (float)(int)(signed char)(w >> (8 * k)); }
 __device__ __forceinline__ int bd_dp4a(int a, int b, int c) {
 #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 610 && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
@@ -149,7 +204,7 @@ __device__ __forceinline__ void bdx_quant_block_at(const float *__restrict__ x32
         q[r * qr + bd_x4(2 * b)] = make_uint4(w[0], w[1], w[2], w[3]);
         q[r * qr + bd_x4(2 * b + 1)] = make_uint4(w[4], w[5], w[6], w[7]);
         dx[r * nb + b] = d;
-        xs[r * 2 * nb + 2 * b] = s0; xs[r * 2 * nb + 2 * b + 1] = s1;
+        if (xs) { xs[r * 2 * nb + 2 * b] = s0; xs[r * 2 * nb + 2 * b + 1] = s1; }
     }
 }
 /* rows s0 .. s0 + nrow - 1 of x (I inputs each), a block of 32 a thread, into the shared memory
@@ -157,6 +212,39 @@ __device__ __forceinline__ void bdx_quant_block_at(const float *__restrict__ x32
 __device__ __forceinline__ void bdx_quant(const float *__restrict__ x, int nrow, int I, uint4 *q, float *dx, int *xs) {
     int nb = I / 32;
     for (int k = threadIdx.x; k < nrow * nb; k += blockDim.x) bdx_quant_block(x + (size_t)(k / nb) * I, I, k / nb, k % nb, q, dx, xs);
+}
+/* Eight contiguous lanes jointly quantize one 32-float block into BdX shared memory (256-thread blocks, 16B-aligned x,
+ * I a multiple of 32). Identical IEEE-754 operations and rounding to bdx_quant_block with 100% coalesced float4 loads. */
+__device__ __forceinline__ void bdx_quant8(const float *__restrict__ x, int nrow, int I, uint4 *q, float *dx, int *xs) {
+#if defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    const int tid = (int)threadIdx.x, j = tid & 7, nb = I / 32, qr = bd_xq_row(I);
+    const unsigned mask = 0xffu << (tid & 24);
+    for (int u = tid >> 3; u < nrow * nb; u += (int)(blockDim.x >> 3)) {
+        const int r = u / nb, b = u - r * nb;
+        const float4 v = reinterpret_cast<const float4 *>(x + (size_t)r * I + 32 * b)[j];
+        float m = fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
+        m = fmaxf(0.f, m);
+        #pragma unroll
+        for (int s = 4; s > 0; s >>= 1) m = fmaxf(m, __shfl_xor_sync(mask, m, s, 8));
+        const float id = m > 0.f ? __fdiv_rn(127.f, m) : 0.f;
+        auto code = [&](float f) -> int {
+            int a = __float2int_rn(__fmul_rn(f, id));
+            return a > 127 ? 127 : a < -127 ? -127 : a;
+        };
+        const int a = code(v.x), c = code(v.y), d = code(v.z), e = code(v.w);
+        const bd_u32 w = ((bd_u32)a & 255u) | (((bd_u32)c & 255u) << 8) | (((bd_u32)d & 255u) << 16) | (((bd_u32)e & 255u) << 24);
+        reinterpret_cast<bd_u32 *>(q + r * qr + bd_x4(2 * b + (j >> 2)))[j & 3] = w;
+        if (j == 0) dx[r * nb + b] = __fdiv_rn(m, 127.f);
+        if (xs) {
+            int sum = a + c + d + e;
+            sum += __shfl_xor_sync(mask, sum, 2, 8);
+            sum += __shfl_xor_sync(mask, sum, 1, 8);
+            if ((j & 3) == 0) xs[r * 2 * nb + 2 * b + (j >> 2)] = sum;
+        }
+    }
+#else
+    bdx_quant(x, nrow, I, q, dx, xs);
+#endif
 }
 /* every row of x (S rows of I inputs) quantized once, into global memory in BdX's layout, for the
  * GEMV's blocks to read (bd_gemv_i8_k with gq): each block quantized the rows itself, which for
@@ -196,6 +284,22 @@ __device__ __forceinline__ int bdi_kv4t(bd_u32 w, int sh) {
     return (int)((lo & ~m) | (hi & m));
 }
 __device__ __forceinline__ int bdi_kv4(bd_u32 w, int sh) { return bdi_kv4t<BD_KV4_0, BD_KV4_1, BD_KV4_2, BD_KV4_3>(w, sh); }
+template <bd_u32 K0, bd_u32 K1, bd_u32 K2, bd_u32 K3, bool Interleave = false>
+__device__ __forceinline__ void bdi_kv8t(bd_u32 w, int &L, int &H) {
+#if defined(__CUDA_ARCH__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    const bd_u32 s = w & 0x77777777u;
+    const bd_u32 p = ((w >> 1) & 0x44444444u) | 0x32103210u;
+    const bd_u32 t0 = __byte_perm(__byte_perm(K0, K1, s), __byte_perm(K2, K3, s), p);
+    const bd_u32 t1 = __byte_perm(__byte_perm(K0, K1, s >> 16), __byte_perm(K2, K3, s >> 16), p >> 16);
+    if constexpr (Interleave) { L = (int)t0; H = (int)t1; return; }
+    L = (int)__byte_perm(t0, t1, 0x6420u);
+    H = (int)__byte_perm(t0, t1, 0x7531u);
+#else
+    L = bdi_kv4t<K0, K1, K2, K3>(w, 0);
+    H = bdi_kv4t<K0, K1, K2, K3>(w, 4);
+#endif
+}
+__device__ __forceinline__ void bdi_kv8(bd_u32 w, int &L, int &H) { bdi_kv8t<BD_KV4_0, BD_KV4_1, BD_KV4_2, BD_KV4_3>(w, L, H); }
 /* MXFP4's and NVFP4's sixteen values (GGML_KVALUES_MXFP4: e2m1 doubled), the same packing */
 #define BD_KM4_0 0x03020100u   /*   0   1   2   3 */
 #define BD_KM4_1 0x0C080604u   /*   4   6   8  12 */
@@ -239,10 +343,40 @@ __device__ __forceinline__ float bdi_upd_2(float acc, float dx, float c0, float 
 }
 __device__ __forceinline__ float bdi_upd_1(float acc, float dx, float dq, int s) { return __fmaf_rn(__fmul_rn(dx, dq), (float)s, acc); }
 
+template <typename RowPtr, int NR>
+__device__ __forceinline__ void bdi_step_q6k_fast(RowPtr W, bd_u32 q, const BdX &X, int nrow, float *acc) {
+    bd_u32 b = q >> 3, j = q & 7u, n = j >> 2, m = j & 3u;
+    bd_u32 base = b * 210u, qlo = base + 64u * n + 32u * (m & 1u), qhi = base + 128u + 32u * n;
+    bd_u32 s2 = bd_u16at(W, base + 192u + 8u * n + 2u * m);
+    float d = bd_f16at(W, base + 208u);
+    bd_u32 sh = (m >> 1) * 4u, hs = 2u * m;
+    bd_u32 al = qlo >> 2, ah = qhi >> 2;
+    bd_u32 fs = (base & 2u) << 3, shl = fs + sh, shh = fs + hs;
+    bd_u32 lp = bd_w(W, al), hp = bd_w(W, ah);
+    int w[8];
+    #pragma unroll
+    for (int k = 0; k < 8; k++) {
+        bd_u32 ln = bd_w(W, al + (bd_u32)k + 1u), hn = bd_w(W, ah + (bd_u32)k + 1u);
+        w[k] = (int)((bd_fsr(lp, ln, shl) & 0x0F0F0F0Fu) | ((bd_fsr(hp, hn, shh) & 0x03030303u) << 4));
+        lp = ln; hp = hn;
+    }
+    float c0 = d * bd_sbyte(s2, 0), c1 = d * bd_sbyte(s2, 1);
+    #pragma unroll
+    for (int r = 0; r < NR; r++) if (r < nrow) {
+        int xw[8]; bdx_step8(X, r, q, xw);
+        int s0 = 0, s1 = 0;
+        #pragma unroll
+        for (int k = 0; k < 4; k++) { s0 = bd_dp4a(w[k], xw[k], s0); s1 = bd_dp4a(w[k + 4], xw[k + 4], s1); }
+        const int *xs = X.xs + r * 2 * X.nb;
+        s0 -= 32 * xs[2u * q]; s1 -= 32 * xs[2u * q + 1u];
+        acc[r] = bdi_upd_2(acc[r], X.dx[r * X.nb + q], c0, c1, s0, s1);
+    }
+}
+
 /* Step q (weights 32q .. 32q + 31 of the row W, ggml type T) for the rows r < nrow of X,
  * each adding its sum to acc[r]: bdstep_i8.glsl's bsi_step */
-template <int T, int NR>
-__device__ __forceinline__ void bdi_step(const bd_u32 *__restrict__ W, bd_u32 q, const BdX &X, int nrow, const BdTabs &tb, float *acc) {
+template <int T, int NR, bool FAST = true, typename RowPtr = const bd_u32 *__restrict__>
+__device__ __forceinline__ void bdi_step(RowPtr W, bd_u32 q, const BdX &X, int nrow, const BdTabs &tb, float *acc) {
     if (T == 12 || T == 13) {   /* chunk c (64 weights), half h: weights 64c + 16h + 0..15 (low nibbles) and 64c + 32 + 16h + 0..15 (high) */
         bd_u32 b = q >> 3, c = (q >> 1) & 3u, h = q & 1u;
         bd_u32 base = b * (T == 12 ? 144u : 176u);
@@ -294,15 +428,31 @@ __device__ __forceinline__ void bdi_step(const bd_u32 *__restrict__ W, bd_u32 q,
     int w[8];
     float dq = 0.f;   /* the step's scale where one covers it */
     if (T == 14) {   /* Q6_K: (6-bit code) - 32, the codes' dot less 32 times the sum of x */
+        if (FAST) {
+            bdi_step_q6k_fast<RowPtr, NR>(W, q, X, nrow, acc);
+            return;
+        }
         bd_u32 b = q >> 3, j = q & 7u, n = j >> 2, m = j & 3u;
         bd_u32 base = b * 210u, qlo = base + 64u * n + 32u * (m & 1u), qhi = base + 128u + 32u * n;
-        bd_u32 s2 = bd_ldu(W, base + 192u + 8u * n + 2u * m);
+        bd_u32 s2 = bd_u16at(W, base + 192u + 8u * n + 2u * m);
         float d = bd_f16at(W, base + 208u);
         bd_u32 sh = (m >> 1) * 4u, hs = 2u * m;
-        #pragma unroll
-        for (int k = 0; k < 8; k++) {
-            bd_u32 lw = bd_ldu(W, qlo + 4u * k), hw = bd_ldu(W, qhi + 4u * k);
-            w[k] = (int)(((lw >> sh) & 0x0F0F0F0Fu) | (((hw >> hs) & 0x03030303u) << 4));
+        bd_u32 al = qlo >> 2, ah = qhi >> 2;
+        if ((b & 1u) == 0u) {
+            #pragma unroll
+            for (int k = 0; k < 8; k++) {
+                bd_u32 lw = bd_w(W, al + (bd_u32)k), hw = bd_w(W, ah + (bd_u32)k);
+                w[k] = (int)(((lw >> sh) & 0x0F0F0F0Fu) | (((hw >> hs) & 0x03030303u) << 4));
+            }
+        } else {
+            bd_u32 lp = bd_w(W, al), hp = bd_w(W, ah);
+            #pragma unroll
+            for (int k = 0; k < 8; k++) {
+                bd_u32 ln = bd_w(W, al + (bd_u32)k + 1u), hn = bd_w(W, ah + (bd_u32)k + 1u);
+                bd_u32 lw = bd_align16(lp, ln), hw = bd_align16(hp, hn);
+                lp = ln; hp = hn;
+                w[k] = (int)(((lw >> sh) & 0x0F0F0F0Fu) | (((hw >> hs) & 0x03030303u) << 4));
+            }
         }
         float c0 = d * bd_sbyte(s2, 0), c1 = d * bd_sbyte(s2, 1);
         #pragma unroll
@@ -442,42 +592,100 @@ __device__ __forceinline__ void bdi_step(const bd_u32 *__restrict__ W, bd_u32 q,
     float mq = 0.f;   /* Q5_1's min */
     if (T == 6 || T == 7) {   /* Q5_0 / Q5_1 (the step is the block): codes 0..31, four bits in qs (weights j and
                                * 16 + j in byte j), the fifth in qh; Q5_0's weight is code - 16, Q5_1's d * code + m */
-        bd_u32 base = q * (T == 6 ? 22u : 24u), at = T == 6 ? 2u : 4u;
-        bd_u32 qh = bd_ldu(W, base + at);
+        if (T == 6 && FAST) {
+            bd_u32 base = q * 22u, a = base >> 2, od = (base & 2u) >> 1, fs = 16u + (od << 4);
+            bd_u32 u0 = bd_w(W, a), u1 = bd_w(W, a + 1u), u2 = bd_w(W, a + 2u), u3 = bd_w(W, a + 3u), u4 = bd_w(W, a + 4u), u5 = bd_w(W, a + 5u);
+            dq = bd_h2f(u0 >> (od << 4));
+            bd_u32 qh = bd_fsrc(u0, u1, fs);
+            bd_u32 qs[4] = { bd_fsrc(u1, u2, fs), bd_fsrc(u2, u3, fs), bd_fsrc(u3, u4, fs), bd_fsrc(u4, u5, fs) };
+            #pragma unroll
+            for (int k = 0; k < 4; k++) {
+                bd_u32 hl = (((qh >> (4u * k)) & 15u) * 0x02040810u) & 0x10101010u;
+                bd_u32 hh = (((qh >> (16u + 4u * k)) & 15u) * 0x02040810u) & 0x10101010u;
+                w[k] = (int)((qs[k] & 0x0F0F0F0Fu) | hl);
+                w[k + 4] = (int)(((qs[k] >> 4) & 0x0F0F0F0Fu) | hh);
+            }
+            sub = 16;
+        } else {
+            bd_u32 base = q * (T == 6 ? 22u : 24u), at = T == 6 ? 2u : 4u;
+            bd_u32 qh = bd_ldu(W, base + at);
+            #pragma unroll
+            for (int k = 0; k < 4; k++) {
+                bd_u32 qs = bd_ldu(W, base + at + 4u + 4u * k);
+                bd_u32 hl = qh >> (4u * k), hh = qh >> (16u + 4u * k);
+                w[k] = (int)((qs & 0x0F0F0F0Fu) | ((hl & 1u) << 4) | ((hl & 2u) << 11) | ((hl & 4u) << 18) | ((hl & 8u) << 25));
+                w[k + 4] = (int)(((qs >> 4) & 0x0F0F0F0Fu) | ((hh & 1u) << 4) | ((hh & 2u) << 11) | ((hh & 4u) << 18) | ((hh & 8u) << 25));
+            }
+            dq = bd_f16at(W, base);
+            if (T == 6) sub = 16; else mq = bd_f16at(W, base + 2u);
+        }
+    } else if (T == 8) {   /* Q8_0: the step is the block (9 contiguous word loads instead of 17) */
+        bd_u32 base = q * 34u, a = base >> 2;
+        if ((q & 1u) == 0u) {
+            bd_u32 prev = bd_w(W, a);
+            dq = bd_h2f(prev);
+            #pragma unroll
+            for (int k = 0; k < 8; k++) {
+                bd_u32 nxt = bd_w(W, a + (bd_u32)k + 1u);
+                w[k] = (int)bd_align16(prev, nxt);
+                prev = nxt;
+            }
+        } else {
+            dq = bd_h2f(bd_w(W, a) >> 16);
+            #pragma unroll
+            for (int k = 0; k < 8; k++) w[k] = (int)bd_w(W, a + 1u + (bd_u32)k);
+        }
+    } else if (T == 39) {   /* MXFP4: 17 bytes, E8M0 scale and sixteen pairs */
+        const bd_u32 base = q * 17u, x8 = bd_u8at(W, base);
+        dq = __uint_as_float(x8 < 2u ? (0x00200000u << x8) : ((x8 - 1u) << 23));
         #pragma unroll
         for (int k = 0; k < 4; k++) {
-            bd_u32 qs = bd_ldu(W, base + at + 4u + 4u * k);
-            bd_u32 hl = qh >> (4u * k), hh = qh >> (16u + 4u * k);
-            w[k] = (int)((qs & 0x0F0F0F0Fu) | ((hl & 1u) << 4) | ((hl & 2u) << 11) | ((hl & 4u) << 18) | ((hl & 8u) << 25));
-            w[k + 4] = (int)(((qs >> 4) & 0x0F0F0F0Fu) | ((hh & 1u) << 4) | ((hh & 2u) << 11) | ((hh & 4u) << 18) | ((hh & 8u) << 25));
+            const bd_u32 wd = bd_ldb(W, base + 1u + 4u * k);
+            w[k] = bdi_km4(wd, 0); w[k + 4] = bdi_km4(wd, 4);
         }
-        dq = bd_f16at(W, base);
-        if (T == 6) sub = 16; else mq = bd_f16at(W, base + 2u);
-    } else if (T == 8) {   /* Q8_0: the step is the block */
-        bd_u32 base = q * 34u;
-        #pragma unroll
-        for (int k = 0; k < 8; k++) w[k] = (int)bd_ldu(W, base + 2u + 4u * k);
-        dq = bd_f16at(W, base);
-    } else if (T == 20 || T == 23 || T == 39) {   /* IQ4_NL (the step is the block) / IQ4_XS (8 steps a block): kvalues of the
-                                                   * nibbles; MXFP4 (bdi_moe_has: the step is its 17-byte block) e2m1 doubled
-                                                   * (bdi_km4) times its E8M0 scale halved, byte j weight j low and j + 16 high */
-        bd_u32 qa;
-        if (T == 20) { bd_u32 base = q * 18u; dq = bd_f16at(W, base); qa = base + 2u; }
-        else if (T == 39) {
-            bd_u32 base = q * 17u, x8 = bd_u8at(W, base);
-            dq = __uint_as_float(x8 < 2u ? (0x00200000u << x8) : ((x8 - 1u) << 23)); qa = base + 1u;
-        }
-        else {
+    } else if (T == 20 || T == 23) {   /* IQ4_NL (the step is the block) / IQ4_XS (8 steps a block): kvalues of the nibbles */
+        if (T == 20) {
+            if (FAST) {
+                bd_u32 a = (q * 18u) >> 2, od = q & 1u, fs = 16u + (od << 4);
+                bd_u32 w0 = bd_w(W, a), w1 = bd_w(W, a + 1u), w2 = bd_w(W, a + 2u), w3 = bd_w(W, a + 3u), w4 = bd_w(W, a + 4u);
+                dq = bd_h2f(w0 >> (od << 4));
+                bdi_kv8(bd_fsrc(w0, w1, fs), w[0], w[4]);
+                bdi_kv8(bd_fsrc(w1, w2, fs), w[1], w[5]);
+                bdi_kv8(bd_fsrc(w2, w3, fs), w[2], w[6]);
+                bdi_kv8(bd_fsrc(w3, w4, fs), w[3], w[7]);
+            } else {
+                bd_u32 base = q * 18u, a = base >> 2;
+                if ((q & 1u) == 0u) {
+                    bd_u32 prev = bd_w(W, a);
+                    dq = bd_h2f(prev);
+                    #pragma unroll
+                    for (int k = 0; k < 4; k++) {
+                        bd_u32 nxt = bd_w(W, a + (bd_u32)k + 1u);
+                        bd_u32 wd = bd_align16(prev, nxt);
+                        prev = nxt;
+                        w[k] = bdi_kv4(wd, 0); w[k + 4] = bdi_kv4(wd, 4);
+                    }
+                } else {
+                    dq = bd_h2f(bd_w(W, a) >> 16);
+                    #pragma unroll
+                    for (int k = 0; k < 4; k++) {
+                        bd_u32 wd = bd_w(W, a + 1u + (bd_u32)k);
+                        w[k] = bdi_kv4(wd, 0); w[k + 4] = bdi_kv4(wd, 4);
+                    }
+                }
+            }
+        } else {
             bd_u32 b = q >> 3, ib = q & 7u, base = b * 136u;
             bd_u32 w0 = bd_w(W, base >> 2), w2 = bd_w(W, (base >> 2) + 1u);
             bd_u32 ls = ((w2 >> (8u * (ib >> 1) + 4u * (ib & 1u))) & 15u) | (((w0 >> (16u + 2u * ib)) & 3u) << 4);
-            dq = bd_h2f(w0) * (float)((int)ls - 32); qa = base + 8u + 16u * ib;
-        }
-        #pragma unroll
-        for (int k = 0; k < 4; k++) {
-            bd_u32 wd = T == 20 ? bd_ldu(W, qa + 4u * k) : T == 39 ? bd_ldb(W, qa + 4u * k) : bd_w(W, (qa >> 2) + (bd_u32)k);
-            if (T == 39) { w[k] = bdi_km4(wd, 0); w[k + 4] = bdi_km4(wd, 4); }
-            else { w[k] = bdi_kv4(wd, 0); w[k + 4] = bdi_kv4(wd, 4); }
+            dq = bd_h2f(w0) * (float)((int)ls - 32);
+            bd_u32 qa = base + 8u + 16u * ib;
+            #pragma unroll
+            for (int k = 0; k < 4; k++) {
+                bd_u32 wd = bd_w(W, (qa >> 2) + (bd_u32)k);
+                if (FAST) bdi_kv8(wd, w[k], w[k + 4]);
+                else { w[k] = bdi_kv4(wd, 0); w[k + 4] = bdi_kv4(wd, 4); }
+            }
         }
     } else if (T == 21) {   /* IQ3_S: 8 chunks of 4 weights, a grid row each, its signs */
         bd_u32 b = q >> 3, ib = q & 7u, base = b * 110u;
@@ -1030,7 +1238,7 @@ __host__ __device__ inline size_t bd_gemv_i8_smem(int T, int I, int nr) { return
  * memory first, so the steps read x there and not beside the weights (bd_gemv_xs).
  * GLU: a SwiGLU's gate and up in one pass, y = silu(x W^T) * (x Wu^T) for Wu of W's type and shape:
  * each sum the bits of its own GEMV, the product CC_EW_SWIGLU's (a decode step's shared expert) */
-template <int T, int NR, bool GQ = false, bool XS = false, bool GLU = false>
+template <int T, int NR, bool GQ = false, bool XS = false, bool GLU = false, bool CS = false>
 __global__ static void __launch_bounds__(256) bd_gemv_i8_k(float *__restrict__ y, const float *__restrict__ x, const bd_u32 *__restrict__ W,
         const bd_u32 *__restrict__ tab, int I, int O, int rowWords, int S, int nr, int lpr, const uint4 *__restrict__ gq,
         const bd_u32 *__restrict__ Wu) {
@@ -1047,9 +1255,9 @@ __global__ static void __launch_bounds__(256) bd_gemv_i8_k(float *__restrict__ y
         uint4 *xq = bd_sm4 + TW / 4;   /* bdx_quant's layout for nr rows (bd_gemv_i8_smem) */
         float *dx = reinterpret_cast<float *>(xq + nr * qr);
         int *xs = reinterpret_cast<int *>(dx + nr * nb);
-        for (int i = (int)threadIdx.x; i < nrow * qr; i += 256) xq[i] = gq[(size_t)s0 * qr + i];
-        for (int i = (int)threadIdx.x; i < nrow * nb; i += 256) dx[i] = gdx[(size_t)s0 * nb + i];
-        for (int i = (int)threadIdx.x; i < nrow * 2 * nb; i += 256) xs[i] = gxs[(size_t)s0 * 2 * nb + i];
+        for (int i = (int)threadIdx.x; i < nrow * qr; i += (int)blockDim.x) xq[i] = gq[(size_t)s0 * qr + i];
+        for (int i = (int)threadIdx.x; i < nrow * nb; i += (int)blockDim.x) dx[i] = gdx[(size_t)s0 * nb + i];
+        for (int i = (int)threadIdx.x; i < nrow * 2 * nb; i += (int)blockDim.x) xs[i] = gxs[(size_t)s0 * 2 * nb + i];
         __syncthreads();
         X = {xq, dx, xs, qr, nb};
     } else if (GQ) {   /* x quantized once for every block (bdx_quant_k): S rows, then their scales, then their sums */
@@ -1065,21 +1273,26 @@ __global__ static void __launch_bounds__(256) bd_gemv_i8_k(float *__restrict__ y
         __syncthreads();
         X = {xq, dx, xs, qr, nb};
     }
-    int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+    int lane = threadIdx.x & 31, warp = threadIdx.x >> 5, nwarps = (int)(blockDim.x >> 5);
     int rps = 32 / lpr, sub = lane / lpr, ln = lane % lpr;
-    int stride = (int)gridDim.x * 8 * rps;
+    int stride = (int)gridDim.x * nwarps * rps;
     int steps = I / 32;
-    for (int o0 = ((int)blockIdx.x * 8 + warp) * rps; o0 < O; o0 += stride) {
+    for (int o0 = ((int)blockIdx.x * nwarps + warp) * rps; o0 < O; o0 += stride) {
         int o = o0 + sub;
         bool live = o < O;
         const size_t ro = (size_t)(live ? o : O - 1) * rowWords;
         float acc[NR], au[NR];
         #pragma unroll
         for (int r = 0; r < NR; r++) { acc[r] = 0.f; au[r] = 0.f; }
-        BD_STEP_UNROLL   /* the next steps' loads in flight: the same sums in the same order */
-        for (int q = live ? ln : steps; q < steps; q += lpr)   /* none when the row is past O */ {
-                bdi_step<T, NR>(W + ro, (bd_u32)q, X, nrow, tb, acc);
-                if (GLU) bdi_step<T, NR>(Wu + ro, (bd_u32)q, X, nrow, tb, au);
+        BD_STEP_UNROLL
+            for (int q = live ? ln : steps; q < steps; q += lpr) {
+                if constexpr (CS) {
+                    bdi_step<T, NR, true, BdCsRow>(BdCsRow{W + ro}, (bd_u32)q, X, nrow, tb, acc);
+                    if (GLU) bdi_step<T, NR, true, BdCsRow>(BdCsRow{Wu + ro}, (bd_u32)q, X, nrow, tb, au);
+                } else {
+                    bdi_step<T, NR>(W + ro, (bd_u32)q, X, nrow, tb, acc);
+                    if (GLU) bdi_step<T, NR>(Wu + ro, (bd_u32)q, X, nrow, tb, au);
+                }
             }
         #pragma unroll
         for (int r = 0; r < NR; r++) if (r < nrow) {
@@ -1947,11 +2160,16 @@ static void *bd_xq_scratch(cudaStream_t st, size_t bytes, BdXqHeld **held = null
     while (i < n && !(c[i].st == st && c[i].dev == dev)) i++;
     if (i == n) { if (n == 16) return nullptr; c[n++] = {st, dev, nullptr, 0, {nullptr, 0, 0}}; }
     if (c[i].cap < bytes) {
-        size_t cap = bytes < ((size_t)1 << 20) ? ((size_t)1 << 20) : bytes;   /* grown seldom: freeing waits for the device */
+#if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
+        cudaStreamCaptureStatus cs = cudaStreamCaptureStatusNone;
+        if (st && cudaStreamIsCapturing(st, &cs) == cudaSuccess && cs != cudaStreamCaptureStatusNone) return nullptr;
+#endif
+        size_t cap = bytes < ((size_t)1 << 20) ? ((size_t)1 << 20) : bytes;   /* grown seldom: allocate new before freeing old */
+        void *np = nullptr;
+        if (cudaMalloc(&np, cap) != cudaSuccess) { (void)cudaGetLastError(); return nullptr; }
+        (void)cudaMemsetAsync(np, 0, cap, st);   /* zero bank-padding holes for compute-sanitizer initcheck */
         if (c[i].p && cudaStreamSynchronize(st) == cudaSuccess) cudaFree(c[i].p);
-        c[i].p = nullptr; c[i].cap = 0; c[i].h = {nullptr, 0, 0};
-        if (cudaMalloc(&c[i].p, cap) != cudaSuccess) { (void)cudaGetLastError(); c[i].p = nullptr; return nullptr; }
-        c[i].cap = cap;
+        c[i].p = np; c[i].cap = cap; c[i].h = {nullptr, 0, 0};
     }
     if (held) *held = &c[i].h;
     return c[i].p;
@@ -1967,6 +2185,40 @@ static thread_local int g_bd_x_same = 0;
 static inline void bd_xq_forget(cudaStream_t st) {
     std::lock_guard<std::mutex> lk(g_bd_xq_mu);
     for (int i = 0; i < g_bd_xq_n; i++) if (g_bd_xq[i].st == st) g_bd_xq[i].h = {nullptr, 0, 0};
+}
+static inline void *bd_xq_peek(cudaStream_t st, size_t *cap_out = nullptr) {
+    std::lock_guard<std::mutex> lk(g_bd_xq_mu);
+    for (int i = 0; i < g_bd_xq_n; i++) {
+        if (g_bd_xq[i].st == st) {
+            if (cap_out) *cap_out = g_bd_xq[i].cap;
+            return g_bd_xq[i].p;
+        }
+    }
+    if (cap_out) *cap_out = 0;
+    return nullptr;
+}
+static inline void bd_xq_prewarm(cudaStream_t st, size_t bytes) {
+    if (!st || !bytes) return;
+#if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
+    cudaStreamCaptureStatus cs = cudaStreamCaptureStatusNone;
+    if (cudaStreamIsCapturing(st, &cs) == cudaSuccess && cs != cudaStreamCaptureStatusNone) return;
+#endif
+    (void)bd_xq_scratch(st, bytes, nullptr);
+}
+static inline void bd_xq_shutdown(int dev) {
+    std::lock_guard<std::mutex> lk(g_bd_xq_mu);
+    int w = 0;
+    for (int i = 0; i < g_bd_xq_n; i++) {
+        if (g_bd_xq[i].dev == dev) {
+            if (g_bd_xq[i].p) { cudaFree(g_bd_xq[i].p); g_bd_xq[i].p = nullptr; }
+            g_bd_xq[i].cap = 0;
+            g_bd_xq[i].h = {nullptr, 0, 0};
+        } else {
+            if (w != i) g_bd_xq[w] = g_bd_xq[i];
+            w++;
+        }
+    }
+    g_bd_xq_n = w;
 }
 /* x (S rows of I, packed) in the stream's scratch quantized: once, and again only when the scratch
  * held another x, or the caller did not vouch that x is unchanged since (g_bd_x_same). NULL: none */
@@ -1992,12 +2244,22 @@ static inline int bd_mmg_launch(float *y, const float *x, const bd_u32 *W, int f
     const uint4 *gq = bd_xq_quant(x, S, I, st);
     if (!gq) return 0;
     const int ng = lpr / 8;
-    const int SBy = bd_mq_sb(T), gr = rowWords % 4 == 0 && SBy % 16 == 0 ? 16 : rowWords % 2 == 0 && SBy % 8 == 0 ? 8 : 4;
     const dim3 g((unsigned)((O + 15) / 16));
 #define BD_MG_K(T_, N_, G_, NG_) coli_launch(bd_mmg_k<T_, N_, G_, NG_>, g, 32 * NG_, 0, st, y, W, gq, I, O, rowWords, S, tab)
 #define BD_MG_W(T_, N_, G_) do { if (ng == 1) BD_MG_K(T_, N_, G_, 1); else if (ng == 2) BD_MG_K(T_, N_, G_, 2); else BD_MG_K(T_, N_, G_, 4); } while (0)
-#define BD_MG_N(T_, G_) BD_MG_W(T_, 1, G_)
-#define BD_MG_GO(T_) do { if (gr == 16) BD_MG_N(T_, 16); else if (gr == 8) BD_MG_N(T_, 8); else BD_MG_N(T_, 4); } while (0)
+    /* A type's stage size is fixed. Avoid emitting kernels for copy
+     * widths it cannot use, even when the row stride is aligned. */
+    auto launch = [&](auto type) {
+        constexpr int ty = decltype(type)::value;
+        if constexpr (bd_mq_sb(ty) % 16 == 0) {
+            if (rowWords % 4 == 0) { BD_MG_W(ty, 1, 16); return; }
+        }
+        if constexpr (bd_mq_sb(ty) % 8 == 0) {
+            if (rowWords % 2 == 0) { BD_MG_W(ty, 1, 8); return; }
+        }
+        BD_MG_W(ty, 1, 4);
+    };
+#define BD_MG_GO(T_) launch(std::integral_constant<int, T_>{})
     switch (T) {
         case 8: BD_MG_GO(8); break;   case 12: BD_MG_GO(12); break; case 13: BD_MG_GO(13); break;
         case 14: BD_MG_GO(14); break; case 20: BD_MG_GO(20); break; case 23: BD_MG_GO(23); break;
@@ -2007,7 +2269,6 @@ static inline int bd_mmg_launch(float *y, const float *x, const bd_u32 *W, int f
         default: return 0;
     }
 #undef BD_MG_GO
-#undef BD_MG_N
 #undef BD_MG_W
 #undef BD_MG_K
     return 1;
@@ -2135,33 +2396,60 @@ __global__ static void __launch_bounds__(NW * 32) bd_gemv_q8e_mk(BdMulti P, int 
             for (int t = 0; t < 9; t++) wa[j][t] = wb[j][t];
     }
 }
-/* one launch of bd_gemv_i8_k's form <T, NR, GQ, XS>, the GLU form where there is an up matrix (Wu) */
-template <int T, int NR, bool GQ, bool XS>
-static void bd_gemv_i8_go(dim3 g, size_t sm, size_t smem_max, cudaStream_t st, float *y, const float *x, const bd_u32 *W,
+static uint64_t g_bd_cs_launches = 0;
+static inline int bd_cs_enabled(void) {
+    const char *e = getenv("COLI_CUDA_BD_CS");
+    return e && *e == '1';
+}
+/* one launch of bd_gemv_i8_k's form <T, NR, GQ, XS, CS>, the GLU form where there is an up matrix (Wu) */
+template <int T, int NR, bool GQ, bool XS, bool CS = false>
+static void bd_gemv_i8_go(dim3 g, int bdim, size_t sm, size_t smem_max, cudaStream_t st, float *y, const float *x, const bd_u32 *W,
                           const bd_u32 *tab, int I, int O, int rowWords, int S, int nr, int lpr, const uint4 *gq, const bd_u32 *Wu) {
+    if constexpr (CS) g_bd_cs_launches++;
     if (Wu) {
         static unsigned raised;   /* past 48 KiB a kernel asks for it, once a device */
-        bd_smem_raise((const void *)bd_gemv_i8_k<T, NR, GQ, XS, true>, sm, smem_max, &raised);
-        coli_launch(bd_gemv_i8_k<T, NR, GQ, XS, true>, g, 256, sm, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
+        bd_smem_raise((const void *)bd_gemv_i8_k<T, NR, GQ, XS, true, CS>, sm, smem_max, &raised);
+        coli_launch(bd_gemv_i8_k<T, NR, GQ, XS, true, CS>, g, (unsigned)bdim, sm, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
     } else {
         static unsigned raised;
-        bd_smem_raise((const void *)bd_gemv_i8_k<T, NR, GQ, XS>, sm, smem_max, &raised);
-        coli_launch(bd_gemv_i8_k<T, NR, GQ, XS>, g, 256, sm, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, (const bd_u32 *)nullptr);
+        bd_smem_raise((const void *)bd_gemv_i8_k<T, NR, GQ, XS, false, CS>, sm, smem_max, &raised);
+        coli_launch(bd_gemv_i8_k<T, NR, GQ, XS, false, CS>, g, (unsigned)bdim, sm, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, (const bd_u32 *)nullptr);
     }
 }
+#ifndef BD_HAVE_WAVE_HELPER
+static inline int bd_wave_enabled(void) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("COLI_CUDA_BD_WAVE"); on = !(e && *e == '0'); }
+    return on;
+}
+#endif
 template <int T>
 static int bd_gemv_i8_launch(float *y, const float *x, const bd_u32 *W, const bd_u32 *tab, int I, int O, int rowWords, int S,
-                             size_t smem_max, cudaStream_t st, const bd_u32 *Wu = nullptr) {
+                             size_t smem_max, cudaStream_t st, const bd_u32 *Wu = nullptr, int sms = 0) {
     int nr = S < BD_GEMV_NR ? S : BD_GEMV_NR;
     while (nr > 1 && bd_gemv_i8_smem(T, I, nr) > smem_max) nr--;
     size_t sm = bd_gemv_i8_smem(T, I, nr);
     if (sm > smem_max) return 0;
-    int lpr = bd_lpr(I), rows_b = 256 / lpr, bx = (O + rows_b - 1) / rows_b;
-    if (bx > BD_GEMV_BLOCKS) bx = BD_GEMV_BLOCKS;
+    const int wave_on = bd_wave_enabled();
+    int lpr = bd_lpr(I), rps = 32 / lpr, bdim = 256, max_bx = BD_GEMV_BLOCKS;
+    if (wave_on && sms > 0) {
+        max_bx = (O >= 65536) ? sms * 8 : sms * 4;
+        if (max_bx < BD_GEMV_BLOCKS) max_bx = BD_GEMV_BLOCKS;
+        if (S == 1 && nr == 1) {
+            int raw_warps = (O + rps - 1) / rps;
+            if ((raw_warps + 7) / 8 >= 3 * sms) bdim = 256;
+            else if ((raw_warps + 3) / 4 >= 2 * sms) bdim = 128;
+            else if (raw_warps >= 4) bdim = 64;
+        }
+    }
+    int rows_b = bdim / lpr, bx = (O + rows_b - 1) / rows_b;
+    if (bx > max_bx) bx = max_bx;
     dim3 g((unsigned)bx, (unsigned)((S + nr - 1) / nr));
     const uint4 *gq = nullptr;
-    const size_t block_bytes = (size_t)((O + bx - 1) / bx) * rowWords * 4;
-    if (bd_gemv_preq(I, nr, bx, block_bytes)) {
+    int bx_preq = (O + (256 / lpr) - 1) / (256 / lpr);
+    if (bx_preq > BD_GEMV_BLOCKS) bx_preq = BD_GEMV_BLOCKS;
+    const size_t block_bytes = (size_t)((O + bx_preq - 1) / bx_preq) * rowWords * 4;
+    if (bd_gemv_preq(I, nr, bx_preq, block_bytes)) {
         gq = bd_xq_quant(x, S, I, st);
         if (gq) sm = (size_t)bd_tab_words(T) * 4;   /* the tables alone */
     }
@@ -2176,13 +2464,78 @@ static int bd_gemv_i8_launch(float *y, const float *x, const bd_u32 *W, const bd
                coli_launch(bd_gemv_q8e_mk<8, 4, false>, g, 256, se, st, P, I, rowWords, gq, x); }
         return 1;
     }
+    const int use_cs = (S == 1 && nr == 1 && bd_cs_enabled());
     if (gq && nr > 1 && T != 12 && T != 13 && bd_gemv_xs(I, nr) && bd_gemv_i8_smem(T, I, nr) <= smem_max)   /* Q4_K, Q5_K: no gain */
-        bd_gemv_i8_go<T, BD_GEMV_NR, true, true>(g, bd_gemv_i8_smem(T, I, nr), smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
-    else if (gq && nr > 1) bd_gemv_i8_go<T, BD_GEMV_NR, true, false>(g, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
-    else if (gq) bd_gemv_i8_go<T, 1, true, false>(g, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
-    else if (nr > 1) bd_gemv_i8_go<T, BD_GEMV_NR, false, false>(g, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
-    else {
-        bd_gemv_i8_go<T, 1, false, false>(g, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
+        bd_gemv_i8_go<T, BD_GEMV_NR, true, true>(g, bdim, bd_gemv_i8_smem(T, I, nr), smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
+    else if (gq && nr > 1) bd_gemv_i8_go<T, BD_GEMV_NR, true, false>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
+    else if (gq && use_cs) bd_gemv_i8_go<T, 1, true, false, true>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
+    else if (gq) bd_gemv_i8_go<T, 1, true, false>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
+    else if (nr > 1) bd_gemv_i8_go<T, BD_GEMV_NR, false, false>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, nr, lpr, gq, Wu);
+    else if (use_cs) {
+        bd_gemv_i8_go<T, 1, false, false, true>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
+    } else {
+        bd_gemv_i8_go<T, 1, false, false>(g, bdim, sm, smem_max, st, y, x, W, tab, I, O, rowWords, S, 1, lpr, gq, Wu);
+    }
+    return 1;
+}
+/* Coalesced row-tiled Q6_K GEMV for wide vocabulary lm_head (S == 1): warps stream full rows
+ * contiguously into odd-pitched shared memory (100% coalesced DRAM) then run exact bdi_step_q6k_fast. */
+template <int NT = 256, bool CS = false>
+__global__ static void __launch_bounds__(NT) bd_gemv_rowtile_k(
+        float *__restrict__ y, const float *__restrict__ x, const bd_u32 *__restrict__ W,
+        int I, int O, int rowWords, int pitch, int lpr) {
+    COLI_PDL_WAIT();
+    extern __shared__ uint4 arena[];
+    bd_u32 *words = reinterpret_cast<bd_u32 *>(arena);
+    int nb = I / 32, qr = bd_xq_row(I);
+    uint4 *xq = arena;
+    float *dx = reinterpret_cast<float *>(xq + qr);
+    int *xs = reinterpret_cast<int *>(dx + nb);
+    size_t off = bd_x_bytes(I, 1);
+    bd_u32 *sw = words + ((off + 15) / 16) * 4;
+    bdx_quant(x, 1, I, xq, dx, xs);
+    __syncthreads();
+    BdX X = {xq, dx, xs, qr, nb};
+    unsigned t = threadIdx.x, sub = t / (unsigned)lpr, ln = t % (unsigned)lpr;
+    size_t rows = (size_t)(NT / lpr);
+    for (size_t base = (size_t)blockIdx.x * rows; base < (size_t)O; base += (size_t)gridDim.x * rows) {
+        size_t active = min(rows, (size_t)O - base);
+        for (size_t r = t >> 5; r < active; r += (size_t)(NT >> 5)) {
+            const bd_u32 *src = W + (base + r) * rowWords;
+            bd_u32 *dst = sw + r * pitch;
+            for (int j = (int)(t & 31); j < rowWords; j += 32) dst[j] = CS ? bd_w(BdCsRow{src}, (bd_u32)j) : __ldg(src + j);
+        }
+        __syncthreads();
+        float acc[1] = {0.f};
+        if (sub < active)
+            for (int q = (int)ln; q < nb; q += lpr)
+                bdi_step_q6k_fast<BdSmRow, 1>(BdSmRow{sw + (size_t)sub * pitch}, (bd_u32)q, X, 1, acc);
+        float v = acc[0];
+        for (int d = lpr / 2; d > 0; d >>= 1) v += bd_shfl_xor(v, d);
+        if (ln == 0 && sub < active) y[base + sub] = v;
+        __syncthreads();
+    }
+}
+static inline int bd_gemv_rowtile_launch(float *y, const float *x, const bd_u32 *W, int fmt, int I, int O, int rowWords,
+                                  size_t smem_max, cudaStream_t st, int sms) {
+    if (fmt != 114 || I < 256 || I % 256 != 0 || O < 1) return 0;
+    const int lpr = bd_lpr(I), rows = 256 / lpr, pitch = (rowWords + 1) | 1;
+    const size_t x_off = ((bd_x_bytes(I, 1) + 15) / 16) * 16;
+    const size_t sm = x_off + (size_t)rows * (size_t)pitch * sizeof(bd_u32);
+    if (sm > smem_max) return 0;
+    int bx = (O + rows - 1) / rows;
+    int max_bx = sms > 0 ? sms * 8 : BD_GEMV_BLOCKS;
+    if (max_bx < BD_GEMV_BLOCKS) max_bx = BD_GEMV_BLOCKS;
+    if (bx > max_bx) bx = max_bx;
+    if (bd_cs_enabled()) {
+        g_bd_cs_launches++;
+        static unsigned raised_cs;
+        bd_smem_raise((const void *)bd_gemv_rowtile_k<256, true>, sm, smem_max, &raised_cs);
+        coli_launch(bd_gemv_rowtile_k<256, true>, dim3((unsigned)bx), 256, sm, st, y, x, W, I, O, rowWords, pitch, lpr);
+    } else {
+        static unsigned raised;
+        bd_smem_raise((const void *)bd_gemv_rowtile_k<256, false>, sm, smem_max, &raised);
+        coli_launch(bd_gemv_rowtile_k<256, false>, dim3((unsigned)bx), 256, sm, st, y, x, W, I, O, rowWords, pitch, lpr);
     }
     return 1;
 }
@@ -2240,10 +2593,10 @@ static inline int bd_gemv_rows_launch(float *y, const float *x, const bd_u32 *W,
 /* y = silu(x Wg^T) * (x Wu^T) for up to BD_GEMV_MAX_S rows, Wg and Wu of one type and shape (bd_gemv_i8_k's
  * GLU): the types with the integer form; 0 for the others (the caller's two GEMVs and its SwiGLU then) */
 static inline int bd_glu_launch(float *y, const float *x, const bd_u32 *Wg, const bd_u32 *Wu, const bd_u32 *tab, int fmt, int I, int O,
-                                int rowWords, int S, size_t smem_max, cudaStream_t st) {
+                                int rowWords, int S, size_t smem_max, cudaStream_t st, int sms = 0) {
     if (!bd_fmt_ok(fmt) || I % 32 || I % BD_BLK[fmt - 100] || !Wu) return 0;
     switch (fmt - 100) {
-#define BD_G8_CASE(t) case t: return bd_gemv_i8_launch<t>(y, x, Wg, tab, I, O, rowWords, S, smem_max, st, Wu);
+#define BD_G8_CASE(t) case t: return bd_gemv_i8_launch<t>(y, x, Wg, tab, I, O, rowWords, S, smem_max, st, Wu, sms);
         BD_G8_CASE(6) BD_G8_CASE(7) BD_G8_CASE(8) BD_G8_CASE(10) BD_G8_CASE(11) BD_G8_CASE(12) BD_G8_CASE(13) BD_G8_CASE(14) BD_G8_CASE(16) BD_G8_CASE(17)
         BD_G8_CASE(18) BD_G8_CASE(19) BD_G8_CASE(20) BD_G8_CASE(21) BD_G8_CASE(22) BD_G8_CASE(23) BD_G8_CASE(29) BD_G8_CASE(42)
 #undef BD_G8_CASE
@@ -2251,10 +2604,10 @@ static inline int bd_glu_launch(float *y, const float *x, const bd_u32 *Wg, cons
     }
 }
 static int bd_gemv_launch(float *y, const float *x, const bd_u32 *W, const bd_u32 *tab, int fmt, int I, int O, int rowWords, int S,
-                          size_t smem_max, int force_float, cudaStream_t st) {
+                          size_t smem_max, int force_float, cudaStream_t st, int sms = 0) {
     if (!bd_fmt_ok(fmt) || I % 32 || I % BD_BLK[fmt - 100]) return 0;
     if (!force_float) switch (fmt - 100) {
-#define BD_I8_CASE(t) case t: return bd_gemv_i8_launch<t>(y, x, W, tab, I, O, rowWords, S, smem_max, st);
+#define BD_I8_CASE(t) case t: return bd_gemv_i8_launch<t>(y, x, W, tab, I, O, rowWords, S, smem_max, st, nullptr, sms);
         BD_I8_CASE(6) BD_I8_CASE(7) BD_I8_CASE(8) BD_I8_CASE(10) BD_I8_CASE(11) BD_I8_CASE(12) BD_I8_CASE(13) BD_I8_CASE(14) BD_I8_CASE(16) BD_I8_CASE(17)
         BD_I8_CASE(18) BD_I8_CASE(19) BD_I8_CASE(20) BD_I8_CASE(21) BD_I8_CASE(22) BD_I8_CASE(23) BD_I8_CASE(29) BD_I8_CASE(42)
 #undef BD_I8_CASE
@@ -2285,11 +2638,11 @@ __global__ static void __launch_bounds__(256) bd_gemv_i8_bk(BdBatch P, const bd_
     const int *gxs = reinterpret_cast<const int *>(gdx + (size_t)Stot * nb);
     BdX X = {gq + (size_t)s0 * qr, gdx + (size_t)s0 * nb, gxs + (size_t)s0 * 2 * nb, qr, nb};
     __syncthreads();   /* the tables */
-    int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+    int lane = threadIdx.x & 31, warp = threadIdx.x >> 5, nwarps = (int)(blockDim.x >> 5);
     int rps = 32 / lpr, sub = lane / lpr, ln = lane % lpr;
-    int stride = (int)gridDim.x * 8 * rps;
+    int stride = (int)gridDim.x * nwarps * rps;
     int steps = I / 32;
-    for (int o0 = ((int)blockIdx.x * 8 + warp) * rps; o0 < O; o0 += stride) {
+    for (int o0 = ((int)blockIdx.x * nwarps + warp) * rps; o0 < O; o0 += stride) {
         int o = o0 + sub;
         bool live = o < O;
         const size_t ro = (size_t)(live ? o : O - 1) * rowWords;
@@ -2311,13 +2664,13 @@ static int bd_gemv_batch_t(const BdBatch &P, int n, const bd_u32 *tab, int I, in
     if (bx > BD_GEMV_BLOCKS) bx = BD_GEMV_BLOCKS;
     /* the GQ form whether or not the single launch would take it: the same bits either way (bd_gemv_preq) */
     const size_t sm = (size_t)bd_tab_words(T) * 4;
-    if (bd_gemv_i8_smem(T, I, 1) > smem_max || sm > smem_max) return 0;
+    if (bd_gemv_i8_smem(T, I, 1) > smem_max) return 0;   /* includes the tables */
     static unsigned raised;
     bd_smem_raise((const void *)bd_gemv_i8_bk<T>, sm, smem_max, &raised);
     coli_launch(bd_gemv_i8_bk<T>, dim3((unsigned)bx, 1u, (unsigned)n), 256, sm, st, P, tab, I, O, rowWords, lpr, gq, Stot);
     return 1;
 }
-static int bd_gemv_batch_launch(const BdBatch &P, int n, int fmt, const bd_u32 *tab, int I, int O, int rowWords, const uint4 *gq, int Stot,
+static inline int bd_gemv_batch_launch(const BdBatch &P, int n, int fmt, const bd_u32 *tab, int I, int O, int rowWords, const uint4 *gq, int Stot,
                                 size_t smem_max, cudaStream_t st) {
     if (n < 1 || n > BD_BATCH_MAX || !bd_fmt_ok(fmt) || I % 32 || I % BD_BLK[fmt - 100]) return 0;
     switch (fmt - 100) {
@@ -2511,8 +2864,10 @@ __global__ static void __launch_bounds__(NW * 32) bd_gemv_q8_mk(BdMulti P, int I
 template <int T>
 static int bd_gemv_multi_t(BdMulti P, const bd_u32 *tab, const float *x, int I, int rowWords, int S, size_t smem_max, cudaStream_t st) {
     const int nr = S < BD_GEMV_NR ? S : BD_GEMV_NR, lpr = bd_lpr(I);
-    const size_t sm = (size_t)bd_tab_words(T) * 4;
-    if (sm > smem_max) return 0;
+    constexpr size_t sm = (size_t)bd_tab_words(T) * 4;
+    if constexpr (sm != 0) {
+        if (sm > smem_max) return 0;
+    }
     int most = 0;
     for (int k = 0; k < P.n; k++) most = P.O[k] > most ? P.O[k] : most;
     /* COLI_CUDA_MULTI_SPLIT=1: rows few and wide enough that a warp each leaves the card waiting (a row's warps 512 or
@@ -2599,7 +2954,7 @@ static int bd_gemv_multi_t(BdMulti P, const bd_u32 *tab, const float *x, int I, 
 }
 /* P.n matrices of type fmt, width I, row words rowWords, against the same S rows of x: 1 launched, 0 not taken (a type
  * without the integer form, I not a multiple of its block, more rows than BD_GEMV_NR, no scratch) */
-static int bd_gemv_multi_launch(const BdMulti &P, int fmt, const bd_u32 *tab, const float *x, int I, int rowWords, int S,
+static inline int bd_gemv_multi_launch(const BdMulti &P, int fmt, const bd_u32 *tab, const float *x, int I, int rowWords, int S,
                                 size_t smem_max, cudaStream_t st) {
     if (P.n < 1 || P.n > BD_MULTI_MAX || S < 1 || S > 2 * BD_GEMV_NR || !bd_fmt_ok(fmt) || I % 32 || I % BD_BLK[fmt - 100]) return 0;
     switch (fmt - 100) {
@@ -2612,7 +2967,7 @@ static int bd_gemv_multi_launch(const BdMulti &P, int fmt, const bd_u32 *tab, co
 }
 /* S rows of I (packed) quantized into the stream's scratch as bdx_quant's form, the scratch's record
  * set to them; NULL: no scratch */
-static const uint4 *bd_xq_quant_rows(const float *x, int S, int I, cudaStream_t st, int xr = 0) {   /* xr: row stride (0: I) */
+static inline const uint4 *bd_xq_quant_rows(const float *x, int S, int I, cudaStream_t st, int xr = 0) {   /* xr: row stride (0: I) */
     BdXqHeld *h = nullptr;
     uint4 *gq = (uint4 *)bd_xq_scratch(st, bd_x_bytes(I, S), &h);
     if (!gq) return nullptr;
@@ -2620,4 +2975,223 @@ static const uint4 *bd_xq_quant_rows(const float *x, int S, int I, cudaStream_t 
     *h = {xr > 0 && xr != I ? nullptr : x, S, I};   /* strided rows: no record a packed call could take for its x */
     return gq;
 }
+
+/* For four streams, combine the up projection and stream mix in the
+ * same warp. The intermediate values never need a separate buffer. */
+#ifndef BD_GEMV_MAX_S
+#define BD_GEMV_MAX_S 8
+#endif
+#if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
+__device__ __forceinline__ float bd_hcmix_sig(float x) { return 1.f / (1.f + expf(-x)); }
+
+template <int T>
+__global__ static void __launch_bounds__(64, 16) bd_gemv_hcmix_k(float *__restrict__ mixed, const float *__restrict__ x,
+        const float *__restrict__ hn, const bd_u32 *__restrict__ W, const bd_u32 *__restrict__ tab,
+        int I, int H, int rowWords, int lpr, float fc) {
+    COLI_PDL_WAIT();
+    extern __shared__ uint4 bd_sm4[];
+    constexpr int TW = bd_tab_words(T), C = 4;
+    BdTabs tb = bd_tables_fill<T>(reinterpret_cast<bd_u32 *>(bd_sm4), tab);
+    const int sr = (int)blockIdx.y;
+    const int nb = I / 32, qr = bd_xq_row(I);
+    uint4 *xq = bd_sm4 + TW / 4;
+    float *dx = reinterpret_cast<float *>(xq + qr);
+    int *xs = reinterpret_cast<int *>(dx + nb);
+    bdx_quant8(x + (size_t)sr * I, 1, I, xq, dx, xs);
+    __syncthreads();
+    BdX X = {xq, dx, xs, qr, nb};
+    const int tid = (int)threadIdx.x, lane = tid & 31;
+    const int sub = tid / lpr, ln = tid - sub * lpr;
+    const int group = (int)blockIdx.x * (64 / lpr) + sub;
+    const int d = group / C, c = group - d * C;
+    const bool live = d < H;
+    const int row = c * H + d;
+    float acc[1] = {0.f};
+    if (live) {
+        const bd_u32 *Wr = W + (size_t)row * rowWords;
+        for (int q = ln; q < nb; q += lpr) bdi_step<T, 1>(Wr, (bd_u32)q, X, 1, tb, acc);
+    }
+    float v = acc[0];
+    for (int off = lpr / 2; off > 0; off >>= 1) v += bd_shfl_xor(v, off);
+    float s = 0.f, h = 0.f;
+    if (ln == 0 && live) {
+        s = bd_hcmix_sig(v);
+        h = hn[(size_t)sr * (C * H) + row];
+    }
+    const int grp_lanes = C * lpr;
+    const int first = (lane / grp_lanes) * grp_lanes;
+    float a = 0.f;
+    #pragma unroll
+    for (int k = 0; k < C; k++) {
+        const float sk = __shfl_sync(0xffffffffu, s, first + k * lpr);
+        const float hk = __shfl_sync(0xffffffffu, h, first + k * lpr);
+        if (ln == 0 && c == 0) a += sk * hk;
+    }
+    if (ln == 0 && c == 0 && live) mixed[(size_t)sr * H + d] = a / fc;
+}
+
+template <int T>
+static int bd_gemv_hcmix_go(float *mixed, const float *x, const float *hn, const bd_u32 *W, const bd_u32 *tab,
+                            int I, int H, int rowWords, int S, float fc, size_t smem_max, cudaStream_t st) {
+    const int lpr = bd_lpr(I);
+    if (lpr < 1 || lpr * 4 > 32) return 0;
+    const size_t sm = bd_gemv_i8_smem(T, I, 1);
+    if (sm > smem_max) return 0;
+    static unsigned raised;
+    bd_smem_raise((const void *)bd_gemv_hcmix_k<T>, sm, smem_max, &raised);
+    const int rows_b = 64 / lpr, O = 4 * H;
+    dim3 g((unsigned)((O + rows_b - 1) / rows_b), (unsigned)S);
+    coli_launch(bd_gemv_hcmix_k<T>, g, 64, sm, st, mixed, x, hn, W, tab, I, H, rowWords, lpr, fc);
+    return 1;
+}
+
+static inline int bd_gemv_hcmix_launch(float *mixed, const float *x, const float *hn, const bd_u32 *W, const bd_u32 *tab,
+                                int fmt, int I, int H, int C, int rowWords, int S, float fc, size_t smem_max, cudaStream_t st) {
+    if (C != 4 || S < 1 || S > BD_GEMV_MAX_S || H < 4 || (H & 3) || I < 32 || (I % 32) || !bd_fmt_ok(fmt) || (I % BD_BLK[fmt - 100])) return 0;
+    switch (fmt - 100) {
+    case 8:  return bd_gemv_hcmix_go<8>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    case 12: return bd_gemv_hcmix_go<12>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    case 13: return bd_gemv_hcmix_go<13>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    case 14: return bd_gemv_hcmix_go<14>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    case 20: return bd_gemv_hcmix_go<20>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    case 23: return bd_gemv_hcmix_go<23>(mixed, x, hn, W, tab, I, H, rowWords, S, fc, smem_max, st);
+    default: return 0;
+    }
+}
+
+/* Two matrix-vector products can share one quantized input row. */
+template <int T, int NR>
+__global__ static void __launch_bounds__(256) bd_gemv_pair_i8_k(float *__restrict__ y0, float *__restrict__ y1,
+        const float *__restrict__ x, const bd_u32 *__restrict__ W0, const bd_u32 *__restrict__ W1,
+        const bd_u32 *__restrict__ tab, int I, int O0, int O1, int rowWords, int S, int nr, int lpr, int bx0) {
+    COLI_PDL_WAIT();
+    extern __shared__ uint4 bd_sm4[];
+    constexpr int TW = bd_tab_words(T);
+    BdTabs tb = bd_tables_fill<T>(reinterpret_cast<bd_u32 *>(bd_sm4), tab);
+    const int s0 = (int)blockIdx.y * nr, nrow = min(nr, S - s0);
+    const int nb = I / 32, qr = bd_xq_row(I);
+    uint4 *xq = bd_sm4 + TW / 4;
+    float *dx = reinterpret_cast<float *>(xq + nr * qr);
+    int *xs = reinterpret_cast<int *>(dx + nr * nb);
+    bdx_quant8(x + (size_t)s0 * I, nrow, I, xq, dx, xs);
+    __syncthreads();
+    BdX X = {xq, dx, xs, qr, nb};
+    const bool second = (int)blockIdx.x >= bx0;
+    const int lb = second ? ((int)blockIdx.x - bx0) : (int)blockIdx.x;
+    const int lgrid = second ? ((int)gridDim.x - bx0) : bx0;
+    const bd_u32 *W = second ? W1 : W0;
+    float *y = second ? y1 : y0;
+    const int O = second ? O1 : O0;
+    const int lane = (int)threadIdx.x & 31, warp = (int)threadIdx.x >> 5;
+    const int rps = 32 / lpr, sub = lane / lpr, ln = lane % lpr;
+    const int stride = lgrid * 8 * rps, steps = I / 32;
+    for (int o0 = (lb * 8 + warp) * rps; o0 < O; o0 += stride) {
+        const int o = o0 + sub;
+        const bool live = o < O;
+        const size_t ro = (size_t)(live ? o : O - 1) * rowWords;
+        float acc[NR];
+        #pragma unroll
+        for (int r = 0; r < NR; r++) acc[r] = 0.f;
+        if (live) for (int q = ln; q < steps; q += lpr) bdi_step<T, NR>(W + ro, (bd_u32)q, X, nrow, tb, acc);
+        #pragma unroll
+        for (int r = 0; r < NR; r++) if (r < nrow) {
+            float v = acc[r];
+            for (int off = lpr / 2; off > 0; off >>= 1) v += bd_shfl_xor(v, off);
+            if (ln == 0 && live) y[(size_t)(s0 + r) * O + o] = v;
+        }
+    }
+}
+
+template <int T>
+static int bd_gemv_pair_i8_go(float *y0, float *y1, const float *x, const bd_u32 *W0, const bd_u32 *W1,
+                              const bd_u32 *tab, int I, int O0, int O1, int rowWords, int S, size_t smem_max, cudaStream_t st, int sms) {
+    int nr = S < BD_GEMV_NR ? S : BD_GEMV_NR;
+    while (nr > 1 && bd_gemv_i8_smem(T, I, nr) > smem_max) nr--;
+    const size_t sm = bd_gemv_i8_smem(T, I, nr);
+    if (sm > smem_max) return 0;
+    const int lpr = bd_lpr(I), rows_b = 256 / lpr;
+    const int max_bx = (bd_wave_enabled() && sms > 0 && sms * 4 > BD_GEMV_BLOCKS) ? sms * 4 : BD_GEMV_BLOCKS;
+    int bx0 = (O0 + rows_b - 1) / rows_b, bx1 = (O1 + rows_b - 1) / rows_b;
+    if (bx0 > max_bx) bx0 = max_bx;
+    if (bx1 > max_bx) bx1 = max_bx;
+    dim3 g((unsigned)(bx0 + bx1), (unsigned)((S + nr - 1) / nr));
+    if (nr > 1) {
+        static unsigned raised;
+        bd_smem_raise((const void *)bd_gemv_pair_i8_k<T, BD_GEMV_NR>, sm, smem_max, &raised);
+        coli_launch(bd_gemv_pair_i8_k<T, BD_GEMV_NR>, g, 256, sm, st, y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, nr, lpr, bx0);
+    } else {
+        static unsigned raised;
+        bd_smem_raise((const void *)bd_gemv_pair_i8_k<T, 1>, sm, smem_max, &raised);
+        coli_launch(bd_gemv_pair_i8_k<T, 1>, g, 256, sm, st, y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, 1, lpr, bx0);
+    }
+    return 1;
+}
+
+static inline int bd_gemv_pair_launch(float *y0, float *y1, const float *x, const bd_u32 *W0, const bd_u32 *W1,
+                               const bd_u32 *tab, int fmt, int I, int O0, int O1, int rowWords, int S,
+                               size_t smem_max, cudaStream_t st, int sms) {
+    if (S < 1 || S > BD_GEMV_MAX_S || I < 32 || (I % 32) || O0 < 1 || O1 < 1 || ((uintptr_t)x & 15)) return 0;
+    if (!bd_fmt_ok(fmt) || (I % BD_BLK[fmt - 100])) return 0;
+    switch (fmt - 100) {
+    case 8:  return bd_gemv_pair_i8_go<8>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    case 12: return bd_gemv_pair_i8_go<12>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    case 13: return bd_gemv_pair_i8_go<13>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    case 14: return bd_gemv_pair_i8_go<14>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    case 20: return bd_gemv_pair_i8_go<20>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    case 23: return bd_gemv_pair_i8_go<23>(y0, y1, x, W0, W1, tab, I, O0, O1, rowWords, S, smem_max, st, sms);
+    default: return 0;
+    }
+}
+
+template <int NR>
+__global__ static void __launch_bounds__(256) bd_gemv_bf16_pair_k(float *__restrict__ y0, float *__restrict__ y1,
+        const float *__restrict__ x, const bd_u32 *__restrict__ W0, const bd_u32 *__restrict__ W1,
+        int I, int O0, int O1, int rowWords, int S, int nr, int bx0) {
+    COLI_PDL_WAIT();
+    const bool second = (int)blockIdx.x >= bx0;
+    const int lb = second ? ((int)blockIdx.x - bx0) : (int)blockIdx.x;
+    const int lgrid = second ? ((int)gridDim.x - bx0) : bx0;
+    const bd_u32 *W = second ? W1 : W0;
+    float *y = second ? y1 : y0;
+    const int O = second ? O1 : O0;
+    const int s0 = (int)blockIdx.y * nr, nrow = min(nr, S - s0), lane = (int)threadIdx.x & 31, warp = (int)threadIdx.x >> 5, C = I / 8;
+    for (int o = lb * 8 + warp; o < O; o += lgrid * 8) {
+        const uint4 *Wr = reinterpret_cast<const uint4 *>(W + (size_t)o * rowWords);
+        float acc[NR];
+        #pragma unroll
+        for (int r = 0; r < NR; r++) acc[r] = 0.f;
+        for (int c = lane; c < C; c += 32) {
+            const uint4 v = __ldg(Wr + c);
+            const float w0 = __uint_as_float(v.x << 16), w1 = __uint_as_float(v.x & 0xffff0000u), w2 = __uint_as_float(v.y << 16),
+                        w3 = __uint_as_float(v.y & 0xffff0000u), w4 = __uint_as_float(v.z << 16), w5 = __uint_as_float(v.z & 0xffff0000u),
+                        w6 = __uint_as_float(v.w << 16), w7 = __uint_as_float(v.w & 0xffff0000u);
+            #pragma unroll
+            for (int r = 0; r < NR; r++) if (r < nrow) {
+                const float4 *xr = reinterpret_cast<const float4 *>(x + (size_t)(s0 + r) * I) + 2 * c;
+                const float4 a = __ldg(xr), b = __ldg(xr + 1);
+                acc[r] += w0 * a.x + w1 * a.y + w2 * a.z + w3 * a.w + w4 * b.x + w5 * b.y + w6 * b.z + w7 * b.w;
+            }
+        }
+        #pragma unroll
+        for (int r = 0; r < NR; r++) if (r < nrow) {
+            float v = acc[r];
+            for (int off = 16; off > 0; off >>= 1) v += bd_shfl_xor(v, off);
+            if (lane == 0) y[(size_t)(s0 + r) * O + o] = v;
+        }
+    }
+}
+
+static inline int bd_gemv_bf16_pair_launch(float *y0, float *y1, const float *x, const bd_u32 *W0, const bd_u32 *W1,
+                                    int I, int O0, int O1, int rowWords, int S, cudaStream_t st) {
+    if (S < 1 || S > BD_GEMV_MAX_S || (I % 8) || (rowWords & 3) || ((uintptr_t)x & 15) || ((uintptr_t)W0 & 15) || ((uintptr_t)W1 & 15)) return 0;
+    const int nr = S < BD_GEMV_NR ? S : BD_GEMV_NR;
+    int bx0 = (O0 + 7) / 8, bx1 = (O1 + 7) / 8;
+    if (bx0 > 4 * BD_GEMV_BLOCKS) bx0 = 4 * BD_GEMV_BLOCKS;
+    if (bx1 > 4 * BD_GEMV_BLOCKS) bx1 = 4 * BD_GEMV_BLOCKS;
+    dim3 g((unsigned)(bx0 + bx1), (unsigned)((S + nr - 1) / nr));
+    if (nr > 1) coli_launch(bd_gemv_bf16_pair_k<BD_GEMV_NR>, g, 256, 0, st, y0, y1, x, W0, W1, I, O0, O1, rowWords, S, nr, bx0);
+    else        coli_launch(bd_gemv_bf16_pair_k<1>, g, 256, 0, st, y0, y1, x, W0, W1, I, O0, O1, rowWords, S, 1, bx0);
+    return 1;
+}
+#endif
 #endif
