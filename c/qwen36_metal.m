@@ -107,7 +107,8 @@ static id<MTLCommandQueue> g_queue;
 static id<MTLComputePipelineState> g_pipe[K_COUNT];
 static id<MTLLibrary> g_gq_library;
 typedef enum {
-    GQ_WIDE, GQ_TILE, GQ_GU_DIRECT, GQ_GU_STAGED, GQ_DOWN_DIRECT, GQ_DOWN_STAGED, GQ_PIPE_COUNT
+    GQ_WIDE, GQ_TILE, GQ_GU_DIRECT, GQ_GU_STAGED, GQ_DOWN_DIRECT, GQ_DOWN_STAGED,
+    GQ_GU_VEC32, GQ_DOWN_VEC16, GQ_DOWN_VEC32, GQ_PIPE_COUNT
 } Q36GqOp;
 static id<MTLComputePipelineState> g_gq_pipe[GQ_PIPE_COUNT][4];  /* Q8_0 and Q4_K through Q6_K */
 static int g_gq_tried[GQ_PIPE_COUNT][4];
@@ -1661,7 +1662,8 @@ int q36_gq_dequant(q36_tensor *y, q36_tensor *w, int type, int rows, int in) {
  * falls back to the generic decoder without disabling the rest of Metal. */
 static id<MTLComputePipelineState> q36_gq_pipe(int type, Q36GqOp op) {
     static const char *const names[GQ_PIPE_COUNT] = {
-        "wide", "tile", "gu_direct", "gu_staged", "down_direct", "down_staged"
+        "wide", "tile", "gu_direct", "gu_staged", "down_direct", "down_staged",
+        "gu_vec32", "down_vec16", "down_vec32"
     };
     int i = type == 8 ? 0 : type >= 12 && type <= 14 ? type - 11 : -1;
     if (i < 0) return nil;
@@ -1790,7 +1792,20 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
         if (!g_exact)
             kernel = gate_up ? (lpr == 32 ? K_EXPERT_GATE_UP_GQ_VEC32 : K_EXPERT_GATE_UP_GQ_VEC)
                      : lpr == 32 ? K_EXPERT_DOWN_GQ_VEC32 : lpr == 16 ? K_EXPERT_DOWN_GQ_VEC16 : K_EXPERT_DOWN_GQ_VEC;
-        id<MTLComputeCommandEncoder> e = q36_encoder(kernel);
+        id<MTLComputePipelineState> vec = nil;
+        if (kernel == K_EXPERT_GATE_UP_GQ_VEC32 && t->gate == 12 && t->up == 12)
+            vec = q36_gq_pipe(12, GQ_GU_VEC32);
+        else if (kernel == K_EXPERT_DOWN_GQ_VEC16 && (t->down == 12 || t->down == 13))
+            vec = q36_gq_pipe(t->down, GQ_DOWN_VEC16);
+        else if (kernel == K_EXPERT_DOWN_GQ_VEC32 && t->down == 14)
+            vec = q36_gq_pipe(14, GQ_DOWN_VEC32);
+#ifdef Q36_BENCH_EXPERT_VECTORS
+        /* The single-process comparison must exercise both paths. */
+        extern int q36_bench_use_vec;
+        if (!vec) return 0;
+        if (!q36_bench_use_vec) vec = nil;
+#endif
+        id<MTLComputeCommandEncoder> e = vec ? q36_compute(vec) : q36_encoder(kernel);
         q36_bind(e, in, 0); q36_bind(e, pairs, 1); q36_bind(e, out, 2);
         [e setBytes:&a length:sizeof(a) atIndex:3];
         for (int k = 0; k < 8; k++) q36_bind(e, w4[k], (NSUInteger)(4 + k));

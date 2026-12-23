@@ -3278,15 +3278,15 @@ kernel void q36_expert_down_gq(device const float *h [[buffer(0)]],
 // 512-wide Q5_K expert, two blocks, takes half a group), the lanes fixed at compile time where LPR > 0. A pair's
 // operations do not depend on the others: in a batch it gets its bits alone. Lanes past the last row read it again,
 // as every lane reaches the shuffles.
-template <uint LPR>
+template <uint LPR, uint T>
 inline void q36_gate_up_gq_lanes(device const float *x, device float *h, constant q36_expert_gq_args &p,
                                  device const uchar *w, device const uchar *wu, uint choice, uint s,
                                  device const int *tab, uint tx, ushort lane) {
     uint lpr = LPR ? LPR : p.lpr, sh = ctz(lpr), i = (tx << (5 - sh)) + (lane >> sh), at = lane & (lpr - 1);
     uint ir = min(i, p.I - 1);
     device const float *row = x + ulong(choice / p.K) * p.H;
-    float g = q36_gq_lanes_sum(q36_gqf_part(p.tg, w + ulong(ir) * p.rbg, row, p.H, at, lpr, tab), lpr);
-    float u = q36_gq_lanes_sum(q36_gqf_part(p.tu, wu + p.up + ulong(ir) * p.rbu, row, p.H, at, lpr, tab), lpr);
+    float g = q36_gq_lanes_sum(q36_gqf_part(T ? T : p.tg, w + ulong(ir) * p.rbg, row, p.H, at, lpr, tab), lpr);
+    float u = q36_gq_lanes_sum(q36_gqf_part(T ? T : p.tu, wu + p.up + ulong(ir) * p.rbu, row, p.H, at, lpr, tab), lpr);
     if (i >= p.I || at) return;
     g *= p.sg[s];
     u *= p.su[s];
@@ -3294,18 +3294,18 @@ inline void q36_gate_up_gq_lanes(device const float *x, device float *h, constan
     h[ulong(choice) * p.I + i] = z * u;
 }
 
-template <uint LPR>
+template <uint LPR, uint T>
 inline void q36_down_gq_lanes(device const float *h, device float *y, constant q36_expert_gq_args &p,
                               device const uchar *w, device const uchar *, uint choice, uint s, device const int *tab,
                               uint tx, ushort lane) {
     uint lpr = LPR ? LPR : p.lpr, sh = ctz(lpr), o = (tx << (5 - sh)) + (lane >> sh), at = lane & (lpr - 1);
     device const uchar *wr = w + p.down + ulong(min(o, p.H - 1)) * p.rbd;
-    float v = q36_gq_lanes_sum(q36_gqf_part(p.td, wr, h + ulong(choice) * p.I, p.I, at, lpr, tab), lpr);
+    float v = q36_gq_lanes_sum(q36_gqf_part(T ? T : p.td, wr, h + ulong(choice) * p.I, p.I, at, lpr, tab), lpr);
     if (o >= p.H || at) return;
     y[ulong(choice) * p.H + o] = v * p.sd[s];
 }
 
-#define Q36_EXPERT_GQ_VEC(name, body, LPR, in, out) \
+#define Q36_EXPERT_GQ_VEC(name, body, LPR, T, in, out) \
     kernel void name(device const float *in [[buffer(0)]], device const uint *pairs [[buffer(1)]], \
                      device float *out [[buffer(2)]], constant q36_expert_gq_args &p [[buffer(3)]], Q36_SLOTS, \
                      device const int *tab [[buffer(12)]], Q36_SLOTS_UP, uint2 tg [[threadgroup_position_in_grid]], \
@@ -3314,13 +3314,17 @@ inline void q36_down_gq_lanes(device const float *h, device float *y, constant q
         device const uchar *ws[8] = {w0, w1, w2, w3, w4, w5, w6, w7}; \
         device const uchar *us[8] = {u0, u1, u2, u3, u4, u5, u6, u7}; \
         uint pair = pairs[p.first + tg.y], s = pair >> 28; \
-        body<LPR>(in, out, p, ws[s], us[s], pair & 0x0fffffffu, s, tab, tg.x, lane); \
+        body<LPR, T>(in, out, p, ws[s], us[s], pair & 0x0fffffffu, s, tab, tg.x, lane); \
     }
-Q36_EXPERT_GQ_VEC(q36_expert_gate_up_gq_vec, q36_gate_up_gq_lanes, 0, x, h)
-Q36_EXPERT_GQ_VEC(q36_expert_gate_up_gq_vec32, q36_gate_up_gq_lanes, 32, x, h)
-Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec, q36_down_gq_lanes, 0, h, y)
-Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec16, q36_down_gq_lanes, 16, h, y)
-Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec32, q36_down_gq_lanes, 32, h, y)
+Q36_EXPERT_GQ_VEC(q36_expert_gate_up_gq_vec, q36_gate_up_gq_lanes, 0, 0, x, h)
+Q36_EXPERT_GQ_VEC(q36_expert_gate_up_gq_vec32, q36_gate_up_gq_lanes, 32, 0, x, h)
+Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec, q36_down_gq_lanes, 0, 0, h, y)
+Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec16, q36_down_gq_lanes, 16, 0, h, y)
+Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec32, q36_down_gq_lanes, 32, 0, h, y)
+Q36_EXPERT_GQ_VEC(q36_gq_gu_vec32_12, q36_gate_up_gq_lanes, 32, 12, x, h)
+Q36_EXPERT_GQ_VEC(q36_gq_down_vec16_12, q36_down_gq_lanes, 16, 12, h, y)
+Q36_EXPERT_GQ_VEC(q36_gq_down_vec16_13, q36_down_gq_lanes, 16, 13, h, y)
+Q36_EXPERT_GQ_VEC(q36_gq_down_vec32_14, q36_down_gq_lanes, 32, 14, h, y)
 
 // Prompt batches of the experts in fast mode, on the 8x8 matrix operations, as q36_expert_gate_up_mm and
 // q36_expert_down_mm compute our int4 slots: a threadgroup of 4 SIMD groups takes up to 64 choices of one slot (their

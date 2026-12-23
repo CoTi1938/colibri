@@ -2193,6 +2193,11 @@ int main(void) {
     test_gq_rows_bits(GQ_Q4_K, 3, 2048, 64);    /* the one-row 32-lane kernel against the rows' kernel */
     test_gq_rows_bits(GQ_Q5_K, 3, 2048, 64);
 
+    /* Both tile sizes on one slot, plus the 16-lane Q4_K down projection. */
+    test_gq_experts(256, 256, 1, 1, 33, GQ_Q4_K, GQ_Q4_K, GQ_Q6_K, 1);
+    test_gq_experts(256, 256, 1, 1, 65, GQ_Q4_K, GQ_Q4_K, GQ_Q4_K, 1);
+    test_gq_experts(1024, 512, 2, 2, 2, GQ_Q4_K, GQ_Q4_K, GQ_Q4_K, 1);
+
     printf("%s: %d failure(s)\n", g_failures ? "FAILED" : "PASSED", g_failures);
     q36_gpu_cleanup();
     return g_failures ? 1 : 0;
