@@ -2073,7 +2073,7 @@ ifneq ($(EXE),)
 .PHONY: qwen38
 qwen38: qwen38$(EXE)
 endif
-Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_cuda_policy.h cuda_chain.h coli_env.h qwen38_flash_cuda.h q38_flash_layers.h q38_flash_residency.h
+Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_mma.h q38_cuda_policy.h cuda_chain.h coli_env.h qwen38_flash_cuda.h q38_flash_layers.h q38_flash_residency.h q38_flash_stage.h q38_flash_prefill.h
 qwen38$(EXE): qwen38.c $(Q38_CHAIN_HEADERS) $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(VK_SPV) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) .build-config
 	$(CC) $(QWEN36_CFLAGS) $(CHAIN_METAL_CFLAGS) $(QWEN38_METAL_CFLAGS) qwen38.c $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) -o qwen38$(EXE) $(QWEN36_LDFLAGS)
 
