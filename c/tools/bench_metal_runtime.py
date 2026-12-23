@@ -2,7 +2,7 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Add --rows to compare matrix products, including a byte comparison of the
+Add --rows or --gguf to time products, including a byte comparison of the
 output of both builds. Both use the current driver and headers. Each embeds
 its own Metal source. Results measure time per operation, not tokens/s.
 """
@@ -16,8 +16,6 @@ import tempfile
 
 C = pathlib.Path(__file__).resolve().parents[1]
 CASES = ("lookup", "copy", "add", "mixed")
-
-
 PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
 
 
@@ -56,23 +54,30 @@ def sample(proc, cases):
     return values
 
 
-def compare(exes, rounds, projections):
+def compare(exes, rounds, projections, gguf):
     rows = []
     cases = PROJECTIONS if projections else CASES
+    if gguf:
+        cases = tuple(f"f{fmt}-s{s}" for fmt in (108, 112, 113, 114) for s in (1, 4, 32))
     stages = ("gpu", "total") if projections else ("record", "total")
     files = [exe.with_suffix(".bin") for exe in exes]
     with contextlib.ExitStack() as stack:
         procs = []
         for exe, result in zip(exes, files):
             args = [exe, result] if projections else [exe]
+            if gguf:
+                args.append("--gguf")
             proc = stack.enter_context(subprocess.Popen(args, text=True, stdin=subprocess.PIPE,
                                                         stdout=subprocess.PIPE))
             procs.append(proc)
             sample(proc, cases)
         if projections:
             before, after = (path.read_bytes() for path in files)
-            if not before or before != after:
-                raise RuntimeError("matrix products differ between the two builds")
+            if not before or len(before) != len(after):
+                raise RuntimeError(f"invalid snapshot lengths {len(before)}, {len(after)}")
+            if before != after:
+                count = sum(before[i:i+4] != after[i:i+4] for i in range(0, len(before), 4))
+                raise RuntimeError(f"{count} of {len(before) // 4} matrix outputs differ")
             print(f"Identical output across both builds ({len(before) // 4} floats).")
         for proc in procs:
             sample(proc, cases)
@@ -109,7 +114,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Git revision with the original qwen36_metal.m")
     parser.add_argument("--rounds", default=12, type=int)
-    parser.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--gguf", action="store_true", help="compare GGUF products and check the output bytes")
+    mode.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
     parser.add_argument("--csv", type=pathlib.Path)
     parser.add_argument("--build-only", action="store_true", help="compile and link without using the GPU")
     args = parser.parse_args()
@@ -120,10 +127,11 @@ def main():
     print("Base revision", rev, flush=True)
     with tempfile.TemporaryDirectory() as temp:
         folder = pathlib.Path(temp)
-        exes = [build(folder, "base", rev, args.rows), build(folder, "candidate", None, args.rows)]
+        matrix = args.rows or args.gguf
+        exes = [build(folder, "base", rev, matrix), build(folder, "candidate", None, matrix)]
         if args.build_only:
             return
-        rows = compare(exes, args.rounds, args.rows)
+        rows = compare(exes, args.rounds, matrix, args.gguf)
     report(rows)
     if args.csv:
         with args.csv.open("w", newline="") as out:

@@ -1,5 +1,5 @@
 /* Compare the chain's row formats through the engine API. Called by
- * tools/bench_metal_runtime.py --rows. Both builds write the actual output
+ * tools/bench_metal_runtime.py --rows or --gguf. Both builds write the actual output
  * bytes for every shape so the driver can reject any changed result. */
 #include "../qwen36_gpu.h"
 #include "../vk_chain.h"
@@ -48,6 +48,19 @@ static Case prepare(int fmt, int S, int I, int O) {
         w[i] = (uint8_t)next_u32();
         if (fmt == 12 && (w[i] & 127) == 127) --w[i];  /* avoid E4M3 NaNs */
     }
+    if (fmt >= 100) {
+        /* Random codes, finite varying d and dmin. Q6_K stores d at the end. */
+        size_t block = fmt == 108 ? 34 : fmt == 112 ? 144 : fmt == 113 ? 176 : 210;
+        CHECK(bytes && !(bytes % block));
+        for (size_t j = 0; j < bytes; j += block) {
+            _Float16 d = (_Float16)(value() * 0.015625f);
+            memcpy(w + j + (fmt == 114 ? 208 : 0), &d, 2);
+            if (fmt == 112 || fmt == 113) {
+                _Float16 m = (_Float16)(value() * 0.03125f);
+                memcpy(w + j + 2, &m, 2);
+            }
+        }
+    }
     Case c = {.fmt = fmt, .S = S, .I = I, .O = O};
     CHECK(coli_vk_tensor_ensure(&c.weight, w, sc, fmt, I, O, gs));
     free(sc);
@@ -83,24 +96,44 @@ static void run(Case c, FILE *snapshot) {
 }
 
 int main(int argc, char **argv) {
-    CHECK(argc == 2 && q36_gpu_completes(5) && vkc_init());
+    CHECK((argc == 2 || argc == 3) && q36_gpu_completes(5) && vkc_init());
+    int gguf = argc == 3 && !strcmp(argv[2], "--gguf");
+    CHECK(!q36_gpu_is_exact());
     fprintf(stderr, "Metal device: %s\n", q36_gpu_device_name());
     FILE *f = fopen(argv[1], "wb");
     CHECK(f);
+    const int blocks[] = {108, 112, 113, 114};
     const int formats[] = {1, 2, 4, 7, 10, 11, 12, 13, 14};
     const int rows[] = {1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31};
-    for (size_t i = 0; i < sizeof formats / sizeof *formats; ++i)
+    size_t types = gguf ? sizeof blocks / sizeof *blocks : sizeof formats / sizeof *formats;
+    for (size_t i = 0; i < types; ++i)
         for (size_t j = 0; j < sizeof rows / sizeof *rows; ++j) {
-            Case c = prepare(formats[i], rows[j], 137, 131);
+            Case c = gguf ? prepare(blocks[i], rows[j], 1280, 131) : prepare(formats[i], rows[j], 137, 131);
             run(c, f);
             release(c);
         }
-    const int fmt[] = {4, 4, 4, 4, 1, 7, 10, 11, 12};
-    const int batch[] = {1, 4, 8, 32, 32, 32, 32, 32, 32};
-    enum { N = sizeof fmt / sizeof *fmt };
+    if (gguf) {
+        /* Narrow generic kernels, both row cutovers, partial tiles and exact mode. */
+        const int boundary[] = {2, 8, 9, 33};
+        for (size_t i = 0; i < types; ++i) {
+            for (size_t j = 0; j < sizeof boundary / sizeof *boundary; ++j) {
+                Case c = prepare(blocks[i], boundary[j], j == 0 ? 256 : 1024, 67);
+                run(c, f);
+                q36_gpu_set_exact(1);
+                run(c, f);
+                q36_gpu_set_exact(0);
+                release(c);
+            }
+        }
+    }
+    const int native[][2] = {{4,1}, {4,4}, {4,8}, {4,32}, {1,32}, {7,32}, {10,32}, {11,32}, {12,32}};
+    const int compressed[][2] = {{108,1}, {108,4}, {108,32}, {112,1}, {112,4}, {112,32},
+                                  {113,1}, {113,4}, {113,32}, {114,1}, {114,4}, {114,32}};
+    const int (*shapes)[2] = gguf ? compressed : native;
+    int N = gguf ? sizeof compressed / sizeof *compressed : sizeof native / sizeof *native;
     Case cases[N];
     for (int i = 0; i < N; ++i) {
-        cases[i] = prepare(fmt[i], batch[i], 1024, 512);
+        cases[i] = prepare(shapes[i][0], shapes[i][1], gguf ? 2048 : 1024, 512);
         run(cases[i], f);
     }
     CHECK(!fclose(f));
