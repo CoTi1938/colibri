@@ -661,32 +661,50 @@ inline float vkc_mx4(uint n) {
     const float v = (n & 7u) < 4u ? float(n & 7u) * 0.5f : (n & 7u) == 4u ? 2.0f : (n & 7u) == 5u ? 3.0f : (n & 7u) == 6u ? 4.0f : 6.0f;
     return (n & 8u) != 0u ? -v : v;
 }
-kernel void vkc_qmv(device const float *x [[buffer(0)]], device const uchar *w [[buffer(1)]],
+// Across consecutive prompt rows the lane sees the same decoded weights.
+// Keep the original accumulation and SIMD reduction order for every row.
+// The final partial tile may read the last valid row again but never stores it twice.
+template <int R, bool G64>
+kernel void vkc_qmv_rows(device const float *x [[buffer(0)]], device const uchar *w [[buffer(1)]],
                     device const float *sc [[buffer(2)]], device float *y [[buffer(3)]],
                     constant vkc_qmv_args &p [[buffer(15)]], uint2 wg [[threadgroup_position_in_grid]],
                     uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]],
                     uint nsg [[simdgroups_per_threadgroup]]) {
-    int o = int(wg.x * nsg + sg), s = int(wg.y);
+    int o = int(wg.x * nsg + sg), s = int(wg.y) * R;
     if (o >= p.O || s >= p.S) return;
     device const uchar *row = w + ulong(o) * ulong(p.rb);
     device const float *xr = x + p.x_off + ulong(s) * ulong(p.I);
-    int ng = p.gs > 0 ? (p.I + p.gs - 1) / p.gs : 1;
-    float sum = 0.0f;
+    int fmt = G64 ? 4 : p.fmt, gs = G64 ? 64 : p.gs;
+    int ng = gs > 0 ? (p.I - 1) / gs + 1 : 1;
+    float sum[R] = {};
+    ulong start[R];
+    for (int j = 0; j < R; ++j) start[j] = R == 1 ? 0 : ulong(min(j, p.S - s - 1)) * ulong(p.I);
     for (int i = int(lane); i < p.I; i += 32) {
         float v;
-        if (p.fmt == 1 || p.fmt == 13) v = float(as_type<char>(row[i]));
-        else if (p.fmt == 12) v = vkc_e4m3(row[i]);
-        else if (p.fmt == 2 || p.fmt == 4) { uchar b = row[i >> 1]; v = float(int((i & 1) ? (b >> 4) : (b & 15)) - 8); }
-        else if (p.fmt == 7) { uchar b = row[i >> 1]; v = vkc_mx4((i & 1) ? (b >> 4) : (b & 15)); }
-        else if (p.fmt == 10) v = ((device const float *)row)[i];
-        else if (p.fmt == 11) v = as_type<float>(uint(((device const ushort *)row)[i]) << 16);
+        if (fmt == 1 || fmt == 13) v = float(as_type<char>(row[i]));
+        else if (fmt == 12) v = vkc_e4m3(row[i]);
+        else if (fmt == 2 || fmt == 4) { uchar b = row[i >> 1]; v = float(int((i & 1) ? (b >> 4) : (b & 15)) - 8); }
+        else if (fmt == 7) { uchar b = row[i >> 1]; v = vkc_mx4((i & 1) ? (b >> 4) : (b & 15)); }
+        else if (fmt == 10) v = ((device const float *)row)[i];
+        else if (fmt == 11) v = as_type<float>(uint(((device const ushort *)row)[i]) << 16);
         else v = float(((device const half *)row)[i]);
-        if (p.fmt == 4 || p.fmt == 7 || p.fmt == 12 || p.fmt == 13) v *= sc[ulong(o) * ulong(ng) + ulong(i / p.gs)];
-        sum += xr[i] * v;
+        if (fmt == 4 || fmt == 7 || fmt == 12 || fmt == 13) v *= sc[ulong(o) * ulong(ng) + ulong(i / gs)];
+        for (int j = 0; j < R; ++j) sum[j] += xr[start[j] + i] * v;
     }
-    float tot = simd_sum(sum);
-    if (lane == 0) y[p.y_off + ulong(s) * ulong(p.O) + o] = (p.fmt == 1 || p.fmt == 2) ? tot * sc[o] : tot;
+    for (int j = 0; j < R; ++j) {
+        float tot = simd_sum(sum[j]);
+        if (lane == 0 && s + j < p.S)
+            y[p.y_off + ulong(s + j) * ulong(p.O) + o] = (fmt == 1 || fmt == 2) ? tot * sc[o] : tot;
+    }
 }
+typedef decltype(vkc_qmv_rows<1, false>) vkc_qmv_t;
+template [[host_name("vkc_qmv")]] kernel vkc_qmv_t vkc_qmv_rows<1, false>;
+template [[host_name("vkc_qmv4")]] kernel vkc_qmv_t vkc_qmv_rows<4, false>;
+template [[host_name("vkc_qmv8")]] kernel vkc_qmv_t vkc_qmv_rows<8, false>;
+// A compile-time group size removes the per-weight division for native INT4 experts.
+template [[host_name("vkc_qmv_g64")]] kernel vkc_qmv_t vkc_qmv_rows<1, true>;
+template [[host_name("vkc_qmv4_g64")]] kernel vkc_qmv_t vkc_qmv_rows<4, true>;
+template [[host_name("vkc_qmv8_g64")]] kernel vkc_qmv_t vkc_qmv_rows<8, true>;
 
 // ---- chain_sconv.comp: Inkling's depthwise causal short convolution, residual inside, in place, its ring carried
 // (mode 0, a thread a channel; with n > 0 the ring after each row s also at ring_off + (s+1)*n), x *= fc (mode 1),

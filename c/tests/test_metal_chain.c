@@ -292,6 +292,12 @@ int main(void) {
       for (int k = 0; k < 5; k++) { test_matmul(fmts[k], 1, 192, 70, 0, 0); test_matmul(fmts[k], 3, 128, 96, 64, 128);
                                     test_matmul(fmts[k], 40, 256, 160, 0, 0); test_matmul(fmts[k], 2, 64, 33, 3, 5);
                                     test_matmul(fmts[k], 1, 100, 33, 0, 0); test_matmul(fmts[k], 2, 3072, 40, 0, 0); } }
+    /* Multi-row kernels, including partial tiles, a partial group and views. */
+    const int row_fmts[] = {1, 4, 7, 10, 11};
+    for (int k = 0; k < 5; k++) {
+        test_matmul(row_fmts[k], 5, 137, 131, 3, 5);
+        test_matmul(row_fmts[k], 17, 137, 131, 3, 5);
+    }
     printf("%s: %d failed\n", fails ? "FAILED" : "PASSED", fails);
     vkc_shutdown();
     return fails != 0;

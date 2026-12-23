@@ -415,7 +415,17 @@ int vkm_mm(const ColiVkTensor *t, q36_tensor *x, q36_tensor *y, int S) {
     struct { int fmt, S, I, O, rb, gs, x_off, y_off; } a = {t->fmt, S, t->I, t->O,
         (int)coli_vk_tensor_row_bytes(t->fmt, t->I), t->gs, 0, 0};
     q36_tensor *bufs[4] = {x, t->w, t->sc, y};
-    return q36_chain_run("vkc_qmv", bufs, 4, &a, sizeof a, groups((uint64_t)t->O, 8), (uint32_t)S, 1, 256, 1, 1);
+    uint32_t cols = groups((uint64_t)t->O, 8);
+    if (t->O >= 128 && t->I >= 128) {
+        int g64 = t->fmt == 4 && t->gs == 64;
+        uint32_t rows = S >= 8 ? 8 : S >= 4 ? 4 : 1;
+        const char *name = rows == 8 ? (g64 ? "vkc_qmv8_g64" : "vkc_qmv8") :
+                           rows == 4 ? (g64 ? "vkc_qmv4_g64" : "vkc_qmv4") :
+                           g64 ? "vkc_qmv_g64" : NULL;
+        if (name && q36_chain_run(name, bufs, 4, &a, sizeof a, cols, groups((uint64_t)S, rows),
+                                  1, 256, 1, 1)) return 1;
+    }
+    return q36_chain_run("vkc_qmv", bufs, 4, &a, sizeof a, cols, (uint32_t)S, 1, 256, 1, 1);
 }
 int vkc_matmul(ColiVkTensor *t, VkcBuf *x, size_t xo, VkcBuf *y, size_t yo, int S);
 int vkc_matmul_epi(ColiVkTensor *t, VkcBuf *x, size_t xo, VkcBuf *y, size_t yo, int S, int epi, float fc) {
