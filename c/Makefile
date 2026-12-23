@@ -1249,7 +1249,8 @@ libcoli_xdna.so: backend_xdna_helper.cpp
 # shell that has the MSVC environment set (e.g. after vcvars64.bat, or from a
 # "x64 Native Tools Command Prompt"). COLI_CUDA_BUILDING_DLL enables
 # __declspec(dllexport) so the 15 API symbols are exported.
-Q38_CUDA_HEADERS = q38_cuda_policy.h blockdec_host.h q38_lt.cuh q38_gemv.cuh cuda_bd.cuh
+Q38_CUDA_HEADERS = q38_moe.cuh q38_cuda_policy.h blockdec_host.h q38_lt.cuh q38_gemv.cuh \
+    q38_stage.cuh q38_panel.cuh cuda_bd.cuh
 Q38_CHAIN_CUDA_HEADERS =
 cuda-dll: $(Q38_CUDA_HEADERS) $(Q38_CHAIN_CUDA_HEADERS) backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu backend_cuda.h cuda_chain.h cu_tier_ops.h fp8_format.h backend_cuda_ink.h ledger_map.h qwen36_cuda_profile.h
 	@command -v "$(NVCC)" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }

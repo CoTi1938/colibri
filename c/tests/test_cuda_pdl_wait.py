@@ -23,6 +23,7 @@ COVERED_FILES = (
     "cuda_k3c.cuh",
     "q38_gemv.cuh",
     "q38_lt.cuh",
+    "q38_panel.cuh",
 )
 
 # Kernels that wait later by design: what they read before COLI_PDL_WAIT() no kernel in front writes.

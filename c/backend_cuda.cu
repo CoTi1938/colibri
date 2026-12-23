@@ -145,6 +145,13 @@ struct HcgHalfCache {
     uint64_t epoch, source_epoch, seq;
 };
 
+namespace q38_cuda {
+struct Q38Down;
+static void q38_down_destroy(Q38Down *h);
+
+}
+using q38_cuda::Q38Down;
+using q38_cuda::q38_down_destroy;
 struct Q38DenseCache;
 static void q38_cache_destroy(Q38DenseCache *p);
 
@@ -197,10 +204,20 @@ typedef struct {
     int sms;                /* multiprocessors (f32_gemm_launch's tile) */
     int l2_bytes;           /* cache shared by the device, if known */
     char *moe_stage; size_t moe_stage_slot; int moe_stage_n;   /* coli_cuda_moe_stage: a decode step's host experts' copies */
+    int rows_copy_ctas;    /* per binding, 0 keeps the ordinary prefill schedule */
+    bool rows_keep_map;
+    cudaStream_t st_stage, st_rows; cudaEvent_t ev_routed, ev_staged, ev_sorted; int st_stage_ok, stage_ring, pf_ring, stage_split_active, stage_split_done_on_stg, rows_split_active;
+    cudaEvent_t ev_rows_gu; int rows_gu_early;
+    /* Retained decode weights, the frame log and verification banks. */
+    char *ret_buf; size_t ret_total, ret_tail; CcStageLayer *ret_layer; CcStageEnd *ret_end;
+    uint64_t ret_epoch; uint32_t ret_binding; int ret_layer_cap, ret_active, ret_idx, stage_split_ret;
+    CcVerifyTag *ret_vtags; uint32_t *ret_voff; const uint64_t *ret_vbase; int ret_vnbanks, ret_vpar, ret_vlayer_cap;
+    const CcS1Step *ret_step_dev;
     struct { cudaStream_t st; void *p; size_t cap; } skp[8];   /* gemv_i8_w4's split partials, a buffer a stream (gemv_sk_part; CUDA: COLI_CUDA_SK_PART=1) */
     void *hcm_xh; size_t hcm_xh_cap; cudaStream_t hcm_xh_st; const float *hcm_xh_x; int hcm_xh_S, hcm_xh_I;
     void *hcm_part; size_t hcm_part_cap;
     Q38DenseCache *dense_cache;
+    Q38Down *down;
     void *pf_ws; size_t pf_ws_cap; cudaStream_t pf_ws_st;   /* prefill scratch and the stream that owns it */
 #ifdef COLI_ANS
     void *ans_raw; size_t ans_raw_cap;
@@ -2113,12 +2130,24 @@ extern "C" void coli_cuda_shutdown(void) {
         for(int b=0;b<8;b++) if(ctx->skp[b].p) cudaFree(ctx->skp[b].p);
         if (ctx->hcm_xh) cudaFree(ctx->hcm_xh);
         if (ctx->hcm_part) cudaFree(ctx->hcm_part);
+        q38_down_destroy(ctx->down); ctx->down = nullptr;
         q38_cache_destroy(ctx->dense_cache); ctx->dense_cache = nullptr;
         if (ctx->pf_ws) { cudaFree(ctx->pf_ws); ctx->pf_ws = nullptr; ctx->pf_ws_cap = 0; ctx->pf_ws_st = nullptr; }
         bd_xq_shutdown(ctx->device);
         if (ctx->host_x) cudaFreeHost(ctx->host_x);
         if (ctx->host_y) cudaFreeHost(ctx->host_y);
         if (ctx->host_kv) cudaFreeHost(ctx->host_kv);
+        if (ctx->st_stage_ok) {
+            if (ctx->ev_routed) cudaEventDestroy(ctx->ev_routed);
+            if (ctx->ev_staged) cudaEventDestroy(ctx->ev_staged);
+            if (ctx->ev_sorted) cudaEventDestroy(ctx->ev_sorted);
+            if (ctx->ev_rows_gu) cudaEventDestroy(ctx->ev_rows_gu);
+            ctx->ev_rows_gu = nullptr;
+            if (ctx->st_rows) cudaStreamDestroy(ctx->st_rows);
+            if (ctx->st_stage) cudaStreamDestroy(ctx->st_stage);
+            ctx->st_stage_ok = 0; ctx->rows_split_active = 0;
+            ctx->st_stage = nullptr; ctx->st_rows = nullptr; ctx->ev_routed = ctx->ev_staged = ctx->ev_sorted = nullptr;
+        }
         if (ctx->stream) cudaStreamDestroy(ctx->stream);
         if (ctx->group_desc) cudaFree(ctx->group_desc);
         if (ctx->moe_tab) cudaFree(ctx->moe_tab);
@@ -3512,7 +3541,7 @@ static int group_moe_ok(const GroupDesc *host, int count, int D, int I) {
     int f = host[0].gf, gs = host[0].ggs, fd = host[0].df;
     if (f >= 100) {   /* a GGUF's blocks: gate and up of one type, down of one, both with an integer step */
         if (fd < 100 || f >= 143 || fd >= 143 || !bdi_has(f - 100) || !bdi_has(fd - 100)) return 0;
-        for (int c = 0; c < count; c++) if (host[c].gf != f || host[c].uf != f || host[c].df != fd) return 0;
+        for (int c = 0; c < count; c++) if (host[c].gf != f || host[c].uf != host[0].uf || host[c].df != fd || !cc_moe_gu_supported(f, host[c].uf)) return 0;
         return 1;
     }
     if (!(f == 1 || f == 2 || (f == 4 && gs >= 16 && gs % 16 == 0))) return 0;
@@ -3542,7 +3571,7 @@ static int group_moe_launch(DeviceContext *ctx, int device, const GroupDesc *hos
     if (!cuda_ok(cudaMemcpyAsync(ctx->moe_tab, ctx->moe_host, nb, cudaMemcpyHostToDevice, ctx->stream), "expert group table")) return 0;
     CcMoe mp; std::memset(&mp, 0, sizeof mp);
     mp.S = total; mp.K = 1; mp.D = D; mp.I = I; mp.fmt = host[0].gf; mp.gs = host[0].gf == 4 ? host[0].ggs : 0;
-    if (host[0].gf >= 100) mp.fmt_d = host[0].df;   /* a GGUF's down: its own type */
+    if (host[0].gf >= 100) { mp.fmt_d = host[0].df; cc_moe_set_up(&mp, host[0].uf); }   /* a GGUF's down: its own type */
     /* pin (a speculation's verify, coli_cuda_expert_group_pinned): the warp kernels at any rows
      * (E 0), whose rows are a decode step's bits; else past CC_MOE_FRAME_ROWS the tensor cores */
     mp.parts = 3; mp.x_row = D; mp.i_row = 1; mp.w_row = 1; mp.y_row = D; mp.h_off = -1; mp.E = pin ? 0 : count;
@@ -8117,6 +8146,56 @@ extern "C" void coli_cuda_bd_x_forget(int device, void *stream) {
     bd_xq_forget((cudaStream_t)stream);
 }
 
+/* Graph capture and replay. A scratch buffer may grow before capture.
+ * If its address changes later, a graph still naming it cannot be used. */
+static inline uint64_t fnv64_mix(uint64_t h, uint64_t v) {
+    h ^= v;
+    h *= 1099511628211ull;
+    return h;
+}
+namespace q38_cuda { static int ensure_stage_stream(DeviceContext *ctx); }
+extern "C" int coli_cuda_s1_prewarm(int device, void *stream, size_t pf_bytes, size_t xq_bytes) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx || !select_ctx(ctx)) return 0;
+    cudaStream_t st = (cudaStream_t)stream;
+    if (pf_bytes) (void)coli_cuda_pf_scratch(device, stream, pf_bytes);
+    if (xq_bytes && st) bd_xq_prewarm(st, xq_bytes);
+    (void)q38_cuda::ensure_stage_stream(ctx);
+    (void)bd_table(ctx);
+    return 1;
+}
+extern "C" uint64_t coli_cuda_s1_scratch_hash(int device, void *stream) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return 0ull;
+    cudaStream_t st = (cudaStream_t)stream;
+    size_t xq_cap = 0;
+    void *xq_p = bd_xq_peek(st, &xq_cap);
+    uint64_t h = 14695981039346656037ull;
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->pf_ws);
+    h = fnv64_mix(h, (uint64_t)ctx->pf_ws_cap);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)xq_p);
+    h = fnv64_mix(h, (uint64_t)xq_cap);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->moe_stage);
+    h = fnv64_mix(h, (uint64_t)ctx->moe_stage_slot);
+    h = fnv64_mix(h, (uint64_t)(uint32_t)ctx->moe_stage_n);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_buf);
+    h = fnv64_mix(h, (uint64_t)ctx->ret_total);
+    h = fnv64_mix(h, (uint64_t)ctx->ret_tail);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_layer);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_end);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_vtags);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_voff);
+    h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->ret_vbase);
+    h = fnv64_mix(h, (uint64_t)(uint32_t)ctx->ret_vnbanks);
+    for (int i = 0; i < 8; i++) {
+        if (ctx->skp[i].p && ctx->skp[i].st == st) {
+            h = fnv64_mix(h, (uint64_t)(uintptr_t)ctx->skp[i].p);
+            h = fnv64_mix(h, (uint64_t)ctx->skp[i].cap);
+        }
+    }
+    return h;
+}
+
 /* a prompt chunk's S rows from f16 rows the caller made (xh_dev, I halves a row: cuda_chain.cu's matmul_h after
  * apply_norm_r), the f16 tiles of hcm_gemm with no conversion; -1 not taken (nothing launched) */
 extern "C" int coli_cuda_tensor_gemm_h_async(ColiCudaTensor *t, float *y_dev, const void *xh_dev, int S, void *stream) {
@@ -8329,6 +8408,121 @@ __global__ static void moe_sum_k(const CcExpert *__restrict__ tab, const int *__
 /* A prompt chunk's slots by expert (S > CC_MOE_FRAME_ROWS): counts, offsets and the
  * GEMMs' tiles (64 rows of one expert each), each slot's place. The integers sit in hid
  * after the floats: cnt[E] base[E + 1] cur[E] ntile[1] te[T] tr[T] order[A] posof[A]. */
+/* Retained staging, split projections and the compact tile descriptors share a layout.
+ * The generic path below also serves FP4, planar and quantized-activation callers. */
+/* hcm_moe found no memory for its scratch (the halves of the rows and of the hidden rows): none of its kernels
+ * was launched, the sort's alone were. coli_cuda_moe_cols_async answers -1 then (not taken), not 0. */
+static thread_local int t_hcm_nomem;
+#include "q38_moe.cuh"
+extern "C" int coli_cuda_moe_stage_prompt(int device, void *stage, size_t slot_bytes, int slots, int copy_ctas) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx || (stage && (slots < 1 || slot_bytes % 16))) return 0;
+    if (!stage || (char *)stage != ctx->ret_buf) { ctx->ret_active = 0; ctx->ret_idx = 0; ctx->stage_split_ret = 0; }   /* a retained frame is for the stage it armed */
+    if (ctx->down) ctx->down->pending = nullptr;
+    ctx->moe_stage = (char *)stage; ctx->moe_stage_slot = stage ? slot_bytes : 0;
+    ctx->moe_stage_n = stage ? (slots < BD_STAGE_MAX_SLOTS ? slots : BD_STAGE_MAX_SLOTS) : 0;
+    ctx->rows_keep_map = stage && (copy_ctas & Q38_STAGE_KEEP_MAP);
+    copy_ctas &= ~Q38_STAGE_KEEP_MAP;
+    ctx->rows_copy_ctas = stage && copy_ctas > 0 && copy_ctas <= 32 ? copy_ctas : 0;
+    return 1;
+}
+extern "C" int coli_cuda_moe_stage(int device, void *stage, size_t slot_bytes, int slots) {
+    return coli_cuda_moe_stage_prompt(device, stage, slot_bytes, slots, 0);
+}
+/* Keep the next frame's stage until it is disarmed with a null pointer.
+ * The last tail_bytes form a ring. The layer and frame logs are device
+ * addresses of buffers the host can read when the frame completes. */
+extern "C" int coli_cuda_moe_stage_retain(int device, void *stage, size_t total_bytes, size_t tail_bytes, CcStageLayer *layer_log, int layer_cap,
+                                          CcStageEnd *end_log, uint64_t epoch, uint32_t binding) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return 0;
+    if (!stage) {
+        ctx->ret_active = 0; ctx->ret_idx = 0; ctx->stage_split_active = 0; ctx->stage_split_ret = 0; ctx->stage_split_done_on_stg = 0;
+        ctx->ret_vnbanks = 0; ctx->ret_vtags = nullptr; ctx->ret_voff = nullptr; ctx->ret_vbase = nullptr; ctx->ret_vlayer_cap = 0;
+        ctx->ret_step_dev = nullptr;
+        return 1;
+    }
+    if (!end_log || !layer_log || layer_cap < 1 || (total_bytes & 255u) || (tail_bytes & 255u) || !tail_bytes || total_bytes <= tail_bytes) return 0;
+    ctx->ret_buf = (char *)stage; ctx->ret_total = total_bytes; ctx->ret_tail = tail_bytes;
+    ctx->ret_layer = layer_log; ctx->ret_layer_cap = layer_cap; ctx->ret_end = end_log;
+    ctx->ret_epoch = epoch; ctx->ret_binding = binding;
+    ctx->ret_idx = 0; ctx->ret_active = 1; ctx->stage_split_active = 0; ctx->stage_split_ret = 0; ctx->stage_split_done_on_stg = 0;
+    return 1;
+}
+extern "C" void coli_cuda_moe_stage_abort_capture(int device, void *stream) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return;
+    if (ctx->stage_split_active && stream && ctx->ev_staged) {
+        if (select_ctx(ctx)) {
+            (void)cudaStreamWaitEvent((cudaStream_t)stream, ctx->ev_staged, 0);
+            (void)cudaGetLastError();
+        }
+    }
+    ctx->stage_split_active = 0;
+    ctx->stage_split_ret = 0;
+    ctx->stage_split_done_on_stg = 0;
+}
+extern "C" int coli_cuda_moe_stage_wait_stream(int device, void *stream) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx || !stream) return 0;
+    if (ctx->ev_staged) {
+        if (!select_ctx(ctx)) return 0;
+        if (!cuda_ok(cudaStreamWaitEvent((cudaStream_t)stream, ctx->ev_staged, 0), "moe stage stream wait")) return 0;
+    }
+    return 1;
+}
+extern "C" int coli_cuda_moe_stage_vbank(int device, CcVerifyTag *vtags, uint32_t *voff, const uint64_t *vbase, int vlayer_cap, int nbanks, int par) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return 0;
+    if (!vtags || !vbase || nbanks <= 0) {
+        ctx->ret_vtags = nullptr; ctx->ret_voff = nullptr; ctx->ret_vbase = nullptr;
+        ctx->ret_vlayer_cap = 0; ctx->ret_vnbanks = 0; ctx->ret_vpar = 0;
+        return 1;
+    }
+    if (!q38_cuda_banks_valid(nbanks) || vlayer_cap < 1) return 0;
+    ctx->ret_vtags = vtags; ctx->ret_voff = voff; ctx->ret_vbase = vbase;
+    ctx->ret_vlayer_cap = vlayer_cap; ctx->ret_vnbanks = nbanks; ctx->ret_vpar = par & 1;
+    return 1;
+}
+extern "C" void coli_cuda_moe_stage_sync(int device) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx || !ctx->st_stage_ok) return;
+    if (ctx->down) {
+        ctx->down->pending = nullptr;
+        if (ctx->down->active && select_ctx(ctx)) (void)cudaStreamSynchronize(ctx->down->worker);
+        ctx->down->active = nullptr;
+    }
+    if (ctx->rows_split_active || ctx->stage_split_active) {
+        if (select_ctx(ctx)) {
+            (void)cudaStreamSynchronize(ctx->st_stage);
+            if (ctx->st_rows) (void)cudaStreamSynchronize(ctx->st_rows);
+        }
+        ctx->rows_split_active = 0;
+        ctx->stage_split_active = 0;
+        ctx->stage_split_ret = 0;
+        ctx->stage_split_done_on_stg = 0;
+    }
+}
+extern "C" int coli_cuda_moe_stage_reset(int device) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return 0;
+    coli_cuda_moe_stage_sync(device);
+    ctx->ret_active = 0; ctx->ret_idx = 0; ctx->stage_split_ret = 0; ctx->stage_split_done_on_stg = 0;
+    ctx->ret_buf = nullptr; ctx->ret_layer = nullptr; ctx->ret_end = nullptr;
+    ctx->ret_layer_cap = 0; ctx->ret_total = 0; ctx->ret_tail = 0; ctx->ret_epoch = 0; ctx->ret_binding = 0;
+    ctx->ret_vtags = nullptr; ctx->ret_voff = nullptr; ctx->ret_vbase = nullptr;
+    ctx->ret_vlayer_cap = 0; ctx->ret_vnbanks = 0; ctx->ret_vpar = 0;
+    ctx->ret_step_dev = nullptr;
+    return 1;
+}
+extern "C" int coli_cuda_moe_stage_step_meta(int device, const CcS1Step *step_dev) {
+    DeviceContext *ctx = find_ctx(device);
+    if (!ctx) return 0;
+    ctx->ret_step_dev = step_dev;
+    return 1;
+}
+/* Sort and stage the prompt's selected experts on st_stage while st
+ * handles the shared expert and the resident gate and up projections. */
 struct MoeSort { int *cnt, *base, *cur, *ntile, *te, *tr, *order, *posof; int T, TR; };   /* TR: a tile's rows, 64 or 128 (hcm_moe's) */
 /* Blackwell's FP4 prompt experts (cuda_fp4.cu, its own translation unit built for sm_120a / sm_121a): its table
  * when it is linked in, else none */
@@ -8465,7 +8659,7 @@ __global__ static void __launch_bounds__(256) hcg_moe_gu_bd_k(const CcExpert *__
     const uint8_t *W[2] = {(const uint8_t *)ex.g, (const uint8_t *)ex.u};
     const float *Sc[2] = {reinterpret_cast<const float *>(btab), reinterpret_cast<const float *>(btab)};
     HcgEpi ep = {p.act, p.act_a, p.act_b, p.esc_off > 0 ? moe_esc(tab, p, e).x : 0.f, 0.f};   /* Inkling-2's (CcMoe.act, esc_off) */
-    hcg_tile<WF, 2>(hid, p.I, pr, x + p.x_off, p.x_row, xr, M, W, Sc, p.fmt, p.I, p.D, blockIdx.x * TCG_BN, 0, 0, -1, nullptr, ep);
+    hcg_tile<WF, 2>(hid, p.I, pr, x + p.x_off, p.x_row, xr, M, W, Sc, p.fmt, p.I, p.D, blockIdx.x * TCG_BN, 0, 0, -1, nullptr, ep, cc_moe_up_fmt(&p));
 }
 template<int WF>
 __global__ static void __launch_bounds__(256) hcg_moe_dn_bd_k(const CcExpert *__restrict__ tab, float *__restrict__ hid, MoeSort m, CcMoe p,
@@ -8499,6 +8693,12 @@ __global__ static void __launch_bounds__(256, (HcmTile<BM, 128>::MINB)) hcm_moe_
                  (const bd_u32 *)ex.g, (const bd_u32 *)ex.u, rw, p.I, btab};
     if (p.act || p.esc_off > 0)   /* Inkling-2's SiTU-GLU and its NVFP4 layers' scales (CcMoe.act, esc_off) */
         A.ep = HcgEpi{p.act, p.act_a, p.act_b, p.esc_off > 0 ? moe_esc(tab, p, e).x : 0.f, 0.f};
+    if constexpr (T == 22) {
+        if (cc_moe_up_fmt(&p) == 116) {
+            hcm_body<T, BM, 128, true, false, 16>(A);
+            return;
+        }
+    }
     hcm_body<T, BM, 128, true>(A);
 }
 template<int T, int BM = 64>
@@ -8992,9 +9192,6 @@ static double hcm_prof_now(cudaStream_t st) {
     (void)cudaStreamSynchronize(st);
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();   /* MSVC has no clock_gettime */
 }
-/* hcm_moe found no memory for its scratch (the halves of the rows and of the hidden rows): none of its kernels
- * was launched, the sort's alone were. coli_cuda_moe_cols_async answers -1 then (not taken), not 0. */
-static thread_local int t_hcm_nomem;
 /* hcm_moe's i8 path (nat_moe_k): 1 launched, 0 not taken (the f16 tiles then). xa: the scratch, S rows of D / 64 blocks */
 #if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
 template <int T, bool GU, int WW, typename F>   /* a flag a kernel: the instances share F, their function's type */
@@ -9171,7 +9368,7 @@ static int moe_rows_bd_launch(DeviceContext *ctx, const CcExpert *tab, const flo
     if (cols > 0) return 0;   /* the slices are hcm_moe's alone (coli_cuda_moe_cols_async asked hcm_moe_able first) */
     if (m.TR != 64) { m.TR = 64; coli_launch(moe_sort_scan_k, 1, 32, 0, st, m, *p); }   /* hcg's tiles are of 64 rows */
     dim3 gg((unsigned)((p->I + TCG_BN - 1) / TCG_BN), (unsigned)m.T), gd((unsigned)((p->D + TCG_BN - 1) / TCG_BN), (unsigned)m.T);
-    HCG_BT_LAUNCH(hcg_moe_gu_bd_k, p->fmt, gg, st, tab, x, hid, m, *p, btab);
+    HCG_BT_LAUNCH(hcg_moe_gu_bd_k, cc_moe_up_fmt(p) ? 100 : p->fmt, gg, st, tab, x, hid, m, *p, btab);
     HCG_BT_LAUNCH(hcg_moe_dn_bd_k, p->fmt_d ? p->fmt_d : p->fmt, gd, st, tab, hid, m, *p, btab);
     return cuda_ok(cudaGetLastError(), "chain moe block rows launch");
 }
@@ -9684,6 +9881,7 @@ static int moe_bd_dn_launch(const CcExpert *tab, const int *ids, float *hid, con
 #define BD_MOE_TYPES(X) X(6) X(7) X(8) X(10) X(11) X(12) X(13) X(14) X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(29) X(39) X(40) X(42)
 /* 1 = both types have an integer step and the widths whole blocks of them */
 static int moe_bd_ok(const CcMoe *p) {
+    if (p->gs < 0 && (p->fmt != 122 || cc_moe_up_fmt(p) != 116)) return 0;
     int tg = p->fmt - 100, td = (p->fmt_d ? p->fmt_d : p->fmt) - 100;
     return tg >= 0 && tg < 43 && td >= 0 && td < 43 && bd_fmt_ok(p->fmt) && bd_fmt_ok(td + 100) && bdi_moe_has(tg) && bdi_moe_has(td) &&
            p->D % BD_BLK[tg] == 0 && p->I % BD_BLK[td] == 0 && p->K <= CC_ROUTE_KMAX && !p->planar;
@@ -9828,7 +10026,8 @@ static int moe_bd_launch(DeviceContext *ctx, const CcExpert *tab, const float *x
         coli_launch(bd_stage_k, dim3(48u, (unsigned)sn), 256, 0, st, tab, ids, *p, ctx->moe_stage, sslot, ctx->moe_stage_n, gub, dnb);
     }
     if (moe_nv4_launch(tab, x, ids, hid, p, st, stg, sslot)) return 1;
-    switch (tg) {
+    if (cc_moe_up_fmt(p)) ok = q38_cuda::mixed_gu_launch(tab, x, ids, hid, p, btab, ctx->smem_optin, stg, sslot, 0, st);
+    else switch (tg) {
 #define BD_GU_CASE(t) case t: ok = moe_bd_gu_launch<t>(tab, x, ids, hid, p, btab, ctx->smem_optin, stg, sslot, st, gxq); break;
         BD_MOE_TYPES(BD_GU_CASE)
 #undef BD_GU_CASE
@@ -9859,13 +10058,6 @@ static int moe_launch(const CcExpert *tab, const float *x, const int *ids, float
     return cuda_ok(cudaGetLastError(), "chain moe launch");
 }
 /* the staging a decode step's host experts go to (moe_bd_launch): stage NULL, none */
-extern "C" int coli_cuda_moe_stage(int device, void *stage, size_t slot_bytes, int slots) {
-    DeviceContext *ctx = find_ctx(device);
-    if (!ctx || (stage && (slots < 1 || slot_bytes % 16))) return 0;
-    ctx->moe_stage = (char *)stage; ctx->moe_stage_slot = stage ? slot_bytes : 0;
-    ctx->moe_stage_n = stage ? (slots < BD_STAGE_SLOTS ? slots : BD_STAGE_SLOTS) : 0;
-    return 1;
-}
 /* coli_cuda_moe_async with gxq: x's rows already quantized (cuda_chain.h's cc_xq_row_bytes(D) a row, x's rows packed:
  * the chain's cc_router_route), which a decode step's GGUF experts' gate and up blocks copy instead of quantizing x each
  * (moe_bd_gu_k: the same codes, the same bits; 41.8 -> 41.0 us a layer of Qwen4's on an RTX PRO 4000) */
@@ -9881,6 +10073,7 @@ extern "C" int coli_cuda_moe_async(int device, const CcExpert *tab, const float 
 }
 static int moe_async(int device, const CcExpert *tab, const float *x, const int *ids, const float *w,
                      float *hid, float *y, const float *hy, const CcMoe *p, void *stream, const void *gxq) {
+    if (q38_flash_schedule && !gxq) return q38_cuda::run(device, tab, x, ids, w, hid, y, hy, p, stream);
     if (fault_injected()) return 0;
     if (!tab || !ids || !hid || !p || p->S < 1 || p->K < 1 || p->D < 32 || p->I < 32 || p->D % 32 || p->I % 32 || p->act < 0 || p->act > 2 ||
         (p->act == 2 && !(p->act_a > 0.f)) || p->esc_off < 0) return 0;
@@ -9903,8 +10096,18 @@ static int moe_async(int device, const CcExpert *tab, const float *x, const int 
                     (!x || ((uintptr_t)(x + p->x_off) & 15) == 0) && p->x_row % 4 == 0;
         MoeSort bm = moe_sort_of(hid, p);
         const uint4 *gq = gxq && p->x_off == 0 && p->x_row == p->D && p->D % 128 == 0 ? (const uint4 *)gxq : nullptr;
-        if ((p->parts & 1) && (!x || !(brows ? moe_rows_bd_launch(bc, tab, x, ids, hid, bm, p, btab, bst) : moe_bd_launch(bc, tab, x, ids, hid, p, bst, gq))))
-            return 0;
+        if (p->parts & 1) {
+            if (!x) return 0;
+            const bool staged = brows && !p->lay_S && !p->planar && !p->act && !p->esc_off &&
+                bc->moe_stage && bc->moe_stage_n >= 2 && bc->moe_stage_n <= Q38_CUDA_BATCH_SLOTS &&
+                q38_cuda_moe_tile64(bc->compute_major, p->S, p->D, p->I, p->K, p->E, p->fmt, p->fmt_d) &&
+                q38_cuda::hcm_moe_able(bc, p, btab);
+            if (staged) {
+                const q38_cuda::MoeSort sorted = q38_cuda::moe_sort_of(hid, p);
+                if (!q38_cuda::moe_rows_bd_launch(bc, tab, x, ids, hid, sorted, p, btab, bst)) return 0;
+            } else if (!(brows ? moe_rows_bd_launch(bc, tab, x, ids, hid, bm, p, btab, bst) :
+                               moe_bd_launch(bc, tab, x, ids, hid, p, bst, gq))) return 0;
+        }
         if (p->parts & 2) {
             if (!w || !y || (p->h_off >= 0 && !hy)) return 0;
             dim3 g((unsigned)((p->D + 255) / 256), (unsigned)p->S);
@@ -9960,6 +10163,7 @@ static int moe_async(int device, const CcExpert *tab, const float *x, const int 
  * taken (another type, few rows: the caller's chunks), 0 a failure. */
 extern "C" int coli_cuda_moe_cols_async(int device, const CcExpert *tab, const float *x, const int *ids, const float *w,
                                         float *hid, float *y, const CcMoe *p, int cols, void *stream) {
+    if (q38_flash_schedule) return q38_cuda::cols(device, tab, x, ids, w, hid, y, p, cols, stream);
     if (fault_injected()) return 0;
     if (!tab || !x || !ids || !w || !hid || !y || !p || p->parts != 3 || p->h_off >= 0 || p->lay_S || p->lay_s0 || p->act || p->esc_off ||
         p->fmt < 100 || p->S <= CC_MOE_FRAME_ROWS || p->K < 1 || p->E < 1 || p->E > 4096 || cols < 128 || cols % 128 ||
@@ -9971,6 +10175,17 @@ extern "C" int coli_cuda_moe_cols_async(int device, const CcExpert *tab, const f
     if (!btab || !hcg_ok(bc) || p->D % HCG_BK || p->I % HCG_BK || ((uintptr_t)(x + p->x_off) & 15) || p->x_row % 4 ||
         !hcm_moe_able(bc, p, btab)) return -1;
     CcMoe q = *p; q.D = cols < p->D ? cols : p->D;   /* the sort's integers after the slots' I and a slice's outputs */
+    /* The paged scheduler can lend the decode transfer bank for a
+     * grouped prompt. Use the same sorted batches as compact Flash,
+     * without changing the scheduler, page handling or activation type. */
+    if (bc->moe_stage && bc->moe_stage_n >= 2 && bc->moe_stage_n <= Q38_CUDA_BATCH_SLOTS &&
+        !p->planar &&
+        q38_cuda_moe_tile64(bc->compute_major, p->S, p->D, p->I, p->K, p->E, p->fmt, p->fmt_d)) {
+        const q38_cuda::MoeSort sorted = q38_cuda::moe_sort_of(hid, &q);
+        t_hcm_nomem = 0;
+        const int ok = q38_cuda::moe_rows_bd_launch(bc, tab, x, ids, hid, sorted, p, btab, (cudaStream_t)stream, cols, w, y);
+        return ok ? 1 : t_hcm_nomem ? -1 : 0;
+    }
     MoeSort m = moe_sort_of(hid, &q);
     /* No memory for the tiles' scratch is not a lost device: the sort wrote hid alone, which the caller's own calls
      * write again. A card full of experts refused the 40 MB a group of 1024 rows asks (the scratch held is a
@@ -12680,10 +12895,10 @@ static int moe_rows_launch(DeviceContext *ctx, const CcExpert *tab, const float 
         unsigned ga = (unsigned)((A + 255) / 256);
         if (!cuda_ok(cudaMemsetAsync(m.cnt, 0, (size_t)p->E * sizeof(int), st), "chain moe sort")) return 0;
         /* The tiled layout stores the sort arrays before the floats. Give the shared kernels those addresses and this tile size. */
-        const ::MoeSort sort = {m.cnt, m.base, m.cur, m.ntile, m.te, m.tr, m.order, m.posof, m.T, bm};
-        coli_launch(::moe_sort_count_k, ga, 256, 0, st, tab, ids, sort, *p);
-        coli_launch(::moe_sort_scan_k, 1, 32, 0, st, sort, *p);
-        coli_launch(::moe_sort_place_k, ga, 256, 0, st, tab, ids, sort, *p);
+        const q38_cuda::MoeSort sort = {m.cnt, m.base, m.cur, m.ntile, m.te, m.tr, m.order, m.posof, m.T, bm, nullptr, 0};
+        coli_launch(q38_cuda::moe_sort_count_k, ga, 256, 0, st, tab, ids, sort, *p);
+        coli_launch(q38_cuda::moe_sort_scan_k, 1, 32, 0, st, sort, *p, (const CcExpert *)nullptr, (char *)nullptr, (size_t)0, 0, (size_t)0, (size_t)0);
+        coli_launch(q38_cuda::moe_sort_place_k, ga, 256, 0, st, tab, ids, sort, *p);
     }
     if (f16) {
         constexpr int WNP = WF == 4 ? 40 : WF;

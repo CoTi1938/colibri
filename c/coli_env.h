@@ -224,6 +224,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_CHAIN_QKV", CE_STR, CE_OLMOE, 0, NULL},
     {"COLI_CUDA_CHAIN_ROUTER_GATE", CE_STR, CE_QWEN, 0, NULL},
     {"COLI_CUDA_CHAIN_ROWS", CE_INT, CE_OLMOE | CE_QWEN | CE_QWEN38 | CE_MIMO, 0, NULL},
+    {"COLI_CUDA_CHAIN_ROWS_STAGE_ASYNC", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_SERVE_LAG", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_SERVE_THREADS", CE_STR, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_SIDE", CE_BOOL, CE_QWEN38, 0, NULL},
@@ -307,15 +308,20 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_MOE_BATCH_MIN",          CE_STR   , CE_DSV4                                         , 0             , NULL},
     {"COLI_CUDA_MOE_BM", CE_INT, CE_QWEN, 0, NULL}, /* Routed-expert tensor-core tile or kernel mode. Default 0 selects automatically. */
     {"COLI_CUDA_MOE_DEDUP", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
+    {"COLI_CUDA_MOE_DIRECT_SLOT", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_DN_I8", CE_INT, CE_QWEN, 0, NULL}, /* INT8 expert down-projection mode. Inherits MOE_I8 when unset. */
     {"COLI_CUDA_MOE_DOUBLE",             CE_STR   , CE_DSV4                                         , 0             , NULL},
     {"COLI_CUDA_MOE_FP4", CE_BOOL, CE_INKLING, 0, NULL},
     {"COLI_CUDA_MOE_FUSED", CE_BOOL, CE_QWEN, 0, NULL}, /* Set to 1 to enable experimental fused routed-expert down sums. Default off. */
+    {"COLI_CUDA_MOE_GU_PAIR2", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_GV", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_HCM", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_I8", CE_BOOL, CE_QWEN, 0, NULL}, /* INT8 routed-expert gate and up projections. Default on except in a test without a benchmark. */
     {"COLI_CUDA_MOE_IQ8", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL}, /* A prompt chunk's IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S experts on the int8 tensor cores; 0: the f16 tiles. */
+    {"COLI_CUDA_MOE_L2_EVICT", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_NV4", CE_BOOL, CE_INKLING, 0, NULL},
+    {"COLI_CUDA_MOE_PREQ_BDX", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
+    {"COLI_CUDA_MOE_SORT_SCAN", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MOE_STRIP", CE_INT, CE_QWEN, 0, NULL}, /* Down-projection strip width in columns. Requires a multiple of 256 below D. Default 0 disables strips. */
     {"COLI_CUDA_MOE_TILE128", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_MTP",                    CE_INT   , CE_COLIBRI                                      , 0             , NULL},
@@ -340,11 +346,21 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_Q38_AUTO", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_CPU_Q5", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_DN_FLOW", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_DOWN", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_DOWN_PACK", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_DOWN_TILE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_GATE_PAIR", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_GU", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_GU_COMPACT", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_HC_BATCH", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_HC_LOCAL", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_HC_NARROW", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_HC_PAIR", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_HC_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_IQ_GU", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_PACK_HIDDEN", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_PANELS", CE_INT, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_PANEL_DIR", CE_INT, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_PANEL_PIPE", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_REUSE_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_SPLIT_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
@@ -371,11 +387,17 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_ROUTE_COPY_WIDE", CE_BOOL, CE_QWEN, 0, NULL}, /* A decode step's route kernel copies its rows to the host with the whole block (256 threads); 0: a warp a row. */
     {"COLI_CUDA_ROUTE_FAST", CE_BOOL, CE_QWEN, 0, NULL}, /* Specialized router for 256 experts. Defaults to the active profile. */
     {"COLI_CUDA_ROUTE_WARP", CE_BOOL, CE_QWEN, 0, NULL}, /* The 256-expert router with a warp a row (cc_route_256w_k); 0: a block of 256. */
+    {"COLI_CUDA_ROWS_STAGE_CTAS", CE_INT, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_ROWS_STAGE_GU", CE_INT, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_ROWS_STAGE_LOWPRI", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_SHARED_W4A16",           CE_INT   , CE_COLIBRI                                      , 0             , NULL},
     {"COLI_CUDA_SHARED_W4A16_MIN_ROWS",  CE_INT   , CE_COLIBRI                                      , 0             , NULL},
     {"COLI_CUDA_SK_PART", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
+    {"COLI_CUDA_STAGE_ASYNC", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_STAGE_EXTRA_MB", CE_FLOAT, CE_QWEN | CE_QWEN38, 0, NULL},
     {"COLI_CUDA_STAGE_LOWVRAM_MB", CE_FLOAT, CE_QWEN | CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_STAGE_MODE", CE_INT, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_STAGE_PASS_ON_STG", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_TC_F16", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_TC_GEMM", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_TC_INT4", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
