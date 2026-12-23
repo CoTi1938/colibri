@@ -2,13 +2,7 @@ name: Metal runtime checks
 on:
   push:
     branches: [codex/metal-chain-dispatch]
-    paths:
-      - 'c/qwen36_metal.m'
-      - 'c/qwen36_gpu.h'
-      - 'c/metal/**'
-      - 'c/vk_metal*.c'
-      - 'c/tests/test_metal_chain.c'
-      - '.github/workflows/metal-runtime.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 
