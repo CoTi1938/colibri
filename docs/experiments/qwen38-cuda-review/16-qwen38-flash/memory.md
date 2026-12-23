@@ -1,6 +1,6 @@
 # Qwen3.8 Flash · free memory at peak use
 
-[Throughput](base.md) · [TTFT and total time](latency.md) · [Samples](manifests.md) · [Starting limits](starts.tsv)
+[Throughput](base.md) · [Samples](manifests.md) · [Starting limits](starts.tsv)
 
 **dev → Flash** in decimal GB. Δ is free memory on Flash minus free memory on dev. Each value is the lower of the two measured minima during completed requests. The headings give the VRAM + RAM limits.
 

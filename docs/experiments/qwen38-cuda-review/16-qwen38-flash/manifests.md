@@ -1,6 +1,6 @@
 # Qwen3.8 Flash · experiment records and samples
 
-[Throughput](base.md) · [TTFT](latency.md) · [Memory](memory.md) · [Index](manifest.json) · [Weight shards](weights.json) · [Starting limits](starts.tsv)
+[Throughput](base.md) · [Memory](memory.md) · [Index](manifest.json) · [Weight shards](weights.json) · [Starting limits](starts.tsv)
 
 Each workload has two slots per engine in **Flash → dev → dev → Flash** order. The sample file includes stops and CUDA limits. The JSON uses A for Flash and B for dev. These two-run records are marked `validator_compatible=false`. The project requires at least three completed observations per engine.
 

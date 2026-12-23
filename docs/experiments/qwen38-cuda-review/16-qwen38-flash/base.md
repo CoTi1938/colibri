@@ -1,6 +1,6 @@
 # Qwen3.8 Flash · throughput on RTX PRO 6000 Blackwell Server Edition
 
-[Evidence index](../README.md) · **[TTFT and total time](latency.md)** · **[Free RAM and VRAM](memory.md)** · [Prefill](prefill.md) · [Manifests and samples](manifests.md)
+[Evidence index](../README.md) · **[Free RAM and VRAM](memory.md)** · [Manifests and samples](manifests.md)
 
 Across **10 completed pairs without weight reads**, the median change was **+54.32% reading** and **+72.47% generation**. Two runs per engine. The other 70 inputs are shown separately below.
 
@@ -35,7 +35,7 @@ All arrows run from **dev** `f041a45c` **→ Flash** `f9fcdb67`. Headers give VR
 
 During these short requests dev read weights from an ext4 volume backed by RAM. Flash had no measured reads. The last column gives the mean amount dev read per run. These figures do not measure an SSD. No relative gains are computed here.
 
-On both third chat turns, Flash reused 1,024 input tokens and dev reused none. [Fresh-token prefill](prefill.md) accounts for that difference.
+On both third chat turns, Flash reused 1,024 input tokens and dev reused none.
 
 ### 12 + 64 GB · IQ1_M
 
@@ -177,7 +177,7 @@ One NVIDIA RTX PRO 6000 Blackwell Server Edition (SM 12.0, 97,887 MiB, driver 59
 
 Each of 18 groups ran in Flash, dev, dev, Flash order, with fresh processes and at least 30 seconds between runs. The warm-up used 64 input and 16 output tokens. The 64 cold, 512 in sequence and 64 final rows share a process when present. Cold means the first request after warm-up. Chat uses fixed turns with prefix reuse. The context curve leaves room for 128 generated tokens. For example, 1,920 input tokens use a 2K window. K/V is FP16 unless marked KV4.
 
-Read is the complete input length divided by client time to first text. Generate is 127 divided by the seconds from the first to the last of 128 text events. Each rate is the median of two observations, equal to their mean. Change is `100 × (Flash / dev − 1)` using unrounded rates. Rates include slower cases. The [prefill report](prefill.md) separately covers new rows and engine timing. Run `python3 -B check_tables.py` from the [parent directory](../README.md) to recompute the displayed values.
+Read is the complete input length divided by client time to first text. Generate is 127 divided by the seconds from the first to the last of 128 text events. Each rate is the median of two observations, equal to their mean. Change is `100 × (Flash / dev − 1)` using unrounded rates. Rates include slower cases. The sample records include time to first text and engine timing where available.
 
 Up to 2,048 input tokens the client allowed 30 seconds and 2 GiB of reads. For longer inputs the first weight read stopped either engine. Dev also had the TTFT cutoff above. Both process bytes and device sectors had to rise to count a read. Long requests selected by these limits cannot support an overall speedup estimate. Each engine has at most two measurements per input, below the three required by the project performance gate.
 
