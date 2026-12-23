@@ -2,9 +2,10 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Add --rows or --gguf to time products, including a byte comparison of the
-output of both builds. Both use the current driver and headers. Each embeds
-its own Metal source. Results measure time per operation, not tokens/s.
+Use --rows, --gguf, --experts or --decode to time products and compare
+output bytes. Both builds use the current driver and headers, each with
+its own Metal source. Use --crossover without --base for adjacent decode
+timings on the same buffers. Results measure time per operation, not tokens/s.
 """
 import argparse
 import contextlib
@@ -19,7 +20,7 @@ CASES = ("lookup", "copy", "add", "mixed")
 PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
 
 
-def build(folder, label, revision, rows):
+def build(folder, label, revision, rows, crossover=False):
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
@@ -28,19 +29,20 @@ def build(folder, label, revision, rows):
         data = (subprocess.check_output(["git", "show", revision + ":c/" + path], cwd=C)
                 if revision else (C / path).read_bytes())
         (root / path).write_bytes(data)
+    flags = ["-DQ36_BENCH_EXPERT_VECTORS"] if crossover else []
     obj = root / "runtime.o"
     exe = root / "bench"
-    subprocess.run(["clang", "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
+    subprocess.run(["clang", *flags, "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
                     root / "qwen36_metal.m", "-o", obj], cwd=C, check=True)
     driver = "tests/bench_metal_rows.c" if rows else "tests/bench_metal_runtime.c"
-    subprocess.run(["clang", "-O3", "-std=gnu2x", "-I.", "-DCOLI_VULKAN", "-DCOLI_METAL",
+    subprocess.run(["clang", *flags, "-O3", "-std=gnu2x", "-I.", "-DCOLI_VULKAN", "-DCOLI_METAL",
                     driver, obj, *(root / path for path in extra), "-framework", "Metal",
                     "-framework", "Foundation", "-o", exe], cwd=C, check=True)
     return exe
 
 
-def sample(proc, cases):
-    proc.stdin.write("\n")
+def sample(proc, cases, command="\n"):
+    proc.stdin.write(command)
     proc.stdin.flush()
     values = {}
     for expected in cases:
@@ -72,7 +74,10 @@ def equal_outputs(files):
 def compare(exes, args):
     cases = CASES
     extra = []
-    if args.experts:
+    if args.decode or args.crossover:
+        cases = ("top1", "top2", "top4", "top8")
+        extra = ["--decode"]
+    elif args.experts:
         cases = ("e13-1-0", "e13-16-0", "e13-40-0", "e13-65-0", "e13-9-33")
         extra = ["--experts"]
     elif args.gguf:
@@ -88,15 +93,27 @@ def compare(exes, args):
     def worker(j):
         cmd = [exes[j], files[j], *extra] if matrix else [exes[j]]
         with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-            sample(proc, cases)
-            sample(proc, cases)
+            if not args.crossover:
+                sample(proc, cases)
+                sample(proc, cases)
             yield proc
             proc.stdin.close()
             if proc.wait() != 0:
                 raise RuntimeError(f"failed to shut down {proc.args}")
 
     runs = [[], []]
-    if args.serial:
+    if args.crossover:
+        print("Single process. A = generic, B = specialized GGUF expert vectors.")
+        with worker(0) as proc:
+            runs = [[{} for _ in range(args.rounds)] for _ in range(2)]
+            for index, case in enumerate(cases):
+                commands = "ABCDEFGH"[2 * index:2 * index + 2]
+                for i in range(-4, args.rounds):
+                    for j in (i % 2, 1 - i % 2):
+                        record = sample(proc, (case,), commands[j])
+                        if i >= 0:
+                            runs[j][i].update(record)
+    elif args.serial:
         # Keep only one driver and one set of Metal pipelines resident.
         # Collect two equal blocks per build, reversing the order halfway.
         print("Serial runs in ABBA order. Timing pairs are across blocks.")
@@ -133,10 +150,12 @@ def report(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="Git revision with the original qwen36_metal.m")
+    parser.add_argument("--base", help="Git revision with the original qwen36_metal.m")
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
+    mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
+    mode.add_argument("--decode", action="store_true", help="compare 1 to 8 expert slots for one token")
     mode.add_argument("--experts", action="store_true", help="compare routed experts with small, large and mixed tiles")
     mode.add_argument("--gguf", action="store_true", help="compare GGUF products and check the output bytes")
     mode.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
@@ -145,13 +164,22 @@ def main():
     args = parser.parse_args()
     if args.rounds < 2 or args.rounds % 2:
         parser.error("--rounds must be even and at least 2")
-    rev = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
-                                   args.base + "^{commit}"], cwd=C, text=True).strip()
-    print("Base revision", rev, flush=True)
+    if args.crossover:
+        if args.base or args.serial:
+            parser.error("--crossover compares the two kernels within one build")
+    else:
+        if not args.base:
+            parser.error("--base is required to compare revisions")
+        rev = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                       args.base + "^{commit}"], cwd=C, text=True).strip()
+        print("Base revision", rev, flush=True)
     with tempfile.TemporaryDirectory() as temp:
         folder = pathlib.Path(temp)
-        matrix = args.rows or args.gguf or args.experts
-        exes = [build(folder, "base", rev, matrix), build(folder, "candidate", None, matrix)]
+        if args.crossover:
+            exes = [build(folder, "candidate", None, True, crossover=True)]
+        else:
+            matrix = args.rows or args.gguf or args.experts or args.decode
+            exes = [build(folder, "base", rev, matrix), build(folder, "candidate", None, matrix)]
         if args.build_only:
             return
         rows = compare(exes, args)

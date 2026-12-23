@@ -23,6 +23,10 @@ if [[ $suite == all || $suite == bench ]]; then
         --gguf --csv "$out/gguf.csv" 2>&1 | tee "$out/gguf.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" \
         --experts --csv "$out/experts.csv" 2>&1 | tee "$out/experts.log"
+    python3 tools/bench_metal_runtime.py --base "$baseline" \
+        --decode --csv "$out/decode.csv" 2>&1 | tee "$out/decode.log"
+    python3 tools/bench_metal_runtime.py --crossover --rounds 24 \
+        --csv "$out/crossover.csv" 2>&1 | tee "$out/crossover.log"
 fi
 if [[ $suite == all || $suite == chain ]]; then
     make tests/test_qwen36_expert_grid

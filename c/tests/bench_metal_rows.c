@@ -1,6 +1,6 @@
-/* Compare the chain's row formats through the engine API. Called by
- * tools/bench_metal_runtime.py --rows or --gguf. Both builds write the actual output
- * bytes for every shape so the driver can reject any changed result. */
+/* Compare the chain's matrix products and the native and GGUF expert kernels.
+ * tools/bench_metal_runtime.py checks the output bytes for every shape.
+ * Its --crossover mode compares both decode paths in the same process. */
 #include "../qwen36_gpu.h"
 #include "../vk_chain.h"
 #include <math.h>
@@ -186,6 +186,94 @@ static int expert_bench(FILE *f) {
     return 0;
 }
 
+/* A single layer at Qwen3.6-35B-A3B's widths. All eight slots together
+ * stay under 16 MiB. Test three down formats, then time Q5_K with Q4_K gate/up. */
+enum { DH = 2048, DI = 512, DK = 8 };
+#ifdef Q36_BENCH_EXPERT_VECTORS
+int q36_bench_use_vec = 1;
+#endif
+static void decode_case(Experts *e, int k, FILE *snapshot) {
+    uint32_t *p = q36_tensor_data(e->pairs);
+    float *h = q36_tensor_data(e->h), *y = q36_tensor_data(e->y);
+    for (int j = 0; j < k; ++j) p[j] = ((uint32_t)(7 - j) << 28) | ((j + 1) % k);
+    for (int j = 0; j < k * DI; ++j) h[j] = NAN;
+    for (int j = 0; j < k * DH; ++j) y[j] = NAN;
+    double gpu_ms = 0;
+    uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    CHECK(q36_expert_gate_up_gq(e->h, e->x, e->pairs, 0, k, e->slots, 1, DH, DI, k, &e->types));
+    CHECK(q36_expert_down_gq(e->y, e->h, e->pairs, 0, k, e->slots, 1, DH, DI, k, &e->types));
+    CHECK(q36_gpu_flush_timed(&gpu_ms) && q36_gpu_sync());
+    uint64_t elapsed = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start;
+    for (int j = 0; j < k * DI; ++j) CHECK(isfinite(h[j]));
+    for (int j = 0; j < k * DH; ++j) CHECK(isfinite(y[j]));
+    if (snapshot) {
+        CHECK(fwrite(h, sizeof(float), k * DI, snapshot) == (size_t)k * DI);
+        CHECK(fwrite(y, sizeof(float), k * DH, snapshot) == (size_t)k * DH);
+    } else printf("top%d %.1f %llu\n", k, gpu_ms * 1e6, (unsigned long long)elapsed);
+}
+
+static int decode_bench(FILE *f) {
+    Experts e = {0};
+    e.x = q36_tensor_new(DH * 4);
+    e.h = q36_tensor_new(DK * DI * 4);
+    e.y = q36_tensor_new(DK * DH * 4);
+    e.pairs = q36_tensor_new(DK * 4);
+    CHECK(e.x && e.h && e.y && e.pairs);
+    for (int i = 0; i < DH; ++i) ((float *)q36_tensor_data(e.x))[i] = value();
+    size_t gu = 2 * DI * q36_gq_row_bytes(12, DH), cap = gu + DH * q36_gq_row_bytes(14, DI);
+    e.types.gate = e.types.up = 12;
+    for (int j = 0; j < DK; ++j) {
+        e.slots[j] = q36_tensor_new(cap);
+        CHECK(e.slots[j]);
+        uint8_t *w = q36_tensor_data(e.slots[j]);
+        for (size_t i = 0; i < cap; ++i) w[i] = (uint8_t)next_u32();
+        block_scales(w, gu, 112);
+        e.types.sg[j] = 0.75f; e.types.su[j] = 1.25f; e.types.sd[j] = 0.5f + j * 0.0625f;
+    }
+    const int types[] = {12, 14, 13};
+    for (int i = 0; i < 3; ++i) {
+        e.types.down = types[i];
+        for (int j = 0; j < DK; ++j)
+            block_scales((uint8_t *)q36_tensor_data(e.slots[j]) + gu, DH * q36_gq_row_bytes(types[i], DI), 100 + types[i]);
+        for (int k = 1; k <= DK; k *= 2) {
+#ifdef Q36_BENCH_EXPERT_VECTORS
+            /* Verify both projections before collecting adjacent timings. */
+            float reference[DK * (DH + DI)];
+            q36_bench_use_vec = 0;
+            decode_case(&e, k, f);
+            memcpy(reference, q36_tensor_data(e.h), k * DI * sizeof(float));
+            memcpy(reference + k * DI, q36_tensor_data(e.y), k * DH * sizeof(float));
+            q36_bench_use_vec = 1;
+#endif
+            decode_case(&e, k, f);
+#ifdef Q36_BENCH_EXPERT_VECTORS
+            CHECK(!memcmp(reference, q36_tensor_data(e.h), k * DI * sizeof(float)));
+            CHECK(!memcmp(reference + k * DI, q36_tensor_data(e.y), k * DH * sizeof(float)));
+#endif
+        }
+    }
+    CHECK(!fclose(f));
+#ifdef Q36_BENCH_EXPERT_VECTORS
+    fprintf(stderr, "All decode projections match bit for bit.\n");
+#endif
+    int cmd;
+    while ((cmd = getchar()) != EOF) {
+#ifdef Q36_BENCH_EXPERT_VECTORS
+        CHECK(cmd >= 'A' && cmd <= 'H');
+        q36_bench_use_vec = (cmd - 'A') & 1;
+        decode_case(&e, 1 << ((cmd - 'A') / 2), NULL);
+#else
+        for (int k = 1; k <= DK; k *= 2) decode_case(&e, k, NULL);
+#endif
+        puts("ok");
+        fflush(stdout);
+    }
+    for (int j = 0; j < DK; ++j) q36_tensor_free(e.slots[j]);
+    q36_tensor_free(e.x); q36_tensor_free(e.h); q36_tensor_free(e.y); q36_tensor_free(e.pairs);
+    q36_gpu_cleanup();
+    return 0;
+}
+
 int main(int argc, char **argv) {
     CHECK((argc == 2 || argc == 3) && q36_gpu_completes(5) && vkc_init());
     int gguf = argc == 3 && !strcmp(argv[2], "--gguf");
@@ -193,6 +281,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Metal device: %s\n", q36_gpu_device_name());
     FILE *f = fopen(argv[1], "wb");
     CHECK(f);
+    if (argc == 3 && !strcmp(argv[2], "--decode")) return decode_bench(f);
     if (argc == 3 && !strcmp(argv[2], "--experts")) return expert_bench(f);
     const int blocks[] = {108, 112, 113, 114};
     const int formats[] = {1, 2, 4, 7, 10, 11, 12, 13, 14};
