@@ -3936,15 +3936,147 @@ static int serve_one_turn(Model *m, ServeReq *q);
 static int serve_one(Model *m, ServeReq *q){
     return serve_one_turn(m,q);
 }
+/* Optional Linux profiling client (tools/qwen38_profile). The ordinary engine
+ * has no profiler dependency. Edges delimit one served request after READY. */
+#if defined(__linux__) && defined(__GNUC__)
+extern void q38_profile_phase(const char *phase) __attribute__((weak));
+static void q38_profile_edge(Model *m,const ServeReq *q,const char *phase){
+#ifdef COLI_CUDA
+    q38fx_radio_edge(m,q->id,phase);
+#else
+    (void)m;
+#endif
+    if(q38_profile_phase&&!strcmp(q->id,"profile"))q38_profile_phase(phase);
+}
+#else
+static void q38_profile_edge(Model *m,const ServeReq *q,const char *phase){
+#ifdef COLI_CUDA
+    q38fx_radio_edge(m,q->id,phase);
+#else
+    (void)m;(void)q;(void)phase;
+#endif
+}
+#endif
+static int *q38_load_force_ids(const char *path, int vocab, int *out_n){
+    *out_n=0;
+    if(!path||!*path||!strcmp(path,"off"))return NULL;
+    FILE *f=fopen(path,"r");
+    if(!f){fprintf(stderr,"[Q38_FORCE_IDS] cannot open %s\n",path);exit(1);}
+    int cap=256,n=0,*arr=(int*)malloc((size_t)cap*sizeof(int)),v=0;
+    while(fscanf(f,"%d",&v)==1){
+        if(v<0||v>=vocab){fprintf(stderr,"[Q38_FORCE_IDS] invalid token id %d (vocab=%d) in %s\n",v,vocab,path);exit(1);}
+        if(n==cap){cap*=2;arr=(int*)realloc(arr,(size_t)cap*sizeof(int));}
+        arr[n++]=v;
+    }
+    fclose(f);
+    *out_n=n;
+    return arr;
+}
 static int serve_one_turn(Model *m, ServeReq *q){
+    if(q->id[0]=='_'&&!strncmp(q->id,"__reset_",8)){
+        int keepenv=strstr(q->id,"keepenv")!=NULL;
+        if(!keepenv){
+            int lk0=strstr(q->id,"lk0")!=NULL;
+            int kvp1=strstr(q->id,"kvp1")!=NULL;
+            int pr0=strstr(q->id,"pr0")!=NULL;
+            int la0=strstr(q->id,"la0")!=NULL;
+            setenv("COLI_LOOKUP",lk0?"0":"1",1);
+            setenv("COLI_KV_PREFIX",kvp1?"1":"0",1);
+            setenv("COLI_CUDA_CHAIN_PROMOTE",pr0?"0":"128",1);
+            setenv("COLI_CUDA_LOOKAHEAD_TOP2",la0?"0":"1",1);
+            if(strstr(q->id,"4bfp32")!=NULL){
+                setenv("COLI_CUDA_ATTN_SEL_TC","0",1);
+                setenv("COLI_CUDA_ATTN_SEL_GATHER","0",1);
+            }else if(strstr(q->id,"4b0")!=NULL){
+                setenv("COLI_CUDA_ATTN_SEL_TC","1",1);
+                setenv("COLI_CUDA_ATTN_SEL_GATHER","0",1);
+            }else if(strstr(q->id,"4b1")!=NULL){
+                setenv("COLI_CUDA_ATTN_SEL_TC","1",1);
+                setenv("COLI_CUDA_ATTN_SEL_GATHER","1",1);
+            }
+        }
+        if(q->payload&&q->plen>1){
+            char *pbuf=(char*)malloc((size_t)q->plen+1);
+            if(pbuf){
+                memcpy(pbuf,q->payload,(size_t)q->plen);pbuf[q->plen]='\0';
+                for(char *tok=strtok(pbuf," \t\r\n");tok;tok=strtok(NULL," \t\r\n")){
+                    char *eq=strchr(tok,'=');
+                    if(!eq)continue;
+                    *eq='\0';
+                    const char *k=tok,*v=eq+1,*en=k;
+                    if(!strcmp(k,"lk"))en="COLI_LOOKUP";
+                    else if(!strcmp(k,"kvp"))en="COLI_KV_PREFIX";
+                    else if(!strcmp(k,"pr"))en="COLI_CUDA_CHAIN_PROMOTE";
+                    else if(!strcmp(k,"la"))en="COLI_CUDA_LOOKAHEAD_TOP2";
+                    else if(!strcmp(k,"graph"))en="COLI_CUDA_GRAPH";
+                    else if(!strcmp(k,"dfuse"))en="COLI_CUDA_DEC_FUSE";
+                    else if(!strcmp(k,"fids"))en="Q38_FORCE_IDS";
+                    else if(!strcmp(k,"rdump"))en="Q38_RADIO_DUMP";
+                    else if(strncmp(k,"COLI_",5)!=0&&strncmp(k,"Q38_",4)!=0)en=NULL;
+                    if(en){
+                        if(!strcmp(v,"unset")||!strcmp(v,"auto"))unsetenv(en);
+                        else setenv(en,v,1);
+                    }
+                }
+                free(pbuf);
+            }
+        }
+        q38_prefix_cache_invalidate();
+        g_q38_last_snapped=0;
+        reset_recurrent(m);
+        m->kv_len=0;m->kvp.len=0;m->kvp.tainted=0;
+        for(int s=0;s<g_q38_pins.n;s++)g_q38_pins.slot[s].len=0;
+        q38_psd_join();
+        coli_ps_clear(&g_q38_ps);
+        rt_snapshot_restore();
+        uint64_t sh=rt_counts_fnv64();
+#ifdef COLI_CUDA
+        const int bus=strstr(q->id,"nocpu")!=NULL;
+        if(!q38fx_serve_reset(m,bus,0)){
+            fprintf(stderr,"[qwen38 reset] FAILED id=%s: the card or the books could not be put back to the boot image\n",q->id);
+            fflush(stderr);
+            coli_serve_write_error(stdout,q->id,"RESET_FAILED");
+            fflush(stdout);
+            return 0;
+        }
+        sh=q38fx_reset_state_hash(m);
+#endif
+        srand(1);
+        fprintf(stderr,"[qwen38 reset] id=%s state_fnv=%016llx\n",q->id,(unsigned long long)sh);
+        fflush(stderr);
+        ColiServeDone dn={0,0.0,0.0,rss_gb(),0,0};
+        coli_serve_write_done(stdout,q->id,&dn);
+        fflush(stdout);
+        return 0;
+    }
+    if(q->id[0]=='_'&&!strncmp(q->id,"__tfnll_",8)){
+        int *ids=NULL, np=0;
+        encode_text_n(q->payload,(size_t)q->plen,&ids,&np);
+        int n_sc=q->max_tok>0&&q->max_tok<np?q->max_tok:256;
+        int np_pre=np-n_sc;
+        int saved_max_t=m->max_t;
+        double nll=0.0;
+        int scored=tf_nll(m,ids,np,np_pre,&nll);
+        m->max_t=saved_max_t;
+        fprintf(stderr,"[TF-NLL] id=%s pre=%d scored=%d nll=%.6f ppl=%.4f\n",q->id,np_pre,scored,nll,exp(nll));
+        fflush(stderr);
+        free(ids);
+        ColiServeDone dn={0,0.0,0.0,rss_gb(),np,0};
+        coli_serve_write_done(stdout,q->id,&dn);
+        fflush(stdout);
+        return 0;
+    }
     int *ids=NULL, np=0; float *lo=NULL; Q38ReqClock clk;
+    int force_n=0, *force_ids = (!strcmp(q->id,"profile")) ? q38_load_force_ids(getenv("Q38_FORCE_IDS"), m->c.vocab, &force_n) : NULL;
+    q38_profile_edge(m,q,"prefill");
 #ifdef COLI_CUDA
     q38fx_slru_begin_turn(m);
 #endif
-    if(!q38_serve_start(m,q,&ids,&np,&lo,&clk,1)) return 0;
+    if(!q38_serve_start(m,q,&ids,&np,&lo,&clk,1)){free(force_ids);q38_profile_edge(m,q,"end");return 0;}
 #ifdef COLI_CUDA
     q38fx_slru_begin_decode(m);
 #endif
+    q38_profile_edge(m,q,"decode");
     double request_started=clk.started;
     uint64_t hits_before=clk.hits, misses_before=clk.misses;
     Q38Timers timers_before=clk.timers;
@@ -3961,14 +4093,14 @@ static int serve_one_turn(Model *m, ServeReq *q){
     const int boundary=g_q38_prefix.len,reply_tail_n=np-boundary;
     const int save_reply=reply_chain&&g_q38_mux_slots<=1&&g_q38_last_snapped&&
         g_q38_prefix.valid&&g_q38_prefix.owner==m&&boundary>0&&reply_tail_n>0&&reply_tail_n<=8&&
-        !m->mtp&&!(m->vis_map&&m->vis_rows_n>0)&&spec.greedy&&
+        !force_ids&&!m->mtp&&!(m->vis_map&&m->vis_rows_n>0)&&spec.greedy&&
         spec.lookup&&!spec.on&&!spec.force&&!spec.lk_force&&spec.gate.det==2&&!spec.gate.off&&
         q38_cuda_option("COLI_CUDA_Q38_LOOKUP",reply_chain->q38_auto&&reply_chain->placement.prior)&&
         q38_cuda_option("COLI_CUDA_Q38_REPLY_LOOKUP",q38_cuda_auto());
     if(save_reply&&q38_reply_same_tail(&clk.replies,ids+boundary,reply_tail_n))
         spec.replies=&clk.replies;
 #endif
-    if(n_eos>0){memcpy(spec.eos_ids,eos_ids,(size_t)n_eos*sizeof(int));spec.n_eos=n_eos;}
+    if(!force_ids&&n_eos>0){memcpy(spec.eos_ids,eos_ids,(size_t)n_eos*sizeof(int));spec.n_eos=n_eos;}
     int picked=-1;
     double first_token_at=0.0,last_token_at=0.0;
     unsigned char sbuf[16]; int sbn=0;
@@ -3982,10 +4114,15 @@ static int serve_one_turn(Model *m, ServeReq *q){
         if(cancelled||stopped)break;
         dump_logits(lo, m->c.vocab);
         int tk = picked>=0 ? picked : serve_sample(lo, m->c.vocab, q->temp, q->top_p);
+        if(force_ids){
+            if(s >= force_n){ free(lo); lo=NULL; limited=0; break; }
+            tk = force_ids[s];
+        }
         char lptail[1024]; lptail[0]=0;
         if(q->logprobs>0) coli_logprob_tail(lptail,sizeof lptail,lo,m->c.vocab,tk,q->logprobs);
         free(lo); lo=NULL;
-        int is_eos=0; for(int e=0;e<n_eos;e++) if(tk==eos_ids[e]) is_eos=1;
+        int is_eos=0;
+        if(!force_ids){ for(int e=0;e<n_eos;e++) if(tk==eos_ids[e]) is_eos=1; }
         if(is_eos){ limited=0; break; }
         double token_at=now_s();
         if(!gen)first_token_at=token_at;
@@ -4033,9 +4170,11 @@ static int serve_one_turn(Model *m, ServeReq *q){
         q38_reply_append(r,spec.hist+np,spec.hist_n-np);
     }
 #endif
+    free(force_ids);
 #ifdef COLI_CUDA
     q38fx_books_flush(m);
 #endif
+    q38_profile_edge(m,q,"end");
     /* I vettori dell'immagine valgono per QUESTO turno soltanto: lasciarli
      * agganciati farebbe rispondere la richiesta successiva sulla foto
      * precedente, e la mappa e' per posizione assoluta, quindi combacerebbe

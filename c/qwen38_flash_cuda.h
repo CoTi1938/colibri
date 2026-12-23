@@ -4077,3 +4077,101 @@ static void q38fx_spec_det_inputs(Model *m, SpecGate *g, int pb) {
     const int hi_res = q38fx_hi_res(ch, m);
     g->det_capture_ms = hi_res ? 22.4 : (q38fx_usable_ar_n(ch) * 100 >= c->layers * c->experts * 20 ? 27.6 : 32.7);
 }
+static uint64_t q38fx_reset_state_hash(const Model *m) {
+    const Q38FlashChain *ch = g_cuda_chain && m ? (const Q38FlashChain *)m->flash_chain : NULL;
+    return q38fx_state_fnv64(ch, m);
+}
+
+static void q38fx_radio_edge(Model *m, const char *req_id, const char *phase) {
+    Q38FlashChain *ch = g_cuda_chain && m ? q38fx_of(m) : NULL;
+    const char *dmp = getenv("Q38_RADIO_DUMP");
+    if (!ch || !ch->ok || !dmp || !*dmp || !strcmp(dmp, "off") || !req_id || strcmp(req_id, "profile")) return;
+    if (!strcmp(phase, "prefill")) {
+        memset(ch->rd_route_fnv, 0, sizeof ch->rd_route_fnv);
+        memset(ch->rd_m_act, 0, sizeof ch->rd_m_act);
+        memset(ch->rd_u_bytes, 0, sizeof ch->rd_u_bytes);
+        memset(ch->rd_promo_bytes, 0, sizeof ch->rd_promo_bytes);
+        memset(ch->rd_promo_h2d_bytes, 0, sizeof ch->rd_promo_h2d_bytes);
+        memset(ch->rd_promo_d2d_bytes, 0, sizeof ch->rd_promo_d2d_bytes);
+        memset(ch->rd_promo_in_stg, 0, sizeof ch->rd_promo_in_stg);
+        ch->rd_route_fnv[1] = 14695981039346656037ULL;
+        ch->rd_route_fnv[2] = 14695981039346656037ULL;
+        ch->rd_r0[0] = ch->routes; ch->rd_p0[0] = ch->pool_reads; ch->rd_m0[0] = ch->host_misses;
+        ch->rd_pr0[0] = ch->promos; ch->rd_pv0[0] = ch->promo_victims; ch->rd_pb0[0] = ch->pr_braked;
+        ch->rd_fr0[0] = ch->frames; ch->rd_w0[0] = ch->wait_ms;
+        ch->rd_phase = 1;
+    } else if (!strcmp(phase, "decode")) {
+        ch->rd_r0[1] = ch->routes; ch->rd_p0[1] = ch->pool_reads; ch->rd_m0[1] = ch->host_misses;
+        ch->rd_pr0[1] = ch->promos; ch->rd_pv0[1] = ch->promo_victims; ch->rd_pb0[1] = ch->pr_braked;
+        ch->rd_fr0[1] = ch->frames; ch->rd_w0[1] = ch->wait_ms;
+        ch->rd_wds0 = ch->dm_wd_skipped; ch->rd_wdc0 = ch->dm_wd_copied;
+        ch->rd_pd2d0 = ch->promo_d2d; ch->rd_ph2d0 = ch->promo_h2d; ch->rd_pdef0 = ch->promo_defer; ch->rd_psurv0 = ch->promo_surv; ch->rd_paud0 = ch->promo_audit_bad;
+        ch->slru.rd_ar0 = ch->slru.adm_recent; ch->slru.rd_as0 = ch->slru.adm_seed; ch->slru.rd_af0 = ch->slru.adm_free;
+        ch->slru.rd_rej0 = ch->slru.rejected; ch->slru.rd_pp0 = ch->slru.prom_prot; ch->slru.rd_dp0 = ch->slru.demote_prot;
+        ch->rd_gh0 = ch->gr_hits; ch->rd_gm0 = ch->gr_misses; ch->rd_gc0 = ch->gr_captures; ch->rd_gf0 = ch->gr_failed;
+        ch->rd_vbr0 = ch->vb_reuse; ch->rd_vbb0 = ch->vb_reuse_bytes;
+        ch->rd_phase = 2;
+    } else if (!strcmp(phase, "end")) {
+        ch->rd_phase = 0;
+        uint64_t pr_r = ch->rd_r0[1] - ch->rd_r0[0], dec_r = ch->routes - ch->rd_r0[1];
+        uint64_t pr_p = ch->rd_p0[1] - ch->rd_p0[0], dec_p = ch->pool_reads - ch->rd_p0[1];
+        uint64_t pr_m = ch->rd_m0[1] - ch->rd_m0[0], dec_m = ch->host_misses - ch->rd_m0[1];
+        uint64_t pr_pr = ch->rd_pr0[1] - ch->rd_pr0[0], dec_pr = ch->promos - ch->rd_pr0[1];
+        uint64_t pr_pv = ch->rd_pv0[1] - ch->rd_pv0[0], dec_pv = ch->promo_victims - ch->rd_pv0[1];
+        uint64_t pr_pb = ch->rd_pb0[1] - ch->rd_pb0[0], dec_pb = ch->pr_braked - ch->rd_pb0[1];
+        uint64_t pr_fr = ch->rd_fr0[1] - ch->rd_fr0[0], dec_fr = ch->frames - ch->rd_fr0[1];
+        double pr_w = ch->rd_w0[1] - ch->rd_w0[0], dec_w = ch->wait_ms - ch->rd_w0[1];
+        uint64_t dec_vbr = ch->vb_reuse - ch->rd_vbr0, dec_vbb = ch->vb_reuse_bytes - ch->rd_vbb0;
+        uint64_t dec_copied_u = ch->rd_u_bytes[2] > dec_vbb ? ch->rd_u_bytes[2] - dec_vbb : 0;
+        dec_copied_u += ch->early_bytes;
+        uint64_t sh_end = q38fx_state_fnv64(ch, m);
+        fprintf(stderr,
+                "[qwen38 radio] {\"prefill\":{\"routes\":%llu,\"pool_reads\":%llu,\"host_misses\":%llu,"
+                "\"promos\":%llu,\"victims\":%llu,\"braked\":%llu,\"promo_bytes\":%llu,"
+                "\"promo_h2d_bytes\":%llu,\"promo_d2d_bytes\":%llu,"
+                "\"frames\":%llu,\"wait_ms\":%.3f,\"route_fnv\":\"%016llx\"},"
+                "\"decode\":{\"routes\":%llu,\"pool_reads\":%llu,\"host_misses\":%llu,"
+                "\"promos\":%llu,\"victims\":%llu,\"braked\":%llu,\"promo_bytes\":%llu,"
+                "\"promo_h2d_bytes\":%llu,\"promo_d2d_bytes\":%llu,"
+                "\"promo_in_stage20\":%llu,\"mapped_m_act\":%llu,\"mapped_u_bytes\":%llu,"
+                "\"vbank_nbanks\":%d,\"vbank_reuse\":%llu,\"vbank_reuse_bytes\":%llu,\"copied_u_bytes\":%llu,"
+                "\"early_sent\":%llu,\"early_hits\":%llu,\"early_bytes\":%llu,"
+                "\"frames\":%llu,\"wait_ms\":%.3f,\"route_fnv\":\"%016llx\","
+                "\"dm_wd_skipped\":%llu,\"dm_wd_copied\":%llu,"
+                "\"promo_d2d\":%llu,\"promo_h2d\":%llu,\"promo_defer\":%llu,\"promo_surv\":%llu,\"promo_audit_bad\":%llu,"
+                "\"slru_admit_recent\":%llu,\"slru_admit_seed\":%llu,\"slru_admit_free\":%llu,\"slru_reject\":%llu,"
+                "\"slru_prom_prot\":%llu,\"slru_demote_prot\":%llu,"
+                "\"graph_hits\":%llu,\"graph_misses\":%llu,\"graph_captures\":%llu,\"graph_failed\":%llu,"
+                "\"bd_cs\":%d,\"moe_direct\":%d,\"stage_mode\":%d,\"sh_late\":%d,\"dnrec_fast\":%d,\"fuse_hcmix\":%d,\"multi_proj\":%d,"
+                "\"pcie_arb\":%d},"
+                "\"end_state_fnv\":\"%016llx\"}\n",
+                (unsigned long long)pr_r, (unsigned long long)pr_p, (unsigned long long)pr_m,
+                (unsigned long long)pr_pr, (unsigned long long)pr_pv, (unsigned long long)pr_pb,
+                (unsigned long long)ch->rd_promo_bytes[1],
+                (unsigned long long)ch->rd_promo_h2d_bytes[1], (unsigned long long)ch->rd_promo_d2d_bytes[1],
+                (unsigned long long)pr_fr, pr_w,
+                (unsigned long long)ch->rd_route_fnv[1],
+                (unsigned long long)dec_r, (unsigned long long)dec_p, (unsigned long long)dec_m,
+                (unsigned long long)dec_pr, (unsigned long long)dec_pv, (unsigned long long)dec_pb,
+                (unsigned long long)ch->rd_promo_bytes[2],
+                (unsigned long long)ch->rd_promo_h2d_bytes[2], (unsigned long long)ch->rd_promo_d2d_bytes[2],
+                (unsigned long long)ch->rd_promo_in_stg[2],
+                (unsigned long long)ch->rd_m_act[2], (unsigned long long)ch->rd_u_bytes[2],
+                ch->ret_vnbanks, (unsigned long long)dec_vbr, (unsigned long long)dec_vbb, (unsigned long long)dec_copied_u,
+                (unsigned long long)ch->early_sent, (unsigned long long)ch->early_hits, (unsigned long long)ch->early_bytes,
+                (unsigned long long)dec_fr, dec_w, (unsigned long long)ch->rd_route_fnv[2],
+                (unsigned long long)(ch->dm_wd_skipped - ch->rd_wds0), (unsigned long long)(ch->dm_wd_copied - ch->rd_wdc0),
+                (unsigned long long)(ch->promo_d2d - ch->rd_pd2d0), (unsigned long long)(ch->promo_h2d - ch->rd_ph2d0),
+                (unsigned long long)(ch->promo_defer - ch->rd_pdef0), (unsigned long long)(ch->promo_surv - ch->rd_psurv0), (unsigned long long)(ch->promo_audit_bad - ch->rd_paud0),
+                (unsigned long long)(ch->slru.adm_recent - ch->slru.rd_ar0), (unsigned long long)(ch->slru.adm_seed - ch->slru.rd_as0),
+                (unsigned long long)(ch->slru.adm_free - ch->slru.rd_af0), (unsigned long long)(ch->slru.rejected - ch->slru.rd_rej0),
+                (unsigned long long)(ch->slru.prom_prot - ch->slru.rd_pp0), (unsigned long long)(ch->slru.demote_prot - ch->slru.rd_dp0),
+                (unsigned long long)(ch->gr_hits - ch->rd_gh0), (unsigned long long)(ch->gr_misses - ch->rd_gm0),
+                (unsigned long long)(ch->gr_captures - ch->rd_gc0), (unsigned long long)(ch->gr_failed - ch->rd_gf0),
+                q38fx_bd_cs_on(), q38fx_moe_direct_slot_on(),
+                q38fx_stage_mode_val(), q38fx_shared_late_join_on(), q38fx_dnrec_fast_on(), q38fx_fuse_hcmix_on(), q38fx_multi_proj_on(),
+                q38fx_pcie_arbiter_on(),
+                (unsigned long long)sh_end);
+        fflush(stderr);
+    }
+}
