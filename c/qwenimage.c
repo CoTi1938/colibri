@@ -97,7 +97,9 @@ static char *read_file(const char *path){
     return b;
 }
 static jval *read_json(const char *dir, const char *file, char **arena){
-    char path[2048]; snprintf(path, sizeof path, "%s/%s", dir, file);
+    char path[2048];
+    int len = snprintf(path, sizeof path, "%s/%s", dir, file);
+    if (len < 0 || (size_t)len >= sizeof path) { fprintf(stderr, "[qwenimage] JSON path too long\n"); exit(1); }
     char *text = read_file(path);
     if (!text) { fprintf(stderr, "[qwenimage] cannot read %s\n", path); exit(1); }
     jval *v = json_parse(text, arena);

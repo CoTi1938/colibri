@@ -594,10 +594,14 @@ static int gq_r16_dequant_row(int t, const uint8_t *W, int64_t row, float *out, 
  * level's own against Q8_0, and exactly the weights for Q8_0; int4 would add 7-10%. */
 static void gq_rows_i8(int t, const uint8_t *src, int rows, int cols, float mul, int8_t *dst, float *sc) {
     const int64_t rb = gq_row_bytes(t, cols); const int ng = cols / 32;
+#ifdef _OPENMP
     #pragma omp parallel
+#endif
     {
         float *row = (float *)malloc((size_t)cols * sizeof(float));
+#ifdef _OPENMP
         #pragma omp for schedule(static)
+#endif
         for (int o = 0; o < rows; o++) {
             if (!row) continue;
             if (gq_r16_base(t) >= 0) gq_r16_dequant_row(t, src, o, row, cols);
@@ -761,7 +765,9 @@ static int gq_matmul_f32(float *y, const float *x, const uint8_t *W, int t, int 
     /* Direct paths without per-thread malloc or staging copies for F32 (all S,
      * when 4-byte aligned) and single-row F16/BF16 decode. */
     if (t == GQ_F32 && ((uintptr_t)W & 3u) == 0) {
+#ifdef _OPENMP
         #pragma omp parallel for schedule(static)
+#endif
         for (int o = 0; o < O; o++) {
             const float *wr = (const float *)(W + (int64_t)o * rb);
             int s = 0;
@@ -787,19 +793,27 @@ static int gq_matmul_f32(float *y, const float *x, const uint8_t *W, int t, int 
 #endif
     if (fused16) {
         if (t == GQ_F16) {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(static)
+#endif
             for (int o = 0; o < O; o++) y[o] = gq_dot_f16_f32(W + (int64_t)o * rb, x, I);
         } else {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(static)
+#endif
             for (int o = 0; o < O; o++) y[o] = gq_dot_bf16_f32(W + (int64_t)o * rb, x, I);
         }
         return 0;
     }
+#ifdef _OPENMP
     #pragma omp parallel
+#endif
     {
         float stack_row[8192];
         float *row = I <= 8192 ? stack_row : (float *)malloc((size_t)I * sizeof(float));
+#ifdef _OPENMP
         #pragma omp for schedule(static)
+#endif
         for (int o = 0; o < O; o++) {
             if (!row) continue;
             gq_dequant_row(t, W + (int64_t)o * rb, row, I);
@@ -3255,7 +3269,9 @@ static void gq_r16_unpack(int t, uint8_t *dst, const uint8_t *src, int rows, int
     const int64_t rb = (int64_t)nb * bb;
     /* groups apart over the team (a routed expert's matrix back to the file's rows on its way to a
      * device tier, on the engine's thread): each group's rows its own bytes */
+#ifdef _OPENMP
     #pragma omp parallel for schedule(static) if (rows >= 256)
+#endif
     for (int g = 0; g < rows / 16; g++)
         for (int b = 0; b < nb; b++)
             for (int r = 0; r < 16; r++)
@@ -4656,6 +4672,7 @@ GQ_F8_SV gq_sv_iq1_s(const uint8_t *const *b, __m256 D, int ib, __m256 *sv0, __m
 }
 #define GQ_F8R(NAME, BYTES, UG, SV, PER16) \
 GQ_SB_FN void NAME(GQ_F8_ARGS) { \
+    (void)xs; \
     GQ_F8_ZERO \
     for (int64_t blk = 0; blk < I / 256; blk++) { \
         const uint8_t *b[8]; \
@@ -4787,10 +4804,14 @@ static void gq_matmul_act(float *y, const gq_act *a, const uint8_t *W, int t, in
          * (an i5-13500's P and E cores) do not wait on the slow ones; a group is still one
          * thread's, so the bits do not change. Decode keeps the static split. */
         if (a->S > GQ_FUSED_ROWS) {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(dynamic, 1)
+#endif
             for (int g = 0; g < G; g++) gq_r16_rows(t, y + 16 * g, O, W + (int64_t)16 * g * rb, a, I);
         } else {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(static)
+#endif
             for (int g = 0; g < G; g++) gq_r16_rows(t, y + 16 * g, O, W + (int64_t)16 * g * rb, a, I);
         }
         if (tail) {
@@ -4806,13 +4827,17 @@ static void gq_matmul_act(float *y, const gq_act *a, const uint8_t *W, int t, in
 #ifdef GQ_TILE16_BIAS
     if (a->S >= GQ_TILE16_MIN_S && O >= 16 && gq_tile16_ok(t, I)) {   /* a prompt's rows: 16 file rows unpacked once */
         const int G = O / 16;
+#ifdef _OPENMP
         #pragma omp parallel
+#endif
         {
             uint8_t *tile = (uint8_t *)malloc(gq_tile16_bytes(I));
             int8_t *w8 = (int8_t *)malloc((size_t)I);
             float *sw = (float *)malloc((size_t)(I / 16) * 2 * sizeof(float)), *mw = sw ? sw + I / 16 : NULL;
             if (!tile || !w8 || !sw) abort();
+#ifdef _OPENMP
             #pragma omp for schedule(dynamic, 1)
+#endif
             for (int g = 0; g < G; g++) {
                 gq_tile16_pack(tile, W + (int64_t)16 * g * rb, rb, t, I, w8, sw, mw);
                 gq_tile16_rows(y + 16 * g, O, tile, a, I);
@@ -4831,13 +4856,17 @@ static void gq_matmul_act(float *y, const gq_act *a, const uint8_t *W, int t, in
      * kernels. */
     if (a->S > GQ_EXACT_ROWS && gq_f8_ok(t, I)) {
         const int G8 = O / 8;
+#ifdef _OPENMP
         #pragma omp parallel for schedule(dynamic, 1)
+#endif
         for (int g = 0; g < G8; g++) gq_rows_f8(y + 8 * g, O, a, W + (int64_t)8 * g * rb, rb, t, I, 8);
         for (int o = 8 * G8; o < O; o++) gq_row_all(y + o, O, a, W + (int64_t)o * rb, t, I);
         return;
     }
 #endif
+#ifdef _OPENMP
     #pragma omp parallel for schedule(static)
+#endif
     for (int o = 0; o < O; o++) gq_row_all(y + o, O, a, W + (int64_t)o * rb, t, I);
 }
 /* Two matrices on the same activations in one parallel region (gate and up). */
@@ -4847,13 +4876,17 @@ static void gq_matmul2_act(float *y1, const uint8_t *W1, int t1, float *y2, cons
     if (gq_r16_base(t1) >= 0 && gq_r16_base(t2) >= 0) {
         const int G = O / 16, tail = O % 16;
         if (a->S > GQ_FUSED_ROWS) {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(dynamic, 1)
+#endif
             for (int g = 0; g < 2 * G; g++) {
                 if (g < G) gq_r16_rows(t1, y1 + 16 * g, O, W1 + (int64_t)16 * g * rb1, a, I);
                 else       gq_r16_rows(t2, y2 + 16 * (g - G), O, W2 + (int64_t)16 * (g - G) * rb2, a, I);
             }
         } else {
+#ifdef _OPENMP
             #pragma omp parallel for schedule(static)
+#endif
             for (int g = 0; g < 2 * G; g++) {
                 if (g < G) gq_r16_rows(t1, y1 + 16 * g, O, W1 + (int64_t)16 * g * rb1, a, I);
                 else       gq_r16_rows(t2, y2 + 16 * (g - G), O, W2 + (int64_t)16 * (g - G) * rb2, a, I);
@@ -4877,13 +4910,17 @@ static void gq_matmul2_act(float *y1, const uint8_t *W1, int t1, float *y2, cons
         const int ok1 = gq_tile16_ok(t1, I), ok2 = gq_tile16_ok(t2, I);
         if (ok1 && ok2) {
             const int G = O / 16;
+#ifdef _OPENMP
             #pragma omp parallel
+#endif
             {
                 uint8_t *tile = (uint8_t *)malloc(gq_tile16_bytes(I));
                 int8_t *w8 = (int8_t *)malloc((size_t)I);
                 float *sw = (float *)malloc((size_t)(I / 16) * 2 * sizeof(float)), *mw = sw ? sw + I / 16 : NULL;
                 if (!tile || !w8 || !sw) abort();
+#ifdef _OPENMP
                 #pragma omp for schedule(dynamic, 1)
+#endif
                 for (int g = 0; g < 2 * G; g++) {
                     if (g < G) {
                         gq_tile16_pack(tile, W1 + (int64_t)16 * g * rb1, rb1, t1, I, w8, sw, mw);
@@ -4910,7 +4947,9 @@ static void gq_matmul2_act(float *y1, const uint8_t *W1, int t1, float *y2, cons
         const int ok1 = gq_f8_ok(t1, I), ok2 = gq_f8_ok(t2, I);
         if (ok1 && ok2) {
             const int G8 = O / 8;
+#ifdef _OPENMP
             #pragma omp parallel for schedule(dynamic, 1)
+#endif
             for (int g = 0; g < 2 * G8; g++) {
                 if (g < G8) gq_rows_f8(y1 + 8 * g, O, a, W1 + (int64_t)8 * g * rb1, rb1, t1, I, 8);
                 else        gq_rows_f8(y2 + 8 * (g - G8), O, a, W2 + (int64_t)8 * (g - G8) * rb2, rb2, t2, I, 8);
@@ -4924,7 +4963,9 @@ static void gq_matmul2_act(float *y1, const uint8_t *W1, int t1, float *y2, cons
         if (ok1 || ok2) { gq_matmul_act(y1, a, W1, t1, O); gq_matmul_act(y2, a, W2, t2, O); return; }
     }
 #endif
+#ifdef _OPENMP
     #pragma omp parallel for schedule(static)
+#endif
     for (int r = 0; r < 2 * O; r++) {
         if (r < O) gq_row_all(y1 + r, O, a, W1 + (int64_t)r * rb1, t1, I);
         else       gq_row_all(y2 + (r - O), O, a, W2 + (int64_t)(r - O) * rb2, t2, I);

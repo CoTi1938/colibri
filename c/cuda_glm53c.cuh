@@ -527,12 +527,16 @@ __global__ void __launch_bounds__(256) ccg_mla_core_hg_k(const float *qa, const 
     for (int h = 0; h < HG; h++) {
         const float inv = ll[h] > 0.f ? 1.f / ll[h] : 0.f;
         const int o0 = p.o_off + s * p.o_row + (hg * HG + h) * p.o_seg;
-        if (V2) { ob[o0 + 2 * tid] = acc[h][0] * inv; ob[o0 + 2 * tid + 1] = acc[h][DPT - 1] * inv; continue; }
-        #pragma unroll
-        for (int k = 0; k < DPT; k++) {
-            const int i = tid + 256 * k;
-            if (i >= K) break;
-            ob[o0 + i] = acc[h][k] * inv;
+        if constexpr (V2) {
+            ob[o0 + 2 * tid] = acc[h][0] * inv;
+            ob[o0 + 2 * tid + 1] = acc[h][DPT - 1] * inv;
+        } else {
+            #pragma unroll
+            for (int k = 0; k < DPT; k++) {
+                const int i = tid + 256 * k;
+                if (i >= K) break;
+                ob[o0 + i] = acc[h][k] * inv;
+            }
         }
     }
 }

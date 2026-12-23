@@ -1443,8 +1443,6 @@ static int compare_reference_logits(const float *actual,const jval *expected){
 
 #if !defined(QWEN38_NO_MAIN) || defined(QWEN38_TEST_SERVE)
 
-static char g_q38_mmproj_path[4096];   /* gguf.json's "mmproj", opened in main (g_q38mm) */
-
 /* ===================== coli serve mode (SERVE=1) ===================== *
  * Implements the colibri gateway wire protocol so `coli chat` / `coli web` /
  * `coli serve` can drive this engine. Without it the engine is unreachable:
@@ -4082,6 +4080,7 @@ static void q38_dho_start(Model *m) {
 #endif
 
 #ifndef QWEN38_TEST_SERVE
+static char g_q38_mmproj_path[4096];   /* gguf.json's "mmproj", opened in main (g_q38mm) */
 int main(int argc, char **argv) {
     coli_env_check(CE_QWEN38, "qwen38");
     coli_env_dump(CE_QWEN38, "qwen38");

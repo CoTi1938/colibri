@@ -2587,7 +2587,11 @@ static void q38_x4_mirrors(Q38Int4Experts *x,const char *snap,const char *sub) {
     const char *dirs=getenv("COLI_MODEL_MIRROR");
     if(!dirs||!*dirs)return;
     char list[4096],path[1024];
-    snprintf(list,sizeof list,"%s",dirs);
+    if(strlen(dirs)>=sizeof list){
+        fprintf(stderr,"[qwen38 MIRROR] directory list too long -- skipped\n");
+        return;
+    }
+    memcpy(list,dirs,strlen(dirs)+1);
     for(char *p=list,*next;p;p=next){
         next=strpbrk(p,";,");
         if(next)*next++=0;
@@ -2595,7 +2599,11 @@ static void q38_x4_mirrors(Q38Int4Experts *x,const char *snap,const char *sub) {
         for(size_t n=strlen(p);n&&p[n-1]==' ';)p[--n]=0;
         if(!*p)continue;
         if(!strcmp(p,snap)){fprintf(stderr,"[qwen38 MIRROR] %s is the model's own directory -- ignored\n",p);continue;}
-        snprintf(path,sizeof path,"%s/%s",p,sub);
+        int len=snprintf(path,sizeof path,"%s/%s",p,sub);
+        if(len<0||(size_t)len>=sizeof path){
+            fprintf(stderr,"[qwen38 MIRROR] directory path too long -- skipped\n");
+            continue;
+        }
         int files=x->S.nrep<ST_MAX_MIR?st_mirror_add(&x->S,path):-1;
         if(files>0)fprintf(stderr,"[qwen38 MIRROR] %s: %d of %d files (replica %d)\n",path,files,x->S.nfd,x->S.nrep);
         else fprintf(stderr,"[qwen38 MIRROR] %s: %s -- skipped\n",path,

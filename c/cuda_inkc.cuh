@@ -2514,7 +2514,7 @@ __global__ static void __launch_bounds__(256) ccg_ink2_ctrl_down_k(CcCtrl k, con
     float acc[CC_CTRL_ROWS][4];
 #pragma unroll
     for (int m = 0; m < CC_CTRL_ROWS; m++) acc[m][0] = acc[m][1] = acc[m][2] = acc[m][3] = 0.f;
-    if (F8) {   /* the reference engine's k_ink_ctrl_3x_down_fp8: half2 sums in two accumulators, the scale at the end */
+    if constexpr (F8) {   /* the reference engine's k_ink_ctrl_3x_down_fp8: half2 sums in two accumulators, the scale at the end */
         __half2 a0[CC_CTRL_ROWS], a1[CC_CTRL_ROWS];
 #pragma unroll
         for (int m = 0; m < CC_CTRL_ROWS; m++) { a0[m] = __float2half2_rn(0.f); a1[m] = __float2half2_rn(0.f); }
@@ -2550,38 +2550,38 @@ __global__ static void __launch_bounds__(256) ccg_ink2_ctrl_down_k(CcCtrl k, con
             const float sm = s_w8[tid][0] + s_w8[tid][1] + s_w8[tid][2] + s_w8[tid][3] + s_w8[tid][4] + s_w8[tid][5] + s_w8[tid][6] + s_w8[tid][7];
             gate[((long)c * M + tid) * R + r] = sm * srow[0];
         }
-        return;
-    }
-    for (int i = tid; i < D2_16; i += 256) {
-        const float4 w0 = wr[4 * i], w1 = wr[4 * i + 1], w2 = wr[4 * i + 2], w3 = wr[4 * i + 3];
+    } else {
+        for (int i = tid; i < D2_16; i += 256) {
+            const float4 w0 = wr[4 * i], w1 = wr[4 * i + 1], w2 = wr[4 * i + 2], w3 = wr[4 * i + 3];
+#pragma unroll
+            for (int m = 0; m < CC_CTRL_ROWS; m++) {
+                if (m < M) {
+                    const float4 *xp = reinterpret_cast<const float4 *>(ct + (long)m * D2 + i * 16);
+                    const float4 x0 = xp[0], x1 = xp[1], x2 = xp[2], x3 = xp[3];
+                    acc[m][0] = fmaf(w0.x, x0.x, acc[m][0]); acc[m][1] = fmaf(w0.y, x0.y, acc[m][1]);
+                    acc[m][2] = fmaf(w0.z, x0.z, acc[m][2]); acc[m][3] = fmaf(w0.w, x0.w, acc[m][3]);
+                    acc[m][0] = fmaf(w1.x, x1.x, acc[m][0]); acc[m][1] = fmaf(w1.y, x1.y, acc[m][1]);
+                    acc[m][2] = fmaf(w1.z, x1.z, acc[m][2]); acc[m][3] = fmaf(w1.w, x1.w, acc[m][3]);
+                    acc[m][0] = fmaf(w2.x, x2.x, acc[m][0]); acc[m][1] = fmaf(w2.y, x2.y, acc[m][1]);
+                    acc[m][2] = fmaf(w2.z, x2.z, acc[m][2]); acc[m][3] = fmaf(w2.w, x2.w, acc[m][3]);
+                    acc[m][0] = fmaf(w3.x, x3.x, acc[m][0]); acc[m][1] = fmaf(w3.y, x3.y, acc[m][1]);
+                    acc[m][2] = fmaf(w3.z, x3.z, acc[m][2]); acc[m][3] = fmaf(w3.w, x3.w, acc[m][3]);
+                }
+            }
+        }
+        __shared__ float s_wr[CC_CTRL_ROWS][8];
 #pragma unroll
         for (int m = 0; m < CC_CTRL_ROWS; m++) {
             if (m < M) {
-                const float4 *xp = reinterpret_cast<const float4 *>(ct + (long)m * D2 + i * 16);
-                const float4 x0 = xp[0], x1 = xp[1], x2 = xp[2], x3 = xp[3];
-                acc[m][0] = fmaf(w0.x, x0.x, acc[m][0]); acc[m][1] = fmaf(w0.y, x0.y, acc[m][1]);
-                acc[m][2] = fmaf(w0.z, x0.z, acc[m][2]); acc[m][3] = fmaf(w0.w, x0.w, acc[m][3]);
-                acc[m][0] = fmaf(w1.x, x1.x, acc[m][0]); acc[m][1] = fmaf(w1.y, x1.y, acc[m][1]);
-                acc[m][2] = fmaf(w1.z, x1.z, acc[m][2]); acc[m][3] = fmaf(w1.w, x1.w, acc[m][3]);
-                acc[m][0] = fmaf(w2.x, x2.x, acc[m][0]); acc[m][1] = fmaf(w2.y, x2.y, acc[m][1]);
-                acc[m][2] = fmaf(w2.z, x2.z, acc[m][2]); acc[m][3] = fmaf(w2.w, x2.w, acc[m][3]);
-                acc[m][0] = fmaf(w3.x, x3.x, acc[m][0]); acc[m][1] = fmaf(w3.y, x3.y, acc[m][1]);
-                acc[m][2] = fmaf(w3.z, x3.z, acc[m][2]); acc[m][3] = fmaf(w3.w, x3.w, acc[m][3]);
+                const float sm = cc_wsum((acc[m][0] + acc[m][1]) + (acc[m][2] + acc[m][3]));
+                if (lane == 0) s_wr[m][warp] = sm;
             }
         }
-    }
-    __shared__ float s_wr[CC_CTRL_ROWS][8];
-#pragma unroll
-    for (int m = 0; m < CC_CTRL_ROWS; m++) {
-        if (m < M) {
-            const float sm = cc_wsum((acc[m][0] + acc[m][1]) + (acc[m][2] + acc[m][3]));
-            if (lane == 0) s_wr[m][warp] = sm;
+        __syncthreads();
+        if (tid < M) {
+            const float sm = s_wr[tid][0] + s_wr[tid][1] + s_wr[tid][2] + s_wr[tid][3] + s_wr[tid][4] + s_wr[tid][5] + s_wr[tid][6] + s_wr[tid][7];
+            gate[((long)c * M + tid) * R + r] = sm;
         }
-    }
-    __syncthreads();
-    if (tid < M) {
-        const float sm = s_wr[tid][0] + s_wr[tid][1] + s_wr[tid][2] + s_wr[tid][3] + s_wr[tid][4] + s_wr[tid][5] + s_wr[tid][6] + s_wr[tid][7];
-        gate[((long)c * M + tid) * R + r] = sm;
     }
 }
 template <bool F8>

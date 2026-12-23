@@ -35,7 +35,7 @@ static float fr(void){ return (float)(int32_t)xr()/2147483648.0f; }
 /* write a synthetic coli-sft-v1 split: NSAMP samples, vocab-bounded ids,
  * fake prompt/completion mask, one deliberately-too-short sample (skipped) */
 static void write_dataset(const char *dir, int vocab){
-    char p[1024]; LORA_MKDIR(dir);   /* portable: Windows CRT mkdir has no mode arg */
+    char p[1100]; LORA_MKDIR(dir);   /* portable: Windows CRT mkdir has no mode arg */
     int lens[NSAMP]; int64_t tot=0;
     for(int i=0;i<NSAMP;i++){ lens[i]=(i==5)?1:(int)(6+xr()%40); tot+=lens[i]; }
     uint32_t *tok=malloc(tot*4); uint8_t *msk=malloc(tot);
@@ -176,8 +176,17 @@ int main(void){
         CHECK(tckpt_load(cdir,C.lora,&junk,C.sm,C.sv)!=0);
     }
 
-    char cmd[4096];
-    snprintf(cmd,sizeof(cmd),"rm -rf %s %s %s",ddir,adir,cdir); system(cmd);
+    const char *files[][2] = {
+        {ddir,"train.bin"}, {ddir,"train.idx"}, {ddir,"train.msk"},
+        {adir,"adapter.json"}, {adir,"adapter.safetensors"},
+        {cdir,"adapter.json"}, {cdir,"adapter.safetensors"}, {cdir,"train_state.bin"}
+    };
+    for(size_t i=0;i<sizeof files/sizeof files[0];i++){
+        char path[1100];
+        snprintf(path,sizeof(path),"%s/%s",files[i][0],files[i][1]);
+        CHECK(remove(path)==0);
+    }
+    CHECK(rmdir(ddir)==0); CHECK(rmdir(adir)==0); CHECK(rmdir(cdir)==0);
     puts("dataset + checkpoint resume tests: ok");
     return 0;
 }

@@ -342,7 +342,11 @@ int main(void){
         fail_history_close = 0;
         char buf[64] = {0};
         f = fopen(TMP, "r");
-        if(f){ (void)fread(buf, 1, sizeof(buf)-1, f); fclose(f); }
+        if(f){
+            check(fread(buf, 1, sizeof(buf)-1, f) == strlen("previous history\n"),
+                  "preserved history has the expected length");
+            fclose(f);
+        }
         check(strcmp(buf, "previous history\n") == 0,
               "failed save preserves the previous history");
         check(rt_save(TMP, 1) == 1, "save recovers after a delayed write failure");

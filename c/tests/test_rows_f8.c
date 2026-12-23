@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     const int NT = (int)(sizeof TYPES / sizeof *TYPES);
     if (argc > 1 && !strcmp(argv[1], "bench")) {
         const int R = 512, I = 2048;
-        float *x = malloc((size_t)I * 4), *y = malloc((size_t)R * 4);
+        float *x = malloc((size_t)I * sizeof *x), *y = malloc((size_t)GQ_FUSED_ROWS * R * sizeof *y);
         for (int i = 0; i < I; i++) x[i] = sinf(i * 0.37f);
         gq_act a; memset(&a, 0, sizeof a); gq_act_set(&a, x, 1, I);
         for (int k = 0; k < NT; k++) {

@@ -22,7 +22,7 @@ static unsigned rnd() { g_rng = g_rng * 1103515245u + 12345u; return (g_rng >> 8
 static float frnd() { return ((int)(rnd() % 2001) - 1000) / 1000.0f; }
 static std::vector<float> fvec(size_t n, float scale) { std::vector<float> v(n); for (auto &x : v) x = frnd() * scale; return v; }
 static CcBuf *upf(const std::vector<float> &v) {
-    CcBuf *b = T->buf(v.size() * 4 ? v.size() * 4 : 4, CC_DEV);
+    CcBuf *b = T->buf(v.empty() ? 4 : v.size() * 4, CC_DEV);
     if (!b || !T->begin() || !T->write(b, 0, v.data(), v.size() * 4) || !T->submit(1)) { printf("  FAIL upload\n"); fails++; }
     return b;
 }

@@ -461,7 +461,7 @@ __global__ void __launch_bounds__(256) ccd_pa_weights_k(const int *list, const f
     __shared__ float red[256];
     __shared__ float sw[3072];
     const int s = blockIdx.x, h = blockIdx.y, tid = threadIdx.x, H = p.H, n = p.cnt;
-    const int lb = p.l_off + s * p.l_row;
+    (void)list;
     float *row = scr + ((size_t)s * H + h) * n;
     float best = -1.0e30f;
     for (int j = tid; j < n; j += 256) { const float v = row[j]; if (v > best) best = v; }

@@ -444,7 +444,9 @@ static int st_mirror_add(shards *S, const char *dir) {
         if (b2 && (!base || b2 > base)) base = b2;
 #endif
         base = base ? base + 1 : S->paths[i];
-        char mp[2048]; snprintf(mp, sizeof(mp), "%s/%s", dir, base);
+        char mp[2048];
+        int len = snprintf(mp, sizeof(mp), "%s/%s", dir, base);
+        if (len < 0 || (size_t)len >= sizeof(mp)) continue;   /* never open a truncated path */
         int mfd = open(mp, COMPAT_O_RDONLY);
         if (mfd < 0) continue;               /* partial mirror: this shard stays on the primary */
         int64_t sza = lseek(S->fds[i], 0, SEEK_END), szb = lseek(mfd, 0, SEEK_END);

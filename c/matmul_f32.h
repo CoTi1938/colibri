@@ -61,8 +61,10 @@ static inline void dot_f32_lanes_x2(float out[2], const float *x0, const float *
     out[1] = a1[0];
 }
 
-static void matmul(float *y, const float *x, const float *W, int S, int I, int O){
+static inline void matmul(float *y, const float *x, const float *W, int S, int I, int O){
+#ifdef _OPENMP
     #pragma omp parallel for schedule(static)
+#endif
     for (int o = 0; o < O; o++){
         const float *w = W + (int64_t)o * I;
         for (int s = 0; s < S; s++) y[(int64_t)s * O + o] = dot_f32_lanes(x + (int64_t)s * I, w, I);

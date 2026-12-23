@@ -827,7 +827,9 @@ static int g53u_wanted(const GModel *m);
 #endif
 static int g_g53_mux;   /* serve_mux runs (KV_SLOTS > 1, GLM53_MUX unset or 1): the chains keep places (glm53_chain.h) */
 static int g_n_slots;   /* KV_SLOTS (slots_init) */
+#if defined(COLI_CUDA) || defined(COLI_VULKAN)
 static int g_g53_places_plan = -1;   /* the places the expert tier left room for (g53_places_plan_bytes), -1 unplanned */
+#endif
 #ifdef COLI_VULKAN
 /* the dense chain (glm53_chain.h): the session's KDA state between the host and the device */
 static void g53c_sync_host(const GModel *m, const GSession *s);

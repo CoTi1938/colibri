@@ -1328,8 +1328,10 @@ typedef struct { Q36Seq *seq; int pos; } Q36Row;
 /* serve_mux's conversations (defined with it, below), for the chains that keep each
  * conversation's state on the device (qwen36_chain.h, q36c_conv_*) */
 static int g_q36_mux_slots;
+#if defined(COLI_CUDA) || defined(COLI_VULKAN)
 static Q36Seq *g_q36_mux_seq;
 static int g_q36_mux_cur;
+#endif
 
 typedef struct {
     Cfg c;
@@ -8740,7 +8742,9 @@ static int g_q36_places_plan = -1;
  * handed to another conversation (q36c_conv_get, q36cc_conv_get), and a request that finds no place waits for one
  * (q36_mux_room) instead of starting without: a step with one conversation short of a place ran every row on the
  * host's path (the 27B at 8 conversations on a 24 GB card, 5 places: 1.8 tok/s each against 15 at 4). */
+#if defined(COLI_CUDA) || defined(COLI_VULKAN) || !defined(QWEN36_NO_MAIN)
 static unsigned char *g_q36_mux_busy;
+#endif
 static size_t q36_place_bytes(Model *m, int ctx, size_t es) {
     Cfg *c = &m->c; int R = q36_ring_for(c, ctx);
     size_t b = 0, nr = q36_rec_cells(c) * sizeof(float), nc = (size_t)c->dn_conv_dim * (c->dn_convk - 1) * sizeof(float);

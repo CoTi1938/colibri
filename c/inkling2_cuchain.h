@@ -637,6 +637,7 @@ static int ink2cc_bufs(Ink2CuChain *ch, Model *m, int rows) {
     Cfg *c = &m->c; size_t D = (size_t)c->hidden, E = (size_t)c->n_experts, r = (size_t)rows;
     ch->vs_off = (r * ch->kvo_max + 63) & ~(size_t)63;
     size_t dyn = ch->dyn_max > 0 ? (size_t)ch->dyn_max : 1;
+    const size_t width = ch->qo_max > c->hidden ? (size_t)ch->qo_max : D;
     return cc_reserve(&ch->x, r * D * 4, CC_DEV) && cc_reserve(&ch->res, r * D * 4, CC_DEV) &&
            cc_reserve(&ch->blk, r * ch->maxb * D * 4, CC_DEV) && cc_reserve(&ch->hq, r * D * 4, CC_DEV) &&
            cc_reserve(&ch->hk, r * D * 4, CC_DEV) && cc_reserve(&ch->hv, r * D * 4, CC_DEV) &&
@@ -651,8 +652,8 @@ static int ink2cc_bufs(Ink2CuChain *ch, Model *m, int rows) {
            cc_reserve(&ch->kvd, 2 * r * ch->kvo_max * 4, CC_DOWN) && cc_reserve(&ch->csd, (ch->csd_n ? ch->csd_n : 1) * 4, CC_DOWN) &&
            cc_reserve(&ch->outd, (size_t)c->unpad_vocab * 4, CC_DOWN) && cc_reserve(&ch->routed, r * D * 4, CC_UP) &&
            cc_reserve(&ch->lgv_d, (size_t)c->unpad_vocab * 4, CC_DEV) &&
-           cc_reserve(&ch->f8xh, (size_t)3 * (ch->qo_max > D ? ch->qo_max : D) * 2, CC_DEV) &&
-           (r <= 8 || (cc_reserve(&ch->lt_scr, 256 + (r + 31) / 32 * 32 * (size_t)(ch->qo_max > D ? ch->qo_max : D), CC_DEV) &&
+           cc_reserve(&ch->f8xh, (size_t)3 * width * 2, CC_DEV) &&
+           (r <= 8 || (cc_reserve(&ch->lt_scr, 256 + (r + 31) / 32 * 32 * width, CC_DEV) &&
                        cc_reserve(&ch->lt_ws, (size_t)32 << 20, CC_DEV))) &&
            cc_reserve(&ch->tk_scr, (size_t)(8192 + 4) * 4 + (size_t)4096 * 8, CC_DEV) &&
            cc_reserve(&ch->tk_out, (size_t)(2 + 2 * 128) * 4, CC_DOWN) &&
@@ -2028,7 +2029,7 @@ static int ink2cc_forward(Model *m, float *xh, int S, int pos_base, int want_x, 
     if (m->mux_rows && !mx) { ink2cc_sync_cs(m); return 0; }
     Ink2CuChain *ch = mx ? ch0 : ink2cc_setup(m);
     if (!ch || ch->failed) { ink2cc_sync_cs(m); return 0; }
-    Cfg *c = &m->c; int D = c->hidden, L = c->n_layers, E = c->n_experts, K = c->topk, blkn = c->res_block > 0 ? c->res_block : 1;
+    Cfg *c = &m->c; int D = c->hidden, L = c->n_layers, blkn = c->res_block > 0 ? c->res_block : 1;
     int mirror_ok = mx || ink2cc_mirror(ch, m);
     if (mirror_ok) ink2cc_chunk_pick();
     int CH = mirror_ok ? ink2cc_chunk_rows() : 1, rows = S < CH ? S : CH;

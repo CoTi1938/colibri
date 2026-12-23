@@ -188,7 +188,7 @@ static void mixed_254_255(void) {
 static void all_codes(void) {
     static const float want[16] = {0.f, .5f, 1.f, 1.5f, 2.f, 3.f, 4.f, 6.f,
                                    -0.f, -.5f, -1.f, -1.5f, -2.f, -3.f, -4.f, -6.f};
-    int I = 32, O = 16, rb = I / 2, ng = 1;
+    int I = 32, O = 16, rb = I / 2;
     uint8_t q4[16 * 16], e8[16];
     float x[32], y_cpu[16], y_gpu[16];
     memset(q4, 0, sizeof q4);

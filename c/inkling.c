@@ -3044,7 +3044,6 @@ static void ink_cache_grow(Model *m) {
         return;
     }
     const Cfg *c = &m->c;
-    const int64_t D = c->hidden, I = c->moe_inter;
     int nsp = 0, cap = 0;
     double unfilled = 0;   /* slots allocated and not yet written: the RAM measure still counts them free */
     for (int l = 0; l < c->n_layers; l++) if (c->sparse[l] && m->cache[l].slots) {

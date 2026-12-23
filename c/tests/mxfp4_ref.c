@@ -4,7 +4,16 @@
  * nvcc's C++ front end rejects. Compiling the reference here as C and exposing
  * one symbol keeps the test comparing against the SAME code the engine runs,
  * rather than a C++-friendly re-implementation that could drift from it. */
+/* This one translation unit deliberately runs the reference without the
+ * OpenMP runtime. Only the pragmas in its imported kernels are inactive. */
+#if defined(__GNUC__) && !defined(_OPENMP)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunknown-pragmas"
+#endif
 #include "../quant.h"
+#if defined(__GNUC__) && !defined(_OPENMP)
+#pragma GCC diagnostic pop
+#endif
 
 void mxfp4_ref(float *y, const float *x, const unsigned char *q4,
                const unsigned char *e8s, int S, int I, int O) {

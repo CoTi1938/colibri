@@ -155,7 +155,10 @@ int main(void){
     }
 
     /* cleanup */
-    char cmd[1200]; snprintf(cmd,sizeof(cmd),"rm -rf %s",adir); system(cmd);
+    char path[1100];
+    snprintf(path,sizeof(path),"%s/adapter.json",adir); CHECK(remove(path)==0);
+    snprintf(path,sizeof(path),"%s/adapter.safetensors",adir); CHECK(remove(path)==0);
+    CHECK(rmdir(adir)==0);
 
     free(t.A); free(t.B); free(x); free(y); free(yref); free(y0);
     puts("lora adapter tests: ok");

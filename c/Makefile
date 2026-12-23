@@ -2895,8 +2895,10 @@ tests/test_own_file$(EXE): tests/test_own_file.c
 # equivalence under the shipping flags is covered by the differential dump
 # (old vs new rope_interleave are byte-identical); this test guards the
 # source-level formula equivalence and must not depend on contraction luck.
+# Apple Clang can also combine sinf/cosf in only one of the two loops under
+# ASan. Keep the same libm calls on both sides of this byte-exact check.
 tests/test_rope_invfreq$(EXE): tests/test_rope_invfreq.c colibri.c $(VK_OBJ)
-	$(CC) $(CFLAGS) -ffp-contract=off $< $(VK_OBJ) -o $@ $(LDFLAGS)
+	$(CC) $(CFLAGS) -ffp-contract=off $(if $(DARWIN),-fno-builtin-sinf) $< $(VK_OBJ) -o $@ $(LDFLAGS)
 
 # schema->GBNF compile cache (#7): grammar_reset must equal a fresh setup, and
 # the GrDraft.src ownership must not leak/double-free. Includes colibri.c.

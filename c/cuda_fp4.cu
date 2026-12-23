@@ -21,14 +21,12 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
-#if defined(CUDART_VERSION) && CUDART_VERSION >= 12080
-#include <cuda_fp4.h>
-#endif
 #include <cstdint>
 #include <cstdlib>
 #include "cuda_fp4.h"
 
 #if defined(__CUDA_ARCH_FEAT_SM120_ALL) || defined(__CUDA_ARCH_FEAT_SM121_ALL)
+#include <cuda_fp4.h>   /* only the device packing routine needs the FP4 types */
 #define FP4_DEV 1
 #endif
 

@@ -3555,7 +3555,7 @@ static struct {
     int beid[8], reid[8];   /* reid: what it read, for the next layer to count as used */
     int pn, player, peid[8];   /* the look-ahead before (its reads, once a new one starts) */
     unsigned long long bjobs;
-} g_fa = {PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER, 0, 0, 0, 0, 0, NULL, NULL, NULL, {0}, 0, 0};
+} g_fa = {.mx = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER, .done = PTHREAD_COND_INITIALIZER};
 /* V41_LOOKAHEAD (on): in a decode step the CUDA chain's frame also computes the next layer's router logits
  * on this layer's FFN input (g_v41_next_scores); that layer's top experts which neither the tier nor its
  * cache holds are read by the fetch thread after this layer's misses, while this layer's join runs, and
