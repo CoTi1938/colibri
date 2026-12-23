@@ -16,6 +16,8 @@ clang --version
 if [[ $suite == all || $suite == bench ]]; then
     python3 tools/bench_metal_runtime.py --base 59cf8b5a08d175074c2d7ea5235442219bfc73ef \
         --csv "$out/paired.csv" 2>&1 | tee "$out/benchmark.log"
+    python3 tools/bench_metal_runtime.py --base 59cf8b5a08d175074c2d7ea5235442219bfc73ef \
+        --rows --csv "$out/rows.csv" 2>&1 | tee "$out/rows.log"
 fi
 if [[ $suite == all || $suite == chain ]]; then
     make test-qwen36-kernels METAL=1 2>&1 | tee "$out/kernels.log"

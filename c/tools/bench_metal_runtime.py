@@ -2,8 +2,9 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Both builds use the current benchmark, headers and shaders to isolate the
-Objective-C runtime. Results measure time per operation, not tokens/s.
+Add --rows to compare matrix products, including a byte comparison of the
+output of both builds. Both use the current driver and headers. Each embeds
+its own Metal source. Results measure time per operation, not tokens/s.
 """
 import argparse
 import contextlib
@@ -17,23 +18,34 @@ C = pathlib.Path(__file__).resolve().parents[1]
 CASES = ("lookup", "copy", "add", "mixed")
 
 
-def build(folder, label, runtime):
-    source = folder / (label + ".m")
-    obj = source.with_suffix(".o")
-    exe = folder / label
-    source.write_bytes(runtime)
-    subprocess.run(["clang", "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c", source,
-                    "-o", obj], cwd=C, check=True)
-    subprocess.run(["clang", "-O2", "-std=c11", "tests/bench_metal_runtime.c", obj,
-                    "-framework", "Metal", "-framework", "Foundation", "-o", exe], cwd=C, check=True)
+PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
+
+
+def build(folder, label, revision, rows):
+    root = folder / label
+    (root / "metal").mkdir(parents=True)
+    sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
+    extra = ["vk_metal.c", "vk_metal_tier.c"] if rows else []
+    for path in sources + extra:
+        data = (subprocess.check_output(["git", "show", revision + ":c/" + path], cwd=C)
+                if revision else (C / path).read_bytes())
+        (root / path).write_bytes(data)
+    obj = root / "runtime.o"
+    exe = root / "bench"
+    subprocess.run(["clang", "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
+                    root / "qwen36_metal.m", "-o", obj], cwd=C, check=True)
+    driver = "tests/bench_metal_rows.c" if rows else "tests/bench_metal_runtime.c"
+    subprocess.run(["clang", "-O3", "-std=gnu2x", "-I.", "-DCOLI_VULKAN", "-DCOLI_METAL",
+                    driver, obj, *(root / path for path in extra), "-framework", "Metal",
+                    "-framework", "Foundation", "-o", exe], cwd=C, check=True)
     return exe
 
 
-def sample(proc):
+def sample(proc, cases):
     proc.stdin.write("\n")
     proc.stdin.flush()
     values = {}
-    for expected in CASES:
+    for expected in cases:
         line = proc.stdout.readline().strip()
         if not line.startswith(expected + " "):
             raise RuntimeError(f"expected {expected}, received {line!r} from {proc.args}")
@@ -44,20 +56,32 @@ def sample(proc):
     return values
 
 
-def compare(exes, rounds):
+def compare(exes, rounds, projections):
     rows = []
+    cases = PROJECTIONS if projections else CASES
+    stages = ("gpu", "total") if projections else ("record", "total")
+    files = [exe.with_suffix(".bin") for exe in exes]
     with contextlib.ExitStack() as stack:
-        procs = [stack.enter_context(subprocess.Popen([exe], text=True, stdin=subprocess.PIPE,
-                                                     stdout=subprocess.PIPE)) for exe in exes]
+        procs = []
+        for exe, result in zip(exes, files):
+            args = [exe, result] if projections else [exe]
+            proc = stack.enter_context(subprocess.Popen(args, text=True, stdin=subprocess.PIPE,
+                                                        stdout=subprocess.PIPE))
+            procs.append(proc)
+            sample(proc, cases)
+        if projections:
+            before, after = (path.read_bytes() for path in files)
+            if not before or before != after:
+                raise RuntimeError("matrix products differ between the two builds")
+            print(f"Identical output across both builds ({len(before) // 4} floats).")
         for proc in procs:
-            sample(proc)  # includes the first compilation and dispatch of each kernel
-            sample(proc)
+            sample(proc, cases)
         for i in range(rounds):
             pair = [None, None]
             for j in (i % 2, 1 - i % 2):
-                pair[j] = sample(procs[j])
-            for case in CASES:
-                for k, stage in enumerate(("record", "total")):
+                pair[j] = sample(procs[j], cases)
+            for case in cases:
+                for k, stage in enumerate(stages):
                     if case == "lookup" and k:
                         continue
                     rows.append((i + 1, case, stage, pair[0][case][k], pair[1][case][k]))
@@ -73,6 +97,9 @@ def report(rows):
     for case, stage in dict.fromkeys((r[1], r[2]) for r in rows):
         pairs = [(old, new) for _, c, s, old, new in rows if (c, s) == (case, stage)]
         old, new = map(statistics.median, zip(*pairs))
+        if any(a <= 0 or b <= 0 for a, b in pairs):
+            print(f"{case:8} {stage:7} timing unavailable")
+            continue
         change = statistics.median(100 * (b / a - 1) for a, b in pairs)
         faster = sum(b < a for a, b in pairs)
         print(f"{case:8} {stage:7} {old:12.1f} {new:11.1f} {change:20.1f}% {faster:7}/{len(pairs)}")
@@ -82,6 +109,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Git revision with the original qwen36_metal.m")
     parser.add_argument("--rounds", default=12, type=int)
+    parser.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
     parser.add_argument("--csv", type=pathlib.Path)
     parser.add_argument("--build-only", action="store_true", help="compile and link without using the GPU")
     args = parser.parse_args()
@@ -90,14 +118,12 @@ def main():
     rev = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
                                    args.base + "^{commit}"], cwd=C, text=True).strip()
     print("Base revision", rev, flush=True)
-    baseline = subprocess.check_output(["git", "show", rev + ":c/qwen36_metal.m"], cwd=C)
     with tempfile.TemporaryDirectory() as temp:
         folder = pathlib.Path(temp)
-        exes = [build(folder, "base", baseline),
-                build(folder, "candidate", (C / "qwen36_metal.m").read_bytes())]
+        exes = [build(folder, "base", rev, args.rows), build(folder, "candidate", None, args.rows)]
         if args.build_only:
             return
-        rows = compare(exes, args.rounds)
+        rows = compare(exes, args.rounds, args.rows)
     report(rows)
     if args.csv:
         with args.csv.open("w", newline="") as out:
