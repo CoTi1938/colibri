@@ -647,6 +647,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_PYTHON", CE_STR, 0, 0, NULL},   /* colibri-tui: the Python that runs COLI_DOCS */
     {"COLI_Q38_HOST_KV16", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_Q38_LM_32K", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_Q38_PIN_SNAP", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_RAM_OVERCOMMIT",              CE_INT   , CE_COLIBRI | CE_KIMI                            , 0             , NULL},
     {"COLI_RTOP8",                       CE_STR   , CE_ALL                                          , 0             , NULL},
     {"COLI_SERVER", CE_STR, 0, 0, NULL},

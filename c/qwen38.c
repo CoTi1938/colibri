@@ -3406,6 +3406,20 @@ static int q38_ps_take(Model *m,const int *ids,int np,int held){
         if(!(got=q38_psd_restore(m,path,ids,dP,np,held)))dP=q38_psd_find(m,ids,np,floor,path,sizeof path);   /* that one refused */
     return got?got:q38_ps_take_ram(m,ids,np,held,floor);
 }
+static int q38_pin_snap_on(void){
+    static int on=-1;
+    if(on<0){const char *e=getenv("COLI_Q38_PIN_SNAP");on=!(e&&*e=='0');}
+    return on;
+}
+#ifdef COLI_CUDA
+/* Only Flash captures DeltaNet and PLE at ans_snap_at. The general
+ * chain snapshots the end of a forward, so finish the prefix first. */
+static int q38_can_tap_answer(const Model *m,int nlo){
+    return g_cuda_chain&&m->flash_chain&&q38_pin_snap_on()&&!m->mtp&&!g_echo_k&&
+           !(m->vis_map&&m->vis_rows_n>0)&&nlo>=1&&nlo<=8;
+}
+#endif
+static int q38_answer_start(const int *ids,int np);
 /* where a prompt read from `from` keeps checkpoints (coli_ps_marks): where its messages start */
 static int q38_ps_marks(const Model *m,const int *ids,int np,int from,int *marks){
     static int start_id=-2;
@@ -3414,7 +3428,17 @@ static int q38_ps_marks(const Model *m,const int *ids,int np,int from,int *marks
         for(int k=0;k<g_nspecial&&g_sp_str&&start_id<0;k++)if(!strcmp(g_sp_str[k],"<|im_start|>"))start_id=g_sp_id[k];
     }
     if(start_id<0||!q38_ps_on(m))return 0;
-    return coli_ps_marks(ids,np,from,g_q38_ps.B,&start_id,1,marks);
+    int nm=coli_ps_marks(ids,np,from,g_q38_ps.B,&start_id,1,marks);
+    if(nm>0&&from>0&&q38_pin_snap_on()){
+        const int a=q38_answer_start(ids,np);
+        int kept=0;
+        for(int k=0;k<nm;k++){
+            if(a>from&&(a-from<=2048||a-marks[k]<g_q38_ps.B))continue;
+            marks[kept++]=marks[k];
+        }
+        nm=kept;
+    }
+    return nm;
 }
 
 /* Where a chat prompt's answer starts: past its last "<|im_start|>assistant\n", when only the
@@ -3480,13 +3504,57 @@ static void q38_head_pin(Model *m,const int *ids,int h,const float *lo){
     }else k->len=0;   /* no state, no pin */
 }
 
+#ifdef COLI_CUDA
+/* A prompt-end checkpoint inside a partial chunk shifts the next
+ * recurrent scan and changes the dense reductions. Match a cold prompt's
+ * chunk size on both CUDA paths. The paged plan has its own row budget. */
+static int q38_pin_chunk_rows(Model *m){
+    if(m->mtp)return 0;
+    if(m->flash_chain)return q38fx_rows_env();
+    Q38CChain *ch=q38cc_of(m);
+    return ch&&ch->ok&&!ch->failed&&ch->kpg?q38cc_rows_for_card(ch->dev):0;
+}
+/* Keep the prefill boundaries of a cold pinned prompt. An explicitly
+ * sized segment can end before a full chunk, restarting the row count. */
+static int q38_pin_chunk_end(int from,int answer,int rows,int segment){
+    if(answer<=from||rows<=0||segment<=0)return from;
+    const int stride=segment%rows?segment:rows;
+    return from+(answer-from)/stride*stride;
+}
+#endif
+
 /* The prompt [from, np) in two stretches when the answer's opening follows its last turn: the
  * prompt-end snapshot is taken where the answer starts, not after the opening. A client that
  * sends an answer back without its reasoning renders "<think>" with what follows otherwise
  * ("\n\n</think>"): Hermes on Qwen3.8 left the snapshot one token short, and every turn read
  * 14,809 tokens again. *snapped: 1 when the snapshot was taken here. */
-static float *q38_serve_prefill_at(Model *m,const int *ids,int from,int np,ColiPromptBreak *ctl,int snap_ok,int *snapped){
+static float *q38_serve_prefill_at(Model *m,const int *ids,int from,int np,ColiPromptBreak *ctl,int snap_ok,int pin_rows,int *snapped){
     *snapped=0;
+#ifdef COLI_CUDA
+    /* A pin covers the whole prompt. Reuse earlier full chunks without
+     * forcing the recurrent scan to take a snapshot partway through one.
+     * A partial chunk is read again with the next turn's continuation. */
+    if(pin_rows){
+        const int seg=coli_prompt_segment_rows(m->flash_chain&&q38fx_lm32k_on()?32768:8192);
+        const int answer=q38_answer_start(ids,np);
+        const int end=q38_pin_chunk_end(from,answer,pin_rows,seg);
+        if(end>from){
+            float *lo=q38_serve_prefill(m,ids,from,end,ctl);
+            if(!lo)return NULL;
+            *snapped=q38_prefix_cache_save(m,ids,end,lo,0);
+            free(lo);
+            from=end;
+        }else if(from>0&&answer>=from&&g_q38_prefix.valid&&g_q38_prefix.owner==m&&
+                 g_q38_prefix.len==from&&!memcmp(g_q38_prefix.ids,ids,(size_t)from*sizeof(int))&&
+                 kv_prefix_holds(&m->kvp,ids,from)){
+            /* Several short replies can occupy the same unfinished chunk. */
+            *snapped=1;
+        }
+        return q38_serve_prefill(m,ids,from,np,ctl);
+    }
+#else
+    (void)pin_rows;
+#endif
     const int h=snap_ok?q38_head_end(ids,np):-1;
     if(h>from&&!q38_head_pinned(ids,h)){   /* the system prompt first, its pin, then the rest */
         float *lo=q38_serve_prefill(m,ids,from,h,ctl);
@@ -3509,6 +3577,24 @@ static float *q38_serve_prefill_at(Model *m,const int *ids,int from,int np,ColiP
     }
     const int a=snap_ok?q38_answer_start(ids,np):-1;
     if(a<=from)return q38_serve_prefill(m,ids,from,np,ctl);
+#ifdef COLI_CUDA
+    if(q38_can_tap_answer(m,np-a+1)){
+        const int nlo=np-a+1,V=m->c.vocab;
+        float *lo_all=q38_serve_prefill_ex(m,ids,from,np,ctl,nlo,a);
+        if(!lo_all)return NULL;
+        int64_t save_h[2]={m->ple_history[0],m->ple_history[1]};
+        int save_hl=m->ple_history_len;
+        m->ple_history[0]=m->ans_ple_history[0];m->ple_history[1]=m->ans_ple_history[1];
+        m->ple_history_len=m->ans_ple_history_len;
+        *snapped=q38_prefix_cache_save(m,ids,a,lo_all,0);
+        m->ple_history[0]=save_h[0];m->ple_history[1]=save_h[1];
+        m->ple_history_len=save_hl;
+        float *lo=falloc(V);
+        memcpy(lo,lo_all+(size_t)(np-a)*V,(size_t)V*sizeof(float));
+        free(lo_all);
+        return lo;
+    }
+#endif
     float *lo=q38_serve_prefill(m,ids,from,a,ctl);
     if(!lo)return NULL;
     q38_pf_mark("answer start",a,np);
@@ -3556,6 +3642,7 @@ static void q38_prefix_miss_log(Model *m,const int *ids,int np){
     q38_log_ids_text("[PREFIX]   held:  ",held,at,at+16<len?at+16:len);
 }
 
+static int g_q38_last_snapped;
 /* lone: one conversation, whose prompt reads its STOP or CANCEL while it is read
  * (q38_serve_prefill); the multiplexed loop owns its command stream and passes 0. */
 static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, float **lo_out,
@@ -3631,22 +3718,49 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
      * for still counts. */
     const char *kv_prefix_env=getenv("COLI_KV_PREFIX");
     int prefix_off=kv_prefix_env&&*kv_prefix_env=='0';
+    if(lone&&!prefix_off&&!q->logprobs&&g_q38_last_snapped&&g_q38_prefix.valid&&g_q38_prefix.owner==m&&
+       (np<g_q38_prefix.len||memcmp(ids,g_q38_prefix.ids,(size_t)g_q38_prefix.len*sizeof(int))!=0)&&
+       kv_prefix_holds(&m->kvp,g_q38_prefix.ids,g_q38_prefix.len)){
+        const char *mn=getenv("COLI_PARK_MIN");
+        const int least=mn&&atoi(mn)>0?atoi(mn):Q38_PARK_MIN;
+        const int pgen=q->max_tok<Q38_PARK_GEN?q->max_tok:Q38_PARK_GEN;
+        if(g_q38_prefix.len>=least&&q38_ps_on(m)&&np+pgen+Q38_SPEC_ROWS>=m->kvp.len){
+            const int prev_kvl=m->kv_len;
+            if(q38_prefix_copy_state(m,0,0)){
+                m->kv_len=g_q38_prefix.len;
+                (void)q38_ps_save(m,g_q38_prefix.ids,g_q38_prefix.len);
+                m->kv_len=prev_kvl;
+            }
+            g_q38_last_snapped=0;
+        }
+    }
     const char *reused_from="the live state";
     if(!q->logprobs&&!prefix_off){
         int live=kv_prefix_reuse(&m->kvp,ids,np);
         if(live>0&&m->kv_len==live)reuse=live;
     }
-    if(!reuse)reused_from="a pin";
-    if(!reuse){
+    if(!reuse&&!prefix_off&&!q->logprobs){
+        int sr=q38_prefix_restore(m,ids,np);
+        if(sr>0){reuse=sr;reused_from="the prompt-end snapshot";}
+    }
+    {
         int ps=coli_pin_best(&g_q38_pins,ids,np);
-        while(ps>=0){
+        while(ps>=0&&g_q38_pins.slot[ps].len>reuse){
             ColiPin *k=&g_q38_pins.slot[ps];
             Q38PinState *st=(Q38PinState*)k->state;
             /* Pins omit K/V/indexer rows. Reject one whose rows were overwritten. */
             if(st && kv_prefix_holds(&m->kvp,k->ids,k->len) &&
                q38_pin_state_copy(m,&st,0)){
                 m->kv_len=k->len; m->kvp.len=k->len;
-                reuse=k->len; pin_lo=k->logit;
+#ifdef COLI_VULKAN
+                q38c_rollback(m,-1,k->len);
+                q38c_mtp_host(m,k->len);
+#endif
+#ifdef COLI_CUDA
+                q38_cuda_rollback(m,-1,k->len);
+                q38_cuda_mtp_host(m,k->len);
+#endif
+                reuse=k->len; pin_lo=k->logit; reused_from="a pin";
                 coli_pin_touch(&g_q38_pins,ps);
                 break;
             }
@@ -3685,7 +3799,11 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
     ColiPromptBreak ctl={.poll=q38_prompt_poll,.id=q->id},*pc=lone?&ctl:NULL;
     /* the prompt-end snapshot where the answer starts (q38_serve_prefill_at): not for an echo
      * (its logits per row), a pin (its own) or a picture's rows */
-    int snapped=0;const int snap_ok=!prefix_off&&!q->logprobs&&!q->pin&&!(m->vis_map&&m->vis_rows_n>0);
+    int snapped=0;const int snap_ok=!prefix_off&&!q->logprobs&&(!q->pin||q38_pin_snap_on())&&!(m->vis_map&&m->vis_rows_n>0);
+    int pin_rows=0;
+#ifdef COLI_CUDA
+    if(q->pin&&snap_ok&&g_cuda_chain)pin_rows=q38_pin_chunk_rows(m);
+#endif
     if(reuse==np){
         const float *cached=q38_prefix_cached_logits(m);
         if(!cached){
@@ -3696,15 +3814,27 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
             memcpy(lo,cached,(size_t)m->c.vocab*sizeof(float));
         }
     }else if(reuse>0){
-        lo=q38_serve_prefill_at(m,ids,reuse,np,pc,snap_ok,&snapped);
+        lo=q38_serve_prefill_at(m,ids,reuse,np,pc,snap_ok,pin_rows,&snapped);
     }else{
         if(lone&&!prefix_off&&!q->logprobs)q38_park(m,np,q->max_tok);   /* a short request: the conversation kept apart */
         q38_pf_mark("parked",np,0);
+        if(lone&&g_q38_last_snapped&&g_q38_prefix.valid&&g_q38_prefix.owner==m&&
+           kv_prefix_holds(&m->kvp,g_q38_prefix.ids,g_q38_prefix.len)){
+            const char *mn=getenv("COLI_PARK_MIN");
+            const int least=mn&&atoi(mn)>0?atoi(mn):Q38_PARK_MIN;
+            if(g_q38_prefix.len>=least&&q38_ps_on(m)){
+                if(q38_prefix_copy_state(m,0,0)){
+                    m->kv_len=g_q38_prefix.len;m->kvp.len=g_q38_prefix.len;
+                    (void)q38_ps_save(m,g_q38_prefix.ids,g_q38_prefix.len);
+                }
+            }
+        }
         /* A miss invalidates the snapshot before reset so no later request can
          * pair its recurrent state with the old token record. */
         q38_prefix_cache_invalidate();reset_recurrent(m);m->kv_len=0;
-        lo=q38_serve_prefill_at(m,ids,0,np,pc,snap_ok,&snapped);
+        lo=q38_serve_prefill_at(m,ids,0,np,pc,snap_ok,pin_rows,&snapped);
     }
+    if(lone)g_q38_last_snapped=snapped&&q38_pin_snap_on();
     g_echo_k=0; g_echo_id=NULL; g_echo_pin_logit=NULL;   /* la lettura e finita col prefill */
     if(ctl.control){
         /* stopped while reading: what was read stays the live state; a STOP ends the turn
@@ -3726,7 +3856,7 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
      * normale ritrova subito il suo riuso di prefisso. */
     /* Uno scatto chiesto va nel pool, dove nessun'altra richiesta lo
      * sovrascrive; la cache automatica resta libera di inseguire la chat. */
-    if(q->pin&&lo){
+    if(q->pin&&lo&&(pin_rows||!snapped||!q38_pin_snap_on())){
         coli_pin_pool_init(&g_q38_pins,m->c.vocab);
         ColiPin *k=coli_pin_store(&g_q38_pins,ids,np,lo);
         if(k){
