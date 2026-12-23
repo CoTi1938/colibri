@@ -66,12 +66,45 @@ static void run(FILE *f, int rows, int experts, int k) {
     else printf("r%d-e%d %.1f %.1f\n", rows, experts, ms * 1e6 / repeats, (double)ns / repeats);
 }
 
+/* GGUF router logits, checked against the baseline. */
+static const int dots[][3] = {
+    {8, 256, 32}, {9, 259, 35}, {64, 256, 32}, {65, 259, 129}, {128, 512, 64},
+    {8, 2048, 256}, {9, 2048, 256}, {32, 2048, 256}, {128, 2048, 256}, {512, 2048, 256}
+};
+
+static q36_tensor *matrix(int n) {
+    q36_tensor *t = q36_tensor_new((size_t)n * sizeof(float));
+    CHECK(t);
+    float *p = q36_tensor_data(t);
+    uint32_t seed = 27729;
+    for (int i = 0; i < n; i++) {
+        seed = 1664525u * seed + 1013904223u;
+        p[i] = ((int)(seed >> 12) - 524288) * 0.00000071f;
+    }
+    return t;
+}
+
+static q36_tensor *inputs, *router;
+static void dot(FILE *f, int n) {
+    int rows = dots[n][0], in = dots[n][1], out = dots[n][2];
+    double ms = 0;
+    uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    CHECK(q36_dot_f32(prob, inputs, router, rows, in, out));
+    CHECK(q36_gpu_flush_timed(&ms) && q36_gpu_sync());
+    uint64_t ns = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start;
+    if (f) {
+        size_t count = (size_t)rows * out;
+        CHECK(fwrite(q36_tensor_data(prob), sizeof(float), count, f) == count);
+    } else printf("d%d-i%d-o%d %.1f %llu\n", rows, in, out, ms * 1e6, (unsigned long long)ns);
+}
+
 static const int batch[] = {1, 8, 9, 32, 128, 512, 1024, 2048};
-enum { BATCHES = sizeof batch / sizeof *batch, CASES = 5 * BATCHES };
+enum { BATCHES = sizeof batch / sizeof *batch, SELECTS = 5 * BATCHES, CASES = SELECTS + sizeof dots / sizeof *dots };
 int q36_bench_serial_router;
 
 static void sample(FILE *f, int index) {
     CHECK(index >= 0 && index < CASES);
+    if (index >= SELECTS) { dot(f, index - SELECTS); return; }
     int experts = 16 << (index / BATCHES);
     run(f, batch[index % BATCHES], experts, experts == 16 ? 4 : 8);
 }
@@ -83,6 +116,8 @@ int main(int argc, char **argv) {
     ids = q36_tensor_new(ROWS * K * sizeof(int));
     weights = q36_tensor_new(ROWS * K * sizeof(float));
     CHECK(prob && ids && weights);
+    inputs = matrix(512 * 2048);
+    router = matrix(256 * 2048);
     FILE *f = fopen(argv[1], "wb");
     CHECK(f);
     int sizes[] = {1, 7, 16, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256};
@@ -102,6 +137,8 @@ int main(int argc, char **argv) {
         puts("ok");
         fflush(stdout);
     }
+    q36_tensor_free(inputs);
+    q36_tensor_free(router);
     q36_tensor_free(prob);
     q36_tensor_free(ids);
     q36_tensor_free(weights);

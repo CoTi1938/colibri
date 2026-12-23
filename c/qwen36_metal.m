@@ -67,7 +67,7 @@ enum {
     K_ATTN_QK8, K_ATTN_QK8_HALF, K_ATTN_PV8, K_ATTN_PV8_HALF, K_RMSNORM_WIDE,
     K_ROUTER_SOFTMAX_FAST, K_DN_CHUNK_GRAM, K_DN_CHUNK_INV, K_DN_CHUNK_UW, K_DN_CHUNK_STEP, K_DN_FOLD, K_DN_AUX4,
     K_EXPERT_GATE_UP_MM4, K_EXPERT_DOWN_MM4, K_DOT_I8_R4, K_ROUTER_DOT2,
-    K_GQ_DEQUANT, K_DOT_GQ_EXACT, K_DOT_GQ_VEC, K_DOT_GQ_MM, K_DOT_F32, K_EXPERT_GATE_UP_GQ, K_EXPERT_DOWN_GQ,
+    K_GQ_DEQUANT, K_DOT_GQ_EXACT, K_DOT_GQ_VEC, K_DOT_GQ_MM, K_DOT_F32, K_DOT_F32_TILE, K_EXPERT_GATE_UP_GQ, K_EXPERT_DOWN_GQ,
     K_EXPERT_GATE_UP_GQ_VEC, K_EXPERT_DOWN_GQ_VEC, K_EXPERT_GATE_UP_GQ_MM, K_EXPERT_DOWN_GQ_MM, K_DOT_GQ_ROW32,
     K_EXPERT_GATE_UP_GQ_VEC32, K_EXPERT_DOWN_GQ_VEC16, K_EXPERT_DOWN_GQ_VEC32, K_EXPERT_GATE_UP_GQ_MM4,
     K_EXPERT_DOWN_GQ_MM4, K_COUNT
@@ -94,7 +94,7 @@ static const char *const q36_kernel_names[K_COUNT] = {
     "q36_rmsnorm_wide", "q36_router_softmax_fast", "q36_dn_chunk_gram", "q36_dn_chunk_inv", "q36_dn_chunk_uw",
     "q36_dn_chunk_step", "q36_dn_fold", "q36_dn_aux4", "q36_expert_gate_up_mm4", "q36_expert_down_mm4", "q36_dot_i8_r4",
     "q36_router_dot2",
-    "q36_gq_dequant", "q36_dot_gq_exact", "q36_dot_gq_vec", "q36_dot_gq_mm", "q36_dot_f32", "q36_expert_gate_up_gq",
+    "q36_gq_dequant", "q36_dot_gq_exact", "q36_dot_gq_vec", "q36_dot_gq_mm", "q36_dot_f32", "q36_dot_f32_tile", "q36_expert_gate_up_gq",
     "q36_expert_down_gq", "q36_expert_gate_up_gq_vec", "q36_expert_down_gq_vec", "q36_expert_gate_up_gq_mm",
     "q36_expert_down_gq_mm", "q36_dot_gq_row32", "q36_expert_gate_up_gq_vec32", "q36_expert_down_gq_vec16",
     "q36_expert_down_gq_vec32", "q36_expert_gate_up_gq_mm4", "q36_expert_down_gq_mm4",
@@ -1769,10 +1769,18 @@ int q36_dot_f32(q36_tensor *y, q36_tensor *x, q36_tensor *w, int rows, int in, i
         w->offset % 4 || !q36_fits(x, (uint64_t)rows * in * F4) || !q36_fits(y, (uint64_t)rows * out * F4)) return 0;
     @autoreleasepool {
         q36_gq_args a = {(uint32_t)rows, (uint32_t)in, (uint32_t)out, 0, 0, 1.f, 0};
-        id<MTLComputeCommandEncoder> e = q36_encoder(K_DOT_F32);
+        /* Each 4x4 tile uses one SIMD group. Leave at least 512 groups
+         * of work on the device, even before rounding up the edges. */
+        int tile = rows >= 16 && in >= 256 && out >= 32 && (uint64_t)rows * out >= 8192;
+#ifdef Q36_BENCH_ROUTER
+        extern int q36_bench_serial_router;
+        if (q36_bench_serial_router) tile = 0;
+#endif
+        id<MTLComputeCommandEncoder> e = q36_encoder(tile ? K_DOT_F32_TILE : K_DOT_F32);
         q36_bind(e, w, 0); q36_bind(e, x, 1); q36_bind(e, y, 2);
         [e setBytes:&a length:sizeof(a) atIndex:3];
-        q36_groups(e, (uint64_t)rows * out, 1);
+        if (tile) q36_groups(e, ((uint64_t)out + 3) / 4, ((uint64_t)rows + 3) / 4);
+        else q36_groups(e, (uint64_t)rows * out, 1);
     }
     return 1;
 }

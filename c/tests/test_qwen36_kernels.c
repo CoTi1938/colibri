@@ -2166,6 +2166,10 @@ int main(void) {
     test_gq_rows_bits(GQ_Q6_K, 2, 2048, 64);
     test_dot_f32(1, 2048, 256);                  /* the router */
     test_dot_f32(9, 2048, 256);
+    uint32_t before_tiles = g_rng;
+    test_dot_f32(32, 2048, 256);                 /* four rows by four outputs per SIMD group */
+    test_dot_f32(65, 259, 129);                  /* partial tiles in both dimensions */
+    g_rng = before_tiles;
     test_dot_f32(3, 75, 9);                      /* lanes past the inputs, a tail */
     test_gq_refusals();
     test_gq_experts(2048, 512, 8, 40, 1, GQ_Q4_K, GQ_Q4_K, GQ_Q5_K, 0);    /* the 35B's layers, decode */

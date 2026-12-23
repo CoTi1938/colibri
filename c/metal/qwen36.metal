@@ -3269,6 +3269,37 @@ kernel void q36_dot_f32(device const float *w [[buffer(0)]],
     if (lane == 0) y[z] = a;
 }
 
+// The same lane chains and halving tree, four rows by four outputs per
+// SIMD group. An input is reused across outputs and a router weight
+// across rows. Replicate an edge for the loads and skip its extra stores.
+kernel void q36_dot_f32_tile(device const float *w [[buffer(0)]],
+                             device const float *x [[buffer(1)]],
+                             device float *y [[buffer(2)]],
+                             constant q36_gq_args &p [[buffer(3)]],
+                             uint2 tile [[threadgroup_position_in_grid]],
+                             ushort lane [[thread_index_in_simdgroup]]) {
+    uint r = 4 * tile.y, o = 4 * tile.x;
+    float4 a[4] = {0, 0, 0, 0};
+    for (ulong i = lane; i < p.in; i += 32) {
+        float4 v;
+#pragma unroll
+        for (uint j = 0; j < 4; j++) v[j] = w[ulong(min(o + j, p.out - 1)) * p.in + i];
+#pragma unroll
+        for (uint j = 0; j < 4; j++) {
+            float t = x[ulong(min(r + j, p.rows - 1)) * p.in + i];
+            a[j] = fma(float4(t), v, a[j]);
+        }
+    }
+#pragma unroll
+    for (ushort h = 16; h > 0; h >>= 1)
+        for (uint j = 0; j < 4; j++) a[j] += simd_shuffle_down(a[j], h);
+    if (lane == 0) {
+        for (uint j = 0; j < 4 && r + j < p.rows; j++)
+            for (uint k = 0; k < 4 && o + k < p.out; k++)
+                y[ulong(r + j) * p.out + o + k] = a[j][k];
+    }
+}
+
 // A GGUF's routed experts. A slot holds an expert's three matrices as the file's rows, gate | up |
 // down, each of the type of the layer's tensor; the slot's scales (".scale" companions, else 1) are
 // in the arguments, by slot. Bound and paired as q36_expert_gate_up. Exact mode: one thread per

@@ -83,6 +83,8 @@ def compare(exes, args):
     extra = []
     if args.router:
         cases = tuple(f"r{r}-e{e}" for e in (16, 32, 64, 128, 256) for r in (1, 8, 9, 32, 128, 512, 1024, 2048))
+        cases += ("d8-i256-o32", "d9-i259-o35", "d64-i256-o32", "d65-i259-o129", "d128-i512-o64")
+        cases += tuple(f"d{r}-i2048-o256" for r in (8, 9, 32, 128, 512))
     elif args.transfers:
         cases = tuple(f"kv{bits}-{n}" for bits in (32, 16) for n in (1, 8, 64, 256))
         cases += ("single-8192", "burst-128", "burst-4096", "single-262144")
@@ -121,7 +123,7 @@ def compare(exes, args):
         if args.router:
             with worker(0):
                 pass  # The baseline writes its CPU-checked snapshot on startup.
-            print("Single process. A = original selection, B = adaptive selection.")
+            print("Single process. A = original router, B = optimized router.")
         else:
             print("Single process. A = generic, B = specialized GGUF expert vectors.")
         with worker(1 if args.router else 0) as proc:
@@ -177,7 +179,7 @@ def main():
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
-    mode.add_argument("--router", action="store_true", help="compare ungrouped expert selection with CPU and baseline")
+    mode.add_argument("--router", action="store_true", help="compare float router projections and ungrouped expert selection")
     mode.add_argument("--transfers", action="store_true", help="compare KV copies and host writes")
     mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
     mode.add_argument("--decode", action="store_true", help="compare 1 to 8 expert slots for one token")
