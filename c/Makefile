@@ -1430,7 +1430,7 @@ metal-test: tests/test_backend_metal.mm backend_metal.mm backend_metal.h affine_
 # Qwen3.6 Metal layer: the kernels live in metal/qwen36.metal and are built
 # into qwen36_metal.o (#embed), so the executable needs no files at run time.
 QWEN36_METALC = clang -x objective-c -std=gnu2x -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter
-qwen36_metal.o: qwen36_metal.m qwen36_gpu.h metal/qwen36.metal metal/chain.metal ggml_grids.h shaders/blockdec_table.h
+qwen36_metal.o: qwen36_metal.m qwen36_gpu.h qwen36_expert_grid.h metal/qwen36.metal metal/chain.metal ggml_grids.h shaders/blockdec_table.h
 	$(QWEN36_METALC) -c qwen36_metal.m -o $@
 
 # Qwen4 / Qwen3.8 (qwen38) Metal layer: the prompt's GGUF matrix products and routed
@@ -3994,6 +3994,10 @@ tests/test_qwen36_layer_loader$(EXE): tests/test_qwen36_layer_loader.c
 	$(CC) $(NOCUDA_CFLAGS) $< -o $@ $(NOCUDA_LDFLAGS)
 
 tests/test_qwen36_advice_schedule$(EXE): tests/test_qwen36_advice_schedule.c
+	$(CC) $(NOCUDA_CFLAGS) $< -o $@ $(NOCUDA_LDFLAGS)
+
+# The Metal prompt dispatch dimensions for native and GGUF experts.
+tests/test_qwen36_expert_grid$(EXE): tests/test_qwen36_expert_grid.c qwen36_expert_grid.h
 	$(CC) $(NOCUDA_CFLAGS) $< -o $@ $(NOCUDA_LDFLAGS)
 
 # The Metal graph's fast experts without a model: which choices of a token stay.

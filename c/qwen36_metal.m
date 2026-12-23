@@ -15,6 +15,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "qwen36_gpu.h"
+#include "qwen36_expert_grid.h"
 #include "ggml_grids.h"
 #include "shaders/blockdec_table.h"
 
@@ -1498,11 +1499,10 @@ static int q36_pairs_ok(q36_tensor *pairs, int first, int n, q36_tensor *const s
     return 1;
 }
 
-/* Where each slot's choices sit in pairs[first, first + n); the largest count,
- * or 0 when a slot's choices are not contiguous. */
-static uint32_t q36_expert_ranges(q36_tensor *pairs, int first, int n, uint32_t off[8], uint32_t cnt[8]) {
+/* Where each slot's choices sit in pairs[first, first + n); return 0
+ * when a slot's choices are not contiguous. */
+static int q36_expert_ranges(q36_tensor *pairs, int first, int n, uint32_t off[8], uint32_t cnt[8]) {
     const uint32_t *pp = (const uint32_t *)q36_tensor_data(pairs) + first;
-    uint32_t most = 0;
     memset(off, 0, 8 * sizeof(uint32_t));
     memset(cnt, 0, 8 * sizeof(uint32_t));
     for (int i = 0; i < n; i++) {
@@ -1510,9 +1510,23 @@ static uint32_t q36_expert_ranges(q36_tensor *pairs, int first, int n, uint32_t 
         if (slot > 7) return 0;
         if (!cnt[slot]) off[slot] = (uint32_t)i;
         else if (off[slot] + cnt[slot] != (uint32_t)i) return 0;
-        if (++cnt[slot] > most) most = cnt[slot];
+        ++cnt[slot];
     }
-    return most;
+    return 1;
+}
+
+/* Both kernels read the same bindings. If all tiles are staged, bind
+ * directly to that pipeline and skip the otherwise empty direct dispatch. */
+static void q36_expert_dispatch(id<MTLComputeCommandEncoder> e, Q36ExpertGrid grid,
+                                NSUInteger cols, int staged_kernel) {
+    if (grid.direct_slots) {
+        [e dispatchThreadgroups:MTLSizeMake(1, cols, grid.direct_slots) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
+        if (!grid.staged_slots) return;
+        e = q36_encoder(staged_kernel);
+    }
+    [e setThreadgroupMemoryLength:64 * 32 * F4 atIndex:0];
+    [e dispatchThreadgroups:MTLSizeMake(grid.staged_tiles, cols, grid.staged_slots)
+      threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
 }
 
 static int q36_experts(int kernel, q36_tensor *out, uint64_t out_bytes, q36_tensor *in, uint64_t in_bytes,
@@ -1525,7 +1539,7 @@ static int q36_experts(int kernel, q36_tensor *out, uint64_t out_bytes, q36_tens
         q36_expert_args a = {(uint32_t)hidden, (uint32_t)inter, (uint32_t)topk, (uint32_t)rows,
                              (uint32_t)first, (uint32_t)n, (uint64_t)scales};
         struct { uint32_t off[8], cnt[8]; } rg;
-        uint32_t tile = 0;
+        int tile = 0;
         if (!g_exact && rows > 8 && (kernel == K_EXPERT_GATE_UP || kernel == K_EXPERT_DOWN))
             tile = q36_expert_ranges(pairs, first, n, rg.off, rg.cnt);
         if (tile > 0 && in->offset % 16 == 0 && out->offset % 8 == 0) {
@@ -1534,17 +1548,15 @@ static int q36_experts(int kernel, q36_tensor *out, uint64_t out_bytes, q36_tens
              * many row blocks of 8 as the slot has left */
             int gate_up = kernel == K_EXPERT_GATE_UP;
             NSUInteger cols = gate_up ? (NSUInteger)inter / 32 : (NSUInteger)hidden / 64;
-            /* the last tile of each slot with 1 to 4 row blocks: q36_expert_*_mm4 */
-            id<MTLComputeCommandEncoder> e = q36_encoder(gate_up ? K_EXPERT_GATE_UP_MM4 : K_EXPERT_DOWN_MM4);
+            Q36ExpertGrid grid = q36_expert_grid(rg.cnt);
+            int mm = gate_up ? K_EXPERT_GATE_UP_MM : K_EXPERT_DOWN_MM;
+            int mm4 = gate_up ? K_EXPERT_GATE_UP_MM4 : K_EXPERT_DOWN_MM4;
+            id<MTLComputeCommandEncoder> e = q36_encoder(grid.direct_slots ? mm4 : mm);
             q36_bind(e, in, 0); q36_bind(e, pairs, 1); q36_bind(e, out, 2);
             [e setBytes:&a length:sizeof(a) atIndex:3];
             for (int k = 0; k < 8; k++) q36_bind(e, slots[k] ? slots[k] : pairs, (NSUInteger)(4 + k));
             [e setBytes:&rg length:sizeof(rg) atIndex:12];
-            [e dispatchThreadgroups:MTLSizeMake(1, cols, 8) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
-            if (tile <= 32) return 1;           /* no slot has a tile of 5 row blocks or more */
-            e = q36_encoder(gate_up ? K_EXPERT_GATE_UP_MM : K_EXPERT_DOWN_MM);
-            [e setThreadgroupMemoryLength:64 * 32 * F4 atIndex:0];
-            [e dispatchThreadgroups:MTLSizeMake((tile + 63) / 64, cols, 8) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
+            q36_expert_dispatch(e, grid, cols, mm);
             return 1;
         }
         id<MTLComputeCommandEncoder> e = q36_encoder(kernel);
@@ -1740,7 +1752,7 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
         memcpy(a.su, t->su, sizeof a.su);
         memcpy(a.sd, t->sd, sizeof a.sd);
         struct { uint32_t off[8], cnt[8]; } rg;
-        uint32_t tile = !g_exact && rows > 8 ? q36_expert_ranges(pairs, first, n, rg.off, rg.cnt) : 0;
+        int tile = !g_exact && rows > 8 && q36_expert_ranges(pairs, first, n, rg.off, rg.cnt);
         int mm = gate_up ? K_EXPERT_GATE_UP_GQ_MM : K_EXPERT_DOWN_GQ_MM;
         int mm4 = gate_up ? K_EXPERT_GATE_UP_GQ_MM4 : K_EXPERT_DOWN_GQ_MM4;
         if (tile > 0 && g_pipe[mm].maxTotalThreadsPerThreadgroup >= 128 &&
@@ -1749,19 +1761,15 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
              * a threadgroup (gate_up: 32 outputs, gate and up both), the last tile of each slot with 1 to 4 row
              * blocks of 8 in q36_expert_*_gq_mm4 */
             NSUInteger cols = gate_up ? ((NSUInteger)inter + 31) / 32 : ((NSUInteger)hidden + 63) / 64;
-            id<MTLComputeCommandEncoder> e = q36_encoder(mm4);
+            Q36ExpertGrid grid = q36_expert_grid(rg.cnt);
+            id<MTLComputeCommandEncoder> e = q36_encoder(grid.direct_slots ? mm4 : mm);
             q36_bind(e, in, 0); q36_bind(e, pairs, 1); q36_bind(e, out, 2);
             [e setBytes:&a length:sizeof(a) atIndex:3];
             for (int k = 0; k < 8; k++) q36_bind(e, w4[k], (NSUInteger)(4 + k));
             for (int k = 0; k < 8; k++) q36_bind(e, w14[k], (NSUInteger)(14 + k));
             [e setBuffer:g_gq_table offset:0 atIndex:12];
             [e setBytes:&rg length:sizeof(rg) atIndex:13];
-            [e dispatchThreadgroups:MTLSizeMake(1, cols, 8) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
-            if (tile <= 32) return 1;           /* no slot has a tile of 5 row blocks or more */
-            e = q36_encoder(mm);
-            [e setThreadgroupMemoryLength:64 * 32 * F4 atIndex:0];
-            [e dispatchThreadgroups:MTLSizeMake((tile + 63) / 64, cols, 8)
-              threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
+            q36_expert_dispatch(e, grid, cols, mm);
             return 1;
         }
         if (!g_exact)
