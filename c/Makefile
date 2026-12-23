@@ -2726,6 +2726,9 @@ tests/test_st_pread$(EXE): tests/test_st_pread.c
 tests/test_st_slice$(EXE): tests/test_st_slice.c
 	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
+tests/bench_qwen38_prefixes$(EXE): tests/bench_qwen38_prefixes.c qwen38.c tests/edge_runtime_nocuda.o $(VK_OBJ)
+	$(CC) $(NOCUDA_CFLAGS) $< tests/edge_runtime_nocuda.o $(VK_OBJ) -o $@ $(NOCUDA_LDFLAGS)
+
 tests/test_qwen38_tokenizer$(EXE): tests/test_qwen38_tokenizer.c qwen38.c tests/edge_runtime_nocuda.o $(VK_OBJ)
 	$(CC) $(NOCUDA_CFLAGS) $< tests/edge_runtime_nocuda.o $(VK_OBJ) -o $@ $(NOCUDA_LDFLAGS)
 # edge_runtime.c as its own object, compiled with the flags this test gave it on

@@ -3846,6 +3846,11 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
        g_q38_prefix.owner==m&&g_q38_prefix.valid&&g_q38_prefix.len==reuse&&g_q38_prefix.replies.used)
         clk->replies=g_q38_prefix.replies;
 #endif
+    /* A context sweep measures fresh rows separately from tokenization,
+     * prefix restoration, storing the new prefix and sampling token one. */
+    const char *prefix_log=getenv("Q38_PREFIX_LOG");
+    const int time_prefill=prefix_log&&!strcmp(prefix_log,"2");
+    const double prefill_start=time_prefill?now_s():0.;
     if(reuse==np){
         const float *cached=q38_prefix_cached_logits(m);
         if(!cached){
@@ -3876,6 +3881,7 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
         q38_prefix_cache_invalidate();reset_recurrent(m);m->kv_len=0;
         lo=q38_serve_prefill_at(m,ids,0,np,pc,snap_ok,pin_rows,&snapped);
     }
+    const double prefill_seconds=time_prefill?now_s()-prefill_start:0.;
     if(lone)g_q38_last_snapped=snapped&&q38_pin_snap_on();
     g_echo_k=0; g_echo_id=NULL; g_echo_pin_logit=NULL;   /* la lettura e finita col prefill */
     if(ctl.control){
@@ -3911,8 +3917,11 @@ static int q38_serve_start(Model *m, ServeReq *q, int **ids_out, int *np_out, fl
     if(reuse!=np&&!snapped&&
        !q38_prefix_cache_save(m,ids,np,lo,0)&&getenv("Q38_PREFIX_LOG"))
         fprintf(stderr,"[qwen38 prefix] cache disabled for request %s (state snapshot unavailable)\n",q->id);
-    if(getenv("Q38_PREFIX_LOG"))
+    if(prefix_log)
         fprintf(stderr,"[qwen38 prefix] request=%s reused=%d/%d\n",q->id,reuse,np);
+    if(time_prefill)
+        fprintf(stderr,"[qwen38 prefill] request=%s fresh=%d seconds=%.9f\n",
+                q->id,np-reuse,prefill_seconds);
     if(m->draft_vocab)draft_vocab_begin(m->draft_vocab,ids,np,reuse);
     /* the prompt has been read: what follows is the decode's share of the request */
     clk->prefill_hits=m->hits; clk->prefill_misses=m->miss; clk->prefill_timers=m->timers;

@@ -1272,6 +1272,60 @@ indexing, QSA attention, PLE and the LM head. Architecture-phase times overlap
 the resident-matmul counter by design; expert disk service also overlaps the
 synchronous miss-wait value in `PROF`.
 
+### Context curve
+
+Measure one growing text in a single worker. Build the prefix helper and
+the current Qwen3.8 engine. Keep the model and device settings you normally
+use for serving. For a CUDA build run
+
+```sh
+make -C c CUDA=1 qwen38 tests/bench_qwen38_prefixes
+python3 c/tools/benchmark_qwen38_curve.py --snap /path/to/snapshot \
+  --prompt-file book.txt --ctx-start 2048 --ctx-max 65536 \
+  --step-incr 2048 --gen-tokens 128 --out curve.csv
+```
+
+Use plain NFC text long enough for the final step. The helper checks that
+each byte prefix encodes to the exact first N token IDs of the full text.
+At each step the worker reads the additional rows, saves the prompt end and
+generates a greedy reply. The next step extends the original text. A different
+reuse count stops the run. Use `--independent` to reset the worker between
+prompts, or replace `--step-incr` with `--step-mul 2` to double the length at
+each step. The last step always lands on `--ctx-max`.
+
+The CSV separates prefill throughput (fresh rows divided by engine prefill
+seconds), client time to first token and client decode speed (N−1 intervals).
+An early stop or `--gen-tokens 1` leaves decode speed empty when there
+are no intervals. Use `--ctx-alloc` to keep capacity
+fixed between runs and `--require-resident` on Linux to reject worker storage
+reads, writes or major faults. Warm the model files before using this check.
+With `--resume`, completed rows keep their original timings. An interrupted
+incremental run replays the saved steps to rebuild the in-memory state and
+checks the answer hashes before recording new rows. Independent runs skip
+completed prompts. Keep the CSV and its `.resume.json` sidecar together.
+
+### Eight mixed chat turns
+
+The SM 8.6 campaign pairs its nine prompt measurements with one cached
+conversation. The eight turns cover planning, a CSV report, a correction,
+Python review, JSON Lines, a French itinerary, a bilingual notice and a
+final handover. Use the Qwen3.8 tokenizer and the same memory limits for
+both builds. On a Linux worker with the model resident in memory, run
+
+```sh
+python3 c/tools/benchmark_qwen38_curve.py --snap /path/to/snapshot \
+  --mixed-chat --ctx-alloc 131200 --gen-tokens 128 --require-resident --out chat.csv
+```
+
+Each request includes the full conversation so far. The seven replies in
+the history are fixed to give both builds identical input. Every measured
+reply is generated freely with greedy sampling and MTP off. The pinned
+prefix ends before the two tokens that open the answer. The runner checks
+the observed reuse and reports the fresh rows for every turn. It stops on
+a mismatch. Use `--resume` to rebuild the cache after an interruption.
+Compare each turn only with the same version of this conversation. The
+earlier code-only conversation has different inputs and timings.
+
 ## Correctness gate
 
 The tiny oracle is generated from the `Qwen4ExpForCausalLM` class in
