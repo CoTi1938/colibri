@@ -9,6 +9,33 @@
 #undef main
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
+/* CPU part of a mixed Metal step. Exercise every scale code, unaligned
+ * GGUF rows and the dimensions of Inkling's NVFP4 experts. */
+static void mc_nvfp4_host(void) {
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+    const int widths[] = {64, 128, 512, 1152, 2048, 2304, 4096};
+    uint8_t bytes[64 * 36 + 16];
+    int8_t x[4096], w[4096];
+    float d[128], sw[256], mw[256];
+    const unsigned saved = rng;
+    for (size_t j = 0; j < sizeof widths / sizeof *widths; j++) {
+        const int n = widths[j];
+        for (int seed = 0; seed < 256; seed++) {
+            uint8_t *row = bytes + seed % 16;
+            for (int i = 0; i < (n / 64) * 36; i++) row[i] = (uint8_t)rnd();
+            for (int i = 0; i < 4; i++) row[i] = (uint8_t)(seed + i);
+            for (int i = 0; i < n; i++) x[i] = (int8_t)rnd();
+            for (int i = 0; i < n / 32; i++) d[i] = frnd();
+            int ok = !gq_unpack_row(GQ_NVFP4, row, n, w, sw, mw);
+            float ref = ok ? gq_dot_i8(w, sw, mw, 0, x, d, NULL, n) : 0;
+            float got = gq_nvfp4_neon(row, x, d, n);
+            CHECK(ok && !memcmp(&got, &ref, sizeof got), "NVFP4 host row I=%d scale=%d", n, seed);
+        }
+    }
+    rng = saved;
+#endif
+}
+
 /* transfers in the frame's order: a write after a copy that read the place leaves the copy what it read */
 static void mc_transfers(void) {
     const size_t n = 1000;
@@ -114,6 +141,30 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
     double e = got ? relerr(got, ref, (size_t)S * O, 1e-3) : 1;
     CHECK(ok && e < 2e-5, "vkc_matmul fmt %d S %d I %d O %d at %d/%d: %s, err %.2e", fmt, S, I, O, xo, yo,
           ok ? "ran" : "refused", e);
+    if (got && fmt == 108) {
+        size_t a = coli_vk_import_alignment(), bytes = (size_t)O * (I / 32) * 34;
+        size_t n = a ? (bytes + a - 1) / a * a : 0, before = coli_vk_imported_bytes();
+        ColiVkTensor *shared = NULL;
+        void *mem = NULL;
+        int valid = a && !posix_memalign(&mem, a, n);
+        if (valid) {
+            memcpy(mem, w, bytes);
+            valid = !coli_vk_tensor_import(&shared, (uint8_t *)mem + 1, n - 1, NULL, fmt, I, O, 0) &&
+                    !coli_vk_tensor_import(&shared, mem, n - 1, NULL, fmt, I, O, 0) &&
+                    coli_vk_tensor_import(&shared, mem, n, NULL, fmt, I, O, 0) &&
+                    coli_vk_imported_bytes() == before + bytes &&
+                    vkc_begin() && vkc_zero(Y, yo, (size_t)S * O) &&
+                    vkc_matmul(shared, X, xo, Y, yo, S) && vkc_submit(1);
+            float *imported = valid ? down(Y, yo, (size_t)S * O) : NULL;
+            valid = imported && !memcmp(got, imported, (size_t)S * O * sizeof(float));
+            free(imported);
+        }
+        vkc_finish();
+        coli_vk_tensor_free(shared);
+        CHECK(valid && coli_vk_imported_bytes() == before && !memcmp(mem, w, bytes),
+              "shared Q8_0 and copied results for S=%d", S);
+        free(mem);
+    }
     coli_vk_tensor_free(t); vkc_free(X); vkc_free(Y);
     free(x); free(wf); free(wd); free(q); free(ref); free(got);
 }
@@ -199,6 +250,7 @@ int main(void) {
     if (!*device) { puts("SKIPPED: no Metal device"); return 0; }
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
+    mc_nvfp4_host();
     mc_transfers();
     mc_uploads();
     mc_region_order();

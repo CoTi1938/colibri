@@ -2630,7 +2630,35 @@ GQ_EXACT_FN static int gq_row_512(float *y, int ystride, const gq_act *a, const 
     }
 }
 #endif
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+/* A nonresident NVFP4 expert can run on the CPU while Metal handles the
+ * resident choices. Decode a 16-weight group into registers and consume it
+ * immediately. Keep gq_dot_i8's four lanes and scale/FMA order exactly. */
+static inline float gq_nvfp4_neon(const uint8_t *row, const int8_t *xq, const float *dx, int I) {
+    const int8x16_t table = vld1q_s8(GGML_KVALUES_MXFP4);
+    float32x4_t acc = vdupq_n_f32(0.f);
+    for (int i = 0; i < I / 64; i++) {
+        const uint8_t *blk = row + (int64_t)i * 36;
+        for (int g = 0; g < 4; g++) {
+            const uint8x8_t codes = vld1_u8(blk + 4 + 8 * g);
+            const uint8x16_t idx = vcombine_u8(vand_u8(codes, vdup_n_u8(15)), vshr_n_u8(codes, 4));
+            const int8x16_t w = vqtbl1q_s8(table, idx);
+            const int8x16_t x = vld1q_s8(xq + i * 64 + 16 * g);
+            const int32x4_t dot = vdotq_s32(vdupq_n_s32(0), w, x);
+            const float scale = gq_ue4m3_half(blk[g]) * dx[2 * i + g / 2];
+            acc = vmlaq_n_f32(acc, vcvtq_f32_s32(dot), scale);
+        }
+    }
+    return vaddvq_f32(acc);
+}
+#endif
 static inline void gq_row_all(float *y, int ystride, const gq_act *a, const uint8_t *row, int t, int I) {
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+    if (t == GQ_NVFP4 && a->S == 1 && I % 64 == 0) {
+        y[0] = gq_nvfp4_neon(row, a->q, a->d, I);
+        return;
+    }
+#endif
 #ifdef GQ_VNNI512
     if (t == GQ_Q2_0 && I % 64 == 0 && a->l4) { gq_dot_q2_0_512(y, ystride, row, a, I); return; }
     if (gq_row_512(y, ystride, a, row, t, I)) return;

@@ -16,6 +16,7 @@
 #include <time.h>
 #include <stdint.h>
 #include <sys/sysctl.h>
+#include <unistd.h>
 #include "backend_vulkan.h"
 #include "vk_chain.h"
 #include "vk_copy_grid.h"
@@ -72,7 +73,12 @@ double coli_vk_device_wait_us(void) {
 }
 size_t coli_vk_device_local_bytes(void) { return (size_t)(vkm_ram() / 4 * 3); }
 size_t coli_vk_device_local_bytes_dev(int d) { return d ? 0 : coli_vk_device_local_bytes(); }
-size_t coli_vk_import_alignment(void) { return 0; }
+static size_t g_imported;
+size_t coli_vk_imported_bytes(void) { return g_imported; }
+size_t coli_vk_import_alignment(void) {
+    long n = sysconf(_SC_PAGESIZE);
+    return n > 0 ? (size_t)n : 0;
+}
 void coli_vk_mem_info(size_t *used_bytes, size_t *tensor_count) {
     if (used_bytes) *used_bytes = g_tensor_bytes;
     if (tensor_count) *tensor_count = g_tensor_count;
@@ -214,6 +220,33 @@ int coli_vk_tensor_ensure(ColiVkTensor **tensor, const void *weights, const floa
     *tensor = t;
     return 1;
 }
+/* Resident block weights live for the lifetime of the engine. Let Metal read
+ * the same pages. A temporary unpack buffer must use tensor_ensure instead.
+ * Account for the original payload in the planner so importing a tensor
+ * never silently grows the expert tier. */
+int coli_vk_tensor_import(ColiVkTensor **tensor, const void *weights, size_t alloc_bytes, const float *scales,
+                          int fmt, int I, int O, int gs) {
+    if (!tensor || !weights || I < 1 || O < 1 || fmt < 100 || fmt >= 200 || scales) return 0;
+    if (*tensor) return (*tensor)->fmt == fmt && (*tensor)->I == I && (*tensor)->O == O;
+    size_t al = coli_vk_import_alignment(), rb = coli_vk_tensor_row_bytes(fmt, I);
+    if (!al || (uintptr_t)weights % al || !rb || rb % 4 || (size_t)O > alloc_bytes / rb) return 0;
+    size_t bytes = rb * (size_t)O;
+    if (bytes > SIZE_MAX - (al - 1) || (bytes + al - 1) / al * al > alloc_bytes || !vkm_open()) return 0;
+    ColiVkTensor *t = calloc(1, sizeof *t);
+    if (!t) return 0;
+    q36_map *m = q36_map_new(weights, bytes);
+    if (!m) { free(t); return 0; }
+    t->w = q36_map_view(m, 0, bytes);
+    q36_map_free(m);
+    if (!t->w) { free(t); return 0; }
+    t->fmt = fmt; t->I = I; t->O = O; t->gs = gs;
+    t->wcap = t->bytes = bytes; t->imported = 1;
+    g_imported += bytes;
+    g_tensor_bytes += bytes;
+    g_tensor_count++;
+    *tensor = t;
+    return 1;
+}
 int coli_vk_tensor_ensure2(ColiVkTensor **tensor, const void *weights, const float *scales, int fmt, int I, int O,
                            int grp) {
     return coli_vk_tensor_ensure(tensor, weights, scales, fmt, I, O, grp);
@@ -254,6 +287,7 @@ int coli_vk_tensor_ensure_f32(ColiVkTensor **tensor, const float *w, int I, int 
 }
 void coli_vk_tensor_free(ColiVkTensor *t) {
     if (!t) return;
+    if (t->imported) g_imported -= t->bytes;
     if (t->pool) vkm_pool_release(t);
     else { g_tensor_bytes -= t->bytes; g_tensor_count--; }
     q36_tensor_free(t->w); q36_tensor_free(t->sc);

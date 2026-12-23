@@ -1394,7 +1394,18 @@ static Wt load_w(Model *m, const char *name, int gpu_ok) {
     st_tensor *t = st_find(&m->S, name);
     if (!t) { fprintf(stderr, "missing %s\n", name); exit(1); }
     if (st_is_ggml(t->dtype)) {   /* a GGUF matrix: its blocks as the file has them */
-        uint8_t *b = malloc((size_t)t->nbytes);
+        uint8_t *b = NULL;
+#if defined(COLI_METAL) && defined(COLI_VULKAN)
+        /* Never round up an allocation to obtain an import. Only align
+         * full pages that the chain could read directly. */
+        const char *metal = getenv("COLI_VULKAN");
+        const size_t page = gpu_ok && metal && *metal && strcmp(metal, "0") ? coli_vk_import_alignment() : 0;
+        if (page && t->nbytes > 0 && (size_t)t->nbytes % page == 0) {
+            void *aligned = NULL;
+            if (!posix_memalign(&aligned, page, (size_t)t->nbytes)) b = aligned;
+        }
+#endif
+        if (!b) b = malloc((size_t)t->nbytes);
         if (!b) { fprintf(stderr, "OOM %s\n", name); exit(1); }
         pread_all(t->fd, b, t->nbytes, t->off);
         w.gq = b; w.gqt = st_ggml_type(t->dtype); w.qn = t->nbytes;
@@ -2294,31 +2305,39 @@ static void ink2_deinterleave(float *w, int64_t I, int64_t D) {
     free(t);
 }
 
+/* A GGUF expert has three disjoint slices in its cache slot. The caller
+ * publishes the slot only after every read and optional conversion finishes. */
+static void ink_read_gguf_part(Model *m, int layer, Slot *slot, int k) {
+    static __thread uint8_t *raw;
+    static __thread int64_t raw_n;
+    const int64_t D = m->c.hidden, I = m->c.moe_inter;
+    const int *file = m->gx_t + 3 * layer, *host = m->gx_h + 3 * layer;
+    const int64_t rows = k == 2 ? D : I, cols = k == 2 ? I : D;
+    const int64_t n = rows * gq_row_bytes(file[k], cols);
+    uint8_t *dst = k == 2 ? slot->p2 : k == 1 ? slot->p13 + I * gq_row_bytes(host[0], D) : slot->p13;
+    const char *part[] = {"gate_proj", "up_proj", "down_proj"};
+    char nm[320];
+    snprintf(nm, sizeof nm, "%s.%d.mlp.experts.%lld.%s", ink_lpfx(m), layer, (long long)slot->eid, part[k]);
+    st_tensor *t = st_find(&m->S, nm);
+    if (host[k] == file[k]) {
+        pread_all(t->fd, dst, n, t->off);
+        return;
+    }
+    if (raw_n < n) {
+        free(raw); raw = malloc((size_t)n); raw_n = raw ? n : 0;
+        if (!raw) { fprintf(stderr, "OOM GGUF expert\n"); exit(1); }
+    }
+    pread_all(t->fd, raw, n, t->off);
+    gq_r16_pack(host[k], dst, raw, (int)rows, (int)cols);
+}
+
 static void slot_fill(Model *m, int layer, Slot *s) {
     Cfg *c = &m->c;
     int64_t D = c->hidden, I = c->moe_inter, n13 = 2*I*D, n2 = D*I;
     int64_t eid = s->eid;
     char nm[320], qs[340];
-    if (m->gx) {   /* GGUF: the expert's gate rows, then its up rows, then down: three slices,
-                    * interleaved by 16 rows through a copy where the slots hold them so */
-        static __thread uint8_t *raw; static __thread int64_t raw_n;
-        const int *t3 = m->gx_t + 3 * layer, *h3 = m->gx_h + 3 * layer;
-        const int64_t rb[3] = { gq_row_bytes(t3[0], D), gq_row_bytes(t3[1], D), gq_row_bytes(t3[2], I) };
-        const int64_t rows[3] = { I, I, D }, cols[3] = { D, D, I };
-        uint8_t *dst[3] = { s->p13, s->p13 + I * gq_row_bytes(h3[0], D), s->p2 };
-        const char *k3[3] = {"gate_proj", "up_proj", "down_proj"};
-        for (int k = 0; k < 3; k++) {
-            snprintf(nm, sizeof(nm), "%s.%d.mlp.experts.%lld.%s", ink_lpfx(m), layer, (long long)eid, k3[k]);
-            st_tensor *t = st_find(&m->S, nm);
-            const int64_t n = rows[k] * rb[k];
-            if (h3[k] == t3[k]) { pread_all(t->fd, dst[k], n, t->off); continue; }
-            if (raw_n < n) {
-                free(raw); raw = malloc((size_t)n); raw_n = raw ? n : 0;
-                if (!raw) { fprintf(stderr, "OOM GGUF expert\n"); exit(1); }
-            }
-            pread_all(t->fd, raw, n, t->off);
-            gq_r16_pack(h3[k], dst[k], raw, (int)rows[k], (int)cols[k]);
-        }
+    if (m->gx) {
+        for (int k = 0; k < 3; k++) ink_read_gguf_part(m, layer, s, k);
         s->filled = 1;
         return;
     }
@@ -2421,6 +2440,18 @@ static int ink_pread_direct(int dfd, uint8_t *bb, uint8_t *dst, int64_t n, int64
 #endif
 static void ink_fill_slots(Model *m, int layer, const int *layers, Slot **fill, int nfill) {
     if (nfill < 1) return;
+#if defined(COLI_METAL) && defined(COLI_VULKAN) && defined(_OPENMP)
+    /* Small misses leave most of the team idle if parallelized by expert.
+     * Read into the existing slots. Keep interleaved formats on the normal
+     * path so the extra workers never allocate conversion scratch. */
+    if (g_vk_ready && m->gx && !layers && nfill <= 2 &&
+        !memcmp(m->gx_h + 3 * layer, m->gx_t + 3 * layer, 3 * sizeof(int))) {
+        #pragma omp parallel for schedule(dynamic,1)
+        for (int i = 0; i < 3 * nfill; i++) ink_read_gguf_part(m, layer, fill[i / 3], i % 3);
+        for (int j = 0; j < nfill; j++) fill[j]->filled = 1;
+        return;
+    }
+#endif
     if (!m->xg64) {
         #pragma omp parallel for schedule(dynamic,1)
         for (int j = 0; j < nfill; j++) slot_fill(m, layers ? layers[j] : layer, fill[j]);

@@ -21,6 +21,7 @@ struct ColiVkTensor {
     size_t wcap, scap;
     VkmSlot *slot;
     int role;
+    int imported;  /* read-only resident rows borrowed from the engine */
 };
 
 int vkm_open(void);                  /* the Metal device and the chain's library, once; 1 when usable */
