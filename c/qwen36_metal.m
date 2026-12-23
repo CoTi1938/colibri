@@ -269,12 +269,14 @@ int q36_gpu_init(void) {
 }
 
 static void q36_keepalive_stop(void);
+static void q36_chain_cleanup(void);
 
 void q36_gpu_cleanup(void) {
     q36_gpu_sync();
     q36_keepalive_stop();
     @autoreleasepool {
         for (int i = 0; i < K_COUNT; i++) g_pipe[i] = nil;
+        q36_chain_cleanup();
         g_dn_chunk_scratch = nil;
         g_gq_table = nil;
         g_queue = nil;
@@ -442,11 +444,35 @@ static id<MTLComputeCommandEncoder> q36_encoder(int kernel) {
 
 static id<MTLLibrary> g_chain_lib;
 static int g_chain_lib_failed;
-static NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *g_chain_pipes;
 static id<MTLBuffer> g_chain_dummy;
 
-static id<MTLComputePipelineState> q36_chain_pipe(const char *kernel) {
-    if (!g_device || g_chain_lib_failed) return nil;
+/* Some callers format the kernel name into a stack buffer. Key by its bytes,
+ * not its address. Only successful lookups enter this table, so its size is
+ * bounded by the functions in chain.metal. Like g_encoder it has one writer. */
+typedef struct q36_chain_kernel {
+    struct q36_chain_kernel *next;
+    __strong id<MTLComputePipelineState> pipe;
+    NSUInteger max_threads;
+    char name[];
+} q36_chain_kernel;
+enum { Q36_CHAIN_BUCKETS = 64 };
+static q36_chain_kernel *g_chain_pipes[Q36_CHAIN_BUCKETS];
+
+static void q36_chain_cleanup(void) {
+    for (int i = 0; i < Q36_CHAIN_BUCKETS; ++i) {
+        while (g_chain_pipes[i]) {
+            q36_chain_kernel *k = g_chain_pipes[i];
+            g_chain_pipes[i] = k->next;
+            k->pipe = nil;
+            free(k);
+        }
+    }
+    g_chain_dummy = nil;
+    g_chain_lib = nil;
+    g_chain_lib_failed = 0;
+}
+
+static q36_chain_kernel *q36_chain_compile(const char *kernel, unsigned bucket) {
     if (!g_chain_lib) {
         MTLCompileOptions *options = [MTLCompileOptions new];
         if (@available(macOS 15.0, *)) {
@@ -465,46 +491,69 @@ static id<MTLComputePipelineState> q36_chain_pipe(const char *kernel) {
             g_chain_lib_failed = 1;
             fprintf(stderr, "[metal-chain] kernel compilation failed: %s\n",
                     error ? error.localizedDescription.UTF8String : "unknown error");
-            return nil;
+            return NULL;
         }
-        g_chain_pipes = [NSMutableDictionary dictionary];
         g_chain_dummy = [g_device newBufferWithLength:256 options:MTLResourceStorageModeShared];
+        if (!g_chain_dummy) {
+            g_chain_lib = nil;
+            return NULL;
+        }
     }
     NSString *name = [NSString stringWithUTF8String:kernel];
-    id<MTLComputePipelineState> p = g_chain_pipes[name];
-    if (p) return p;
+    if (!name) return NULL;
     id<MTLFunction> fn = [g_chain_lib newFunctionWithName:name];
     NSError *error = nil;
-    p = fn ? [g_device newComputePipelineStateWithFunction:fn error:&error] : nil;
+    id<MTLComputePipelineState> p = fn ? [g_device newComputePipelineStateWithFunction:fn error:&error] : nil;
     if (!p) {
         fprintf(stderr, "[metal-chain] kernel %s: %s\n", kernel,
                 fn ? (error ? error.localizedDescription.UTF8String : "no pipeline") : "not in the library");
-        return nil;
+        return NULL;
     }
-    g_chain_pipes[name] = p;
-    return p;
+    size_t bytes = strlen(kernel) + 1;
+    q36_chain_kernel *k = calloc(1, sizeof(*k) + bytes);
+    if (!k) return NULL;
+    memcpy(k->name, kernel, bytes);
+    k->pipe = p;
+    k->max_threads = p.maxTotalThreadsPerThreadgroup;
+    k->next = g_chain_pipes[bucket];
+    g_chain_pipes[bucket] = k;
+    return k;
+}
+
+static const q36_chain_kernel *q36_chain_pipe(const char *kernel) {
+    if (!g_device || !kernel || g_chain_lib_failed) return NULL;
+    unsigned h = 0;
+    for (const unsigned char *s = (const unsigned char *)kernel; *s; ++s) h = h * 33u + *s;
+    unsigned bucket = h % Q36_CHAIN_BUCKETS;
+    for (const q36_chain_kernel *k = g_chain_pipes[bucket]; k; k = k->next)
+        if (!strcmp(kernel, k->name)) return k;
+    @autoreleasepool { return q36_chain_compile(kernel, bucket); }
 }
 
 int q36_chain_ready(const char *kernel) {
-    @autoreleasepool { return q36_chain_pipe(kernel) != nil; }
+    return q36_chain_pipe(kernel) != NULL;
 }
 
 int q36_chain_run(const char *kernel, q36_tensor *const *bufs, int nbufs, const void *params, size_t psize,
                   uint32_t gx, uint32_t gy, uint32_t gz, uint32_t tx, uint32_t ty, uint32_t tz) {
     if (nbufs < 0 || nbufs > 15 || psize > 4096 || !gx || !gy || !gz || !tx || !ty || !tz) return 0;
+    const q36_chain_kernel *k = q36_chain_pipe(kernel);
+    if (!k || (NSUInteger)tx * ty * tz > k->max_threads) return 0;
     @autoreleasepool {
-        id<MTLComputePipelineState> p = q36_chain_pipe(kernel);
-        if (!p || (NSUInteger)tx * ty * tz > p.maxTotalThreadsPerThreadgroup) return 0;
         if (!g_encoder) {
             if (!g_batch) g_batch = [g_queue commandBuffer];
             g_encoder = [g_batch computeCommandEncoderWithDispatchType:g_concurrent ? MTLDispatchTypeConcurrent
                                                                                     : MTLDispatchTypeSerial];
         }
-        [g_encoder setComputePipelineState:p];
+        [g_encoder setComputePipelineState:k->pipe];
+        /* The descriptors and g_chain_dummy own the buffers through setBuffers. */
+        __unsafe_unretained id<MTLBuffer> buffers[15];
+        NSUInteger offsets[15];
         for (int i = 0; i < nbufs; i++) {
-            if (bufs[i]) [g_encoder setBuffer:bufs[i]->buffer offset:bufs[i]->offset atIndex:(NSUInteger)i];
-            else [g_encoder setBuffer:g_chain_dummy offset:0 atIndex:(NSUInteger)i];
+            buffers[i] = bufs[i] ? bufs[i]->buffer : g_chain_dummy;
+            offsets[i] = bufs[i] ? bufs[i]->offset : 0;
         }
+        if (nbufs) [g_encoder setBuffers:buffers offsets:offsets withRange:NSMakeRange(0, nbufs)];
         if (params && psize) [g_encoder setBytes:params length:psize atIndex:15];
         [g_encoder dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
     }
