@@ -103,16 +103,17 @@ kernels are unchanged beside it.
   gate, up and down one after the other, in three reads (one with `coli import
   --mode copy`). A slot is as large as the file's largest expert: 2.0 MB on the
   35B model's UD-Q4_K_M, against 1.8 MB in the model's own format, so the same
-  `QWEN_EXPERT_CACHE_BYTES` holds fewer of them. The 512 MiB default on an
-  8 GB Mac holds 263 slots with UD-Q4_K_M. Decode treats 255 as retained and
-  uses the other eight for its working group. A prompt layer has exclusive
-  use of the cache until the GPU finishes with its experts. Once all retained
-  slots are pinned, the layer can borrow unpinned working slots. This lets
-  the layer-by-layer schedule run with 256 total slots without increasing
-  the cache budget. Below that limit the prompt loads its experts eight at
-  a time. Set `QWEN36_PREFILL_STREAM=0` to compare the two schedules.
-  The [earlier measurements](experiments/qwen36-gguf-metal-2026-10-19/README.md)
-  used a version that required 256 retained slots.
+  `QWEN_EXPERT_CACHE_BYTES` holds fewer of them. At an 8 GB Mac's default (a
+  sixteenth of the RAM, 512 MiB) the 35B model's files leave fewer than the 256
+  retained slots the layer-by-layer prompt needs (UD-Q4_K_M: 263 slots, 255
+  retained; the larger types fewer): a prompt then loads its experts eight at a
+  time, with a line, unless `QWEN_EXPERT_CACHE_BYTES` holds top-k + 256 slots
+  (538509312 bytes for UD-Q4_K_M). On an 8 GB M1 that one slot more made
+  UD-Q4_K_M's 512-token prompts 15 to 31% faster, with the same logits; in the
+  decode after them the medians were 0.2 to 4.8% lower and the runs
+  overlapped, but on code three of the four default runs were faster than
+  every run with the larger cache
+  ([the experiment's record](experiments/qwen36-gguf-metal-2026-10-19/README.md)).
 - The file's three differences from the checkpoint are taken as it stores
   them, as the CPU engine takes them: full-gamma norms, `A = -exp(A_log)`, and
   DeltaNet value heads in llama.cpp's tiled order (value head h reads key head
@@ -458,7 +459,7 @@ whole batch instead of 128. The residual of every token waits between layers
 in one buffer, 4 bytes per hidden unit and token (67 MB at 8192 tokens), freed
 at the end of the prompt; the results are the same bits.
 `QWEN36_PREFILL_STREAM=0` keeps the schedule above, to measure; exact mode,
-batches of at most eight rows and a cache with fewer than 256 total slots
+batches of at most eight rows and a cache with fewer than 256 retained slots
 (reported at startup) use it too.
 
 Of a prompt's last layer only the last token's output goes on, to the final

@@ -485,7 +485,7 @@ static int qg_create(Model *m) {
     if (!stream || strcmp(stream, "0")) {
         g->stream_enabled = qll_cache_eligible(m->global_cache);
         if (!g->stream_enabled)
-            fprintf(stderr, "[qwen36-metal] expert cache below %d slots: prompt experts load eight at a time\n",
+            fprintf(stderr, "[qwen36-metal] expert cache below %d retained slots: prompt experts load eight at a time\n",
                     QLL_MAX_KEYS);
     }
 #if QCM_ON

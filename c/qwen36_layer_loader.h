@@ -11,10 +11,9 @@
  * even after a failure. Cancellation never interrupts a running callback.
  * Destroy the loader before its cache, and keep it at one address.
  *
- * A layer admits every miss, preferring retained slots. It can borrow the
- * ordinary group's working slots once the retained slots are all pinned.
- * Keys are touched in append order, so a prompt leaves a different set of
- * experts in the cache for decode.
+ * Unlike the ordinary lease, every miss is admitted to the retained slots
+ * (the layer needs all of them at once) and keys are touched in append order,
+ * so a prompt leaves a different set of experts in the cache for decode.
  */
 #ifndef QWEN36_LAYER_LOADER_H
 #define QWEN36_LAYER_LOADER_H
@@ -170,10 +169,10 @@ static void *qll_worker(void *context) {
     pthread_mutex_unlock(&c->mutex);return NULL;
 }
 
-/* qll_begin excludes ordinary leases and outstanding loads until finish.
- * All slots, including the working window, are available for this layer. */
+/* Cache mutex held. At least 256 retained slots guarantee a victim for every
+ * expert of a layer; READY working-window hits pinned in place only add to it. */
 static int qll_geometry_locked(const QwenGlobalCache *c) {
-    return c->slot_count>=QLL_MAX_KEYS;
+    return c->retained>=QLL_MAX_KEYS;
 }
 /* Also used by the graph before any trunk/state/KV work, so a small cache
  * selects the legacy schedule rather than failing a prefill. */
@@ -227,7 +226,7 @@ static int qll_begin(QwenLayerLoader *w) {
     w->generation=c->generation;w->held=1;w->stats.reservations++;
     pthread_mutex_unlock(&c->mutex);return 1;
 }
-/* Prefer an unpinned retained entry. Ties use the same score/LRU ranking
+/* Choose only an unpinned retained entry. Ties use the same score/LRU ranking
  * as qgc, but this scope records and overrides qcp_admit rejection. */
 static int qll_victim_locked(QwenLayerLoader *w,int key) {
     QwenGlobalCache *c=w->cache;int victim=-1;
@@ -237,14 +236,6 @@ static int qll_victim_locked(QwenLayerLoader *w,int key) {
         if(victim<0 || qcp_score(&c->policy,(size_t)e->key)<qcp_score(&c->policy,(size_t)c->entries[victim].key) ||
            (qcp_score(&c->policy,(size_t)e->key)==qcp_score(&c->policy,(size_t)c->entries[victim].key) &&
             e->used<c->entries[victim].used))victim=(int)i;
-    }
-    /* At most 255 distinct keys are already pinned when we need one more.
-     * With a smaller retained pool, use the group's first unpinned slot.
-     * qll_finish drops the pin after GPU completion. Ordinary leases may
-     * then replace the entry just like any other working-window hit. */
-    if(victim<0)for(size_t i=c->retained;i<c->slot_count;i++) {
-        QgcEntry *e=&c->entries[i];
-        if(!e->refs && e->state!=QGC_LOADING)return (int)i;
     }
     if(victim>=0 && !qcp_admit(&c->policy,(size_t)key,(size_t)c->entries[victim].key))w->stats.forced_admissions++;
     return victim;

@@ -1380,34 +1380,6 @@ class Qwen36GgufGraphTest(GraphRuns):
         m = G_PRODUCTS.search(run["stderr"])
         self.assertTrue(m and int(m.group(1)) > 0 and int(m.group(2)) > 0, run["stderr"][-3000:])
 
-    def test_prompt_uses_working_slots(self):
-        """A layer can use all 256 slots while it owns the cache. With 255
-        slots the graph still falls back before starting work on the prompt."""
-        self.graph()
-        text = long_text(195)
-
-        def at(slots, *settings):
-            run = self.run_engine(text, 4, {"QWEN_EXPERT_CACHE_BYTES": str(slots * gguf_payload())}, *settings)
-            self.assert_gguf(run)
-            self.assertIn(f"slots={slots} ", run["stderr"])
-            return run
-
-        # Each schedule must exactly match its own control. A short final
-        # window can use a vector product with a different reduction order.
-        legacy = at(256, {"QWEN36_PREFILL_STREAM": "0"})
-        streamed = at(256 + TOPK)
-        self.assertNotIn("prompt experts load eight at a time", streamed["stderr"])
-        self.assert_close(legacy, streamed, 3e-4, "legacy and streamed GGUF prompts")
-        self.assertEqual(legacy["stdout"], streamed["stdout"])
-        for slots in (255, 256, 256 + TOPK - 1):
-            with self.subTest(slots=slots):
-                run = at(slots)
-                self.assertEqual("prompt experts load eight at a time" in run["stderr"], slots < 256)
-                control = legacy if slots < 256 else streamed
-                self.assertEqual(run["stdout"], control["stdout"])
-                for key in ("layers", "logits"):
-                    self.assertEqual(run[key].tobytes(), control[key].tobytes(), key)
-
     def test_exact_matches_the_cpu_engine(self):
         """Prompt and decode with an expert cache of 24 slots for 512 experts, decode with 300 (a step computes the
         experts the cache holds while it reads the others), and a prompt of 1600 tokens in batches of 1024 rows:
