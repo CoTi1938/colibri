@@ -54,47 +54,68 @@ def sample(proc, cases):
     return values
 
 
-def compare(exes, rounds, projections, gguf):
-    rows = []
-    cases = PROJECTIONS if projections else CASES
-    if gguf:
+def equal_outputs(files):
+    sizes = [p.stat().st_size for p in files]
+    if not sizes[0] or sizes[0] != sizes[1] or sizes[0] % 4:
+        raise RuntimeError(f"invalid snapshot lengths {sizes}")
+    with files[0].open("rb") as old, files[1].open("rb") as new:
+        pos = 0
+        while data := old.read(65536):
+            other = new.read(len(data))
+            if data != other:
+                first = next(i for i, (x, y) in enumerate(zip(data, other)) if x != y)
+                raise RuntimeError(f"outputs differ at float {(pos + first) // 4}")
+            pos += len(data)
+    print(f"Identical output across both builds ({sizes[0] // 4} floats).")
+
+
+def compare(exes, args):
+    cases = CASES
+    extra = []
+    if args.experts:
+        cases = ("e13-1-0", "e13-16-0", "e13-40-0", "e13-65-0", "e13-9-33")
+        extra = ["--experts"]
+    elif args.gguf:
         cases = tuple(f"f{fmt}-s{s}" for fmt in (108, 112, 113, 114) for s in (1, 4, 32))
-    stages = ("gpu", "total") if projections else ("record", "total")
+        extra = ["--gguf"]
+    elif args.rows:
+        cases = PROJECTIONS
+    matrix = bool(args.rows or extra)
+    stages = ("gpu", "total") if matrix else ("record", "total")
     files = [exe.with_suffix(".bin") for exe in exes]
-    with contextlib.ExitStack() as stack:
-        procs = []
-        for exe, result in zip(exes, files):
-            args = [exe, result] if projections else [exe]
-            if gguf:
-                args.append("--gguf")
-            proc = stack.enter_context(subprocess.Popen(args, text=True, stdin=subprocess.PIPE,
-                                                        stdout=subprocess.PIPE))
-            procs.append(proc)
+
+    @contextlib.contextmanager
+    def worker(j):
+        cmd = [exes[j], files[j], *extra] if matrix else [exes[j]]
+        with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             sample(proc, cases)
-        if projections:
-            before, after = (path.read_bytes() for path in files)
-            if not before or len(before) != len(after):
-                raise RuntimeError(f"invalid snapshot lengths {len(before)}, {len(after)}")
-            if before != after:
-                count = sum(before[i:i+4] != after[i:i+4] for i in range(0, len(before), 4))
-                raise RuntimeError(f"{count} of {len(before) // 4} matrix outputs differ")
-            print(f"Identical output across both builds ({len(before) // 4} floats).")
-        for proc in procs:
             sample(proc, cases)
-        for i in range(rounds):
-            pair = [None, None]
-            for j in (i % 2, 1 - i % 2):
-                pair[j] = sample(procs[j], cases)
-            for case in cases:
-                for k, stage in enumerate(stages):
-                    if case == "lookup" and k:
-                        continue
-                    rows.append((i + 1, case, stage, pair[0][case][k], pair[1][case][k]))
-        for proc in procs:
+            yield proc
             proc.stdin.close()
             if proc.wait() != 0:
                 raise RuntimeError(f"failed to shut down {proc.args}")
-    return rows
+
+    runs = [[], []]
+    if args.serial:
+        # Keep only one driver and one set of Metal pipelines resident.
+        # Collect two equal blocks per build, reversing the order halfway.
+        print("Serial runs in ABBA order. Timing pairs are across blocks.")
+        for j in (0, 1, 1, 0):
+            with worker(j) as proc:
+                runs[j].extend(sample(proc, cases) for _ in range(args.rounds // 2))
+            if matrix and len(runs[0]) == len(runs[1]):
+                equal_outputs(files)
+    else:
+        with worker(0) as a, worker(1) as b:
+            if matrix:
+                equal_outputs(files)
+            for i in range(args.rounds):
+                for j in (i % 2, 1 - i % 2):
+                    runs[j].append(sample((a, b)[j], cases))
+    return [(i + 1, case, stage, a[case][k], b[case][k])
+            for i, (a, b) in enumerate(zip(*runs))
+            for case in cases for k, stage in enumerate(stages)
+            if case != "lookup" or k == 0]
 
 
 def report(rows):
@@ -115,6 +136,8 @@ def main():
     parser.add_argument("--base", required=True, help="Git revision with the original qwen36_metal.m")
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
+    parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
+    mode.add_argument("--experts", action="store_true", help="compare routed experts with small, large and mixed tiles")
     mode.add_argument("--gguf", action="store_true", help="compare GGUF products and check the output bytes")
     mode.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
     parser.add_argument("--csv", type=pathlib.Path)
@@ -127,11 +150,11 @@ def main():
     print("Base revision", rev, flush=True)
     with tempfile.TemporaryDirectory() as temp:
         folder = pathlib.Path(temp)
-        matrix = args.rows or args.gguf
+        matrix = args.rows or args.gguf or args.experts
         exes = [build(folder, "base", rev, matrix), build(folder, "candidate", None, matrix)]
         if args.build_only:
             return
-        rows = compare(exes, args.rounds, matrix, args.gguf)
+        rows = compare(exes, args)
     report(rows)
     if args.csv:
         with args.csv.open("w", newline="") as out:

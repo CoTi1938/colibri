@@ -21,8 +21,12 @@ if [[ $suite == all || $suite == bench ]]; then
         --rows --csv "$out/rows.csv" 2>&1 | tee "$out/rows.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" \
         --gguf --csv "$out/gguf.csv" 2>&1 | tee "$out/gguf.log"
+    python3 tools/bench_metal_runtime.py --base "$baseline" \
+        --experts --csv "$out/experts.csv" 2>&1 | tee "$out/experts.log"
 fi
 if [[ $suite == all || $suite == chain ]]; then
+    make tests/test_qwen36_expert_grid
+    ./tests/test_qwen36_expert_grid
     make test-qwen36-kernels METAL=1 2>&1 | tee "$out/kernels.log"
     grep -Fx 'PASSED: 0 failure(s)' "$out/kernels.log"
     make metal-chain-check METAL=1 2>&1 | tee "$out/chain.log"

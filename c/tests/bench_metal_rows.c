@@ -19,6 +19,20 @@ static uint32_t next_u32(void) {
 }
 static float value(void) { return ((int)(next_u32() % 2001) - 1000) * 0.00071f; }
 
+static void block_scales(uint8_t *w, size_t bytes, int fmt) {
+    /* Random codes, finite varying d and dmin. Q6_K stores d at the end. */
+    size_t block = fmt == 108 ? 34 : fmt == 112 ? 144 : fmt == 113 ? 176 : 210;
+    CHECK(bytes && !(bytes % block));
+    for (size_t j = 0; j < bytes; j += block) {
+        _Float16 d = (_Float16)(value() * 0.015625f);
+        memcpy(w + j + (fmt == 114 ? 208 : 0), &d, 2);
+        if (fmt == 112 || fmt == 113) {
+            _Float16 m = (_Float16)(value() * 0.03125f);
+            memcpy(w + j + 2, &m, 2);
+        }
+    }
+}
+
 typedef struct {
     int fmt, S, I, O;
     ColiVkTensor *weight;
@@ -48,19 +62,7 @@ static Case prepare(int fmt, int S, int I, int O) {
         w[i] = (uint8_t)next_u32();
         if (fmt == 12 && (w[i] & 127) == 127) --w[i];  /* avoid E4M3 NaNs */
     }
-    if (fmt >= 100) {
-        /* Random codes, finite varying d and dmin. Q6_K stores d at the end. */
-        size_t block = fmt == 108 ? 34 : fmt == 112 ? 144 : fmt == 113 ? 176 : 210;
-        CHECK(bytes && !(bytes % block));
-        for (size_t j = 0; j < bytes; j += block) {
-            _Float16 d = (_Float16)(value() * 0.015625f);
-            memcpy(w + j + (fmt == 114 ? 208 : 0), &d, 2);
-            if (fmt == 112 || fmt == 113) {
-                _Float16 m = (_Float16)(value() * 0.03125f);
-                memcpy(w + j + 2, &m, 2);
-            }
-        }
-    }
+    if (fmt >= 100) block_scales(w, bytes, fmt);
     Case c = {.fmt = fmt, .S = S, .I = I, .O = O};
     CHECK(coli_vk_tensor_ensure(&c.weight, w, sc, fmt, I, O, gs));
     free(sc);
@@ -95,6 +97,95 @@ static void run(Case c, FILE *snapshot) {
     else printf("f%d-s%d %.1f %llu\n", c.fmt, c.S, gpu_ms * 1e6, (unsigned long long)elapsed);
 }
 
+/* Small routed-expert batches. Slot 5 leaves interior holes and the
+ * nonzero pair offset exercises the same addressing as a later batch. */
+enum { H = 512, I = 256, MAX_ROWS = 128, SCALES = H * I * 3 / 2 };
+typedef struct {
+    q36_tensor *x, *h, *y, *pairs, *slots[8];
+    q36_gq_experts types;
+} Experts;
+
+static void expert_case(Experts *e, int left, int right, FILE *snapshot) {
+    int rows = left + right;
+    CHECK(rows <= MAX_ROWS);
+    uint32_t *p = q36_tensor_data(e->pairs);
+    float *h = q36_tensor_data(e->h), *y = q36_tensor_data(e->y);
+    for (int r = 0; r < rows; ++r) p[1 + r] = (r < left ? 0u : 5u << 28) | (uint32_t)(rows - 1 - r);
+    for (int j = 0; j < rows * I + GUARD; ++j) h[j] = NAN;
+    for (int j = 0; j < rows * H + GUARD; ++j) y[j] = NAN;
+    double gpu_ms = 0;
+    uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    if (e->types.gate) {
+        CHECK(q36_expert_gate_up_gq(e->h, e->x, e->pairs, 1, rows, e->slots, rows, H, I, 1, &e->types));
+        CHECK(q36_expert_down_gq(e->y, e->h, e->pairs, 1, rows, e->slots, rows, H, I, 1, &e->types));
+    } else {
+        CHECK(q36_expert_gate_up(e->h, e->x, e->pairs, 1, rows, e->slots, rows, H, I, 1, SCALES));
+        CHECK(q36_expert_down(e->y, e->h, e->pairs, 1, rows, e->slots, rows, H, I, 1, SCALES));
+    }
+    CHECK(q36_gpu_flush_timed(&gpu_ms) && q36_gpu_sync());
+    uint64_t elapsed = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start;
+    for (int j = 0; j < rows * I; ++j) CHECK(isfinite(h[j]));
+    for (int j = 0; j < rows * H; ++j) CHECK(isfinite(y[j]));
+    for (int j = 0; j < GUARD; ++j) CHECK(isnan(h[rows * I + j]) && isnan(y[rows * H + j]));
+    if (snapshot) {
+        CHECK(fwrite(h, sizeof(float), rows * I, snapshot) == (size_t)rows * I);
+        CHECK(fwrite(y, sizeof(float), rows * H, snapshot) == (size_t)rows * H);
+    } else printf("e%d-%d-%d %.1f %llu\n", e->types.down, left, right, gpu_ms * 1e6, (unsigned long long)elapsed);
+}
+
+static void expert_weights(Experts *e, int down) {
+    int gate = down ? 12 : 0;
+    e->types = (q36_gq_experts){.gate = gate, .up = gate, .down = down};
+    for (int k = 0; k <= 5; k += 5) {
+        uint8_t *w = q36_tensor_data(e->slots[k]);
+        size_t bytes = q36_tensor_bytes(e->slots[k]);
+        for (size_t i = 0; i < bytes; ++i) w[i] = (uint8_t)next_u32();
+        if (down) {
+            size_t gu = 2 * I * q36_gq_row_bytes(gate, H), d = H * q36_gq_row_bytes(down, I);
+            CHECK(gu + d <= bytes);
+            block_scales(w, gu, gate + 100);
+            block_scales(w + gu, d, down + 100);
+            e->types.sg[k] = 0.75f; e->types.su[k] = 1.25f; e->types.sd[k] = k ? 0.5f : 1.f;
+        } else {
+            float *sc = (float *)(w + SCALES);
+            for (int i = 0; i < 3 * H * I / 64; ++i) sc[i] = value() * 0.125f;
+        }
+    }
+}
+
+static int expert_bench(FILE *f) {
+    Experts e = {0};
+    e.x = q36_tensor_new(MAX_ROWS * H * 4);
+    e.h = q36_tensor_new((MAX_ROWS * I + GUARD) * 4);
+    e.y = q36_tensor_new((MAX_ROWS * H + GUARD) * 4);
+    e.pairs = q36_tensor_new((MAX_ROWS + 1) * 4);
+    e.slots[0] = q36_tensor_new(3 * H * I);
+    e.slots[5] = q36_tensor_new(3 * H * I);
+    CHECK(e.x && e.h && e.y && e.pairs && e.slots[0] && e.slots[5]);
+    for (int i = 0; i < MAX_ROWS * H; ++i) ((float *)q36_tensor_data(e.x))[i] = value();
+    const int formats[] = {0, 12, 14, 13};
+    const int cases[][2] = {{1,0},{9,0},{32,0},{33,0},{64,0},{65,0},{96,0},{97,0},{33,9},{9,33},{0,32},{0,33}};
+    for (int t = 0; t < 4; ++t) {
+        expert_weights(&e, formats[t]);
+        for (size_t j = 0; j < sizeof cases / sizeof *cases; ++j)
+            expert_case(&e, cases[j][0], cases[j][1], f);
+    }
+    CHECK(!fclose(f));
+    while (getchar() != EOF) {
+        expert_case(&e, 1, 0, NULL);
+        expert_case(&e, 16, 0, NULL);
+        expert_case(&e, 40, 0, NULL);
+        expert_case(&e, 65, 0, NULL);
+        expert_case(&e, 9, 33, NULL);
+        puts("ok");
+        fflush(stdout);
+    }
+    q36_tensor_free(e.x); q36_tensor_free(e.h); q36_tensor_free(e.y); q36_tensor_free(e.pairs);
+    q36_tensor_free(e.slots[0]); q36_tensor_free(e.slots[5]);
+    q36_gpu_cleanup();
+    return 0;
+}
+
 int main(int argc, char **argv) {
     CHECK((argc == 2 || argc == 3) && q36_gpu_completes(5) && vkc_init());
     int gguf = argc == 3 && !strcmp(argv[2], "--gguf");
@@ -102,6 +193,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Metal device: %s\n", q36_gpu_device_name());
     FILE *f = fopen(argv[1], "wb");
     CHECK(f);
+    if (argc == 3 && !strcmp(argv[2], "--experts")) return expert_bench(f);
     const int blocks[] = {108, 112, 113, 114};
     const int formats[] = {1, 2, 4, 7, 10, 11, 12, 13, 14};
     const int rows[] = {1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31};
