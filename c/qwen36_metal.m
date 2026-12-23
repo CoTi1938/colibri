@@ -104,6 +104,9 @@ static id<MTLBuffer> g_dn_chunk_scratch;       /* q36_dn_chunk: eight prepared c
 static id<MTLBuffer> g_gq_table;               /* the GGUF decoders' values (q36_gq_table_fill) */
 static id<MTLCommandQueue> g_queue;
 static id<MTLComputePipelineState> g_pipe[K_COUNT];
+static id<MTLLibrary> g_gq_library;
+static id<MTLComputePipelineState> g_gq_pipe[2][4];  /* wide and tiled, Q8_0 and Q4_K through Q6_K */
+static int g_gq_tried[2][4];
 static id<MTLCommandBuffer> g_batch;           /* open, not committed yet */
 static id<MTLComputeCommandEncoder> g_encoder;
 static id<MTLBlitCommandEncoder> g_blit;
@@ -261,6 +264,7 @@ int q36_gpu_init(void) {
             g_queue = nil;
             return 0;
         }
+        g_gq_library = library;
         g_device = device;
         snprintf(g_device_name, sizeof g_device_name, "%s", device.name.UTF8String);
         const char *exact = getenv("QWEN36_METAL_EXACT");
@@ -277,6 +281,10 @@ void q36_gpu_cleanup(void) {
     q36_keepalive_stop();
     @autoreleasepool {
         for (int i = 0; i < K_COUNT; i++) g_pipe[i] = nil;
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 4; ++j) g_gq_pipe[i][j] = nil;
+        memset(g_gq_tried, 0, sizeof g_gq_tried);
+        g_gq_library = nil;
         q36_chain_cleanup();
         g_dn_chunk_scratch = nil;
         g_gq_table = nil;
@@ -1634,6 +1642,22 @@ int q36_gq_dequant(q36_tensor *y, q36_tensor *w, int type, int rows, int in) {
     return 1;
 }
 
+/* Build only the specializations a model actually uses. A refused pipeline
+ * falls back to the generic decoder without disabling the rest of Metal. */
+static id<MTLComputePipelineState> q36_gq_pipe(int type, int tiled) {
+    int i = type == 8 ? 0 : type >= 12 && type <= 14 ? type - 11 : -1;
+    if (i < 0) return nil;
+    if (!g_gq_tried[tiled][i]) {
+        g_gq_tried[tiled][i] = 1;
+        NSString *name = [NSString stringWithFormat:@"q36_gq_%s_%d", tiled ? "tile" : "wide", type];
+        id<MTLFunction> fn = [g_gq_library newFunctionWithName:name];
+        id<MTLComputePipelineState> p = fn ? [g_device newComputePipelineStateWithFunction:fn error:NULL] : nil;
+        if (p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= 128)
+            g_gq_pipe[tiled][i] = p;
+    }
+    return g_gq_pipe[tiled][i];
+}
+
 int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scale, int rows, int in, int out) {
     uint64_t rb = q36_gq_fits(y, x, w, type, rows, in, out);
     if (!rb) return 0;
@@ -1644,13 +1668,20 @@ int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scal
          * prompt batches on the matrix units */
         int k = g_exact ? K_DOT_GQ_EXACT : rows == 1 && a.lpr == 32 ? K_DOT_GQ_ROW32 : rows <= 8 ? K_DOT_GQ_VEC
                 : g_pipe[K_DOT_GQ_MM].maxTotalThreadsPerThreadgroup >= 128 ? K_DOT_GQ_MM : K_DOT_GQ_EXACT;
-        id<MTLComputeCommandEncoder> e = q36_encoder(k);
+        /* Leave the one-row decode on its existing pipeline. For 2..8 rows
+         * a wide product can run the rows independently on the second axis. */
+        id<MTLComputePipelineState> fast = k == K_DOT_GQ_MM ? q36_gq_pipe(type, 1)
+            : k == K_DOT_GQ_VEC && a.lpr == 32 ? q36_gq_pipe(type, 0) : nil;
+        id<MTLComputeCommandEncoder> e = fast ? q36_compute(fast) : q36_encoder(k);
         if (!e) return 0;
         q36_bind(e, w, 0); [e setBuffer:g_gq_table offset:0 atIndex:1]; q36_bind(e, x, 2); q36_bind(e, y, 3);
         [e setBytes:&a length:sizeof(a) atIndex:4];
         if (k == K_DOT_GQ_MM) {
             [e setThreadgroupMemoryLength:32 * 32 * F4 atIndex:0];      /* the x tile */
             [e dispatchThreadgroups:MTLSizeMake((NSUInteger)(rows + 31) / 32, (NSUInteger)(out + 127) / 128, 1)
+              threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
+        } else if (fast) {
+            [e dispatchThreadgroups:MTLSizeMake(((NSUInteger)out + 3) / 4, (NSUInteger)rows, 1)
               threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
         } else if (k == K_DOT_GQ_VEC || k == K_DOT_GQ_ROW32) {
             q36_groups(e, ((uint64_t)out + 32 / a.lpr - 1) / (32 / a.lpr), 1);

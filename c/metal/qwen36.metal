@@ -3016,6 +3016,31 @@ kernel void q36_dot_gq_row32(device const uchar *w [[buffer(0)]],
     q36_dot_gq_lanes<32>(w, tab, x, y, p, 1, tg, lane);
 }
 
+// Fix both the block decoder and the lane count for the common wide matrices.
+// Consecutive SIMD groups take different output columns. The y axis gives
+// each verification row its own group with the same reduction as decode.
+template <uint T>
+kernel void q36_gq_wide(device const uchar *w [[buffer(0)]],
+                        device const int *tab [[buffer(1)]],
+                        device const float *x [[buffer(2)]],
+                        device float *y [[buffer(3)]],
+                        constant q36_gq_args &p [[buffer(4)]],
+                        uint2 tg [[threadgroup_position_in_grid]],
+                        ushort sg [[simdgroup_index_in_threadgroup]],
+                        ushort lane [[thread_index_in_simdgroup]]) {
+    uint o = tg.x * 4 + sg;
+    if (o >= p.out) return;
+    device const uchar *wr = w + ulong(o) * p.row_bytes;
+    device const float *xr = x + ulong(tg.y) * p.in;
+    float sum = q36_gq_lanes_sum(q36_gqf_part(T, wr, xr, p.in, lane, 32, tab), 32);
+    if (!lane) y[ulong(tg.y) * p.out + o] = p.scale != 1.f ? sum * p.scale : sum;
+}
+typedef decltype(q36_gq_wide<8>) q36_gq_wide_t;
+template [[host_name("q36_gq_wide_8")]] kernel q36_gq_wide_t q36_gq_wide<8>;
+template [[host_name("q36_gq_wide_12")]] kernel q36_gq_wide_t q36_gq_wide<12>;
+template [[host_name("q36_gq_wide_13")]] kernel q36_gq_wide_t q36_gq_wide<13>;
+template [[host_name("q36_gq_wide_14")]] kernel q36_gq_wide_t q36_gq_wide<14>;
+
 // Weights 4 m .. 4 m + 3 of step q of the row at r (q36_gq_step's w[m], the same operations): the prompt kernels'
 // lanes decode their own weights straight into the matrix operands.
 inline float4 q36_gq_four(uint t, device const uchar *r, uint q, uint m, device const int *tab) {
@@ -3134,7 +3159,8 @@ inline void q36_gq_mm_stage(threadgroup float *xs, uint xrow, uint xc, thread co
 // every lane decodes its weights from the blocks straight into the matrix operands, and only the x tile goes
 // through threadgroup memory. Outputs past out decode the last row and are not stored; rows past rows read the
 // last one. Float, but not q36_dot_gq_exact's order of additions.
-kernel void q36_dot_gq_mm(device const uchar *w [[buffer(0)]],
+template <uint T>
+kernel void q36_gq_tile(device const uchar *w [[buffer(0)]],
                           device const int *tab [[buffer(1)]],
                           device const float *x [[buffer(2)]],
                           device float *y [[buffer(3)]],
@@ -3155,7 +3181,7 @@ kernel void q36_dot_gq_mm(device const uchar *w [[buffer(0)]],
     for (uint i = 0; i < 16; i++) acc[i] = float2(0.f);
     for (uint q = 0; q < p.in / 32; q++) {
         float4 xv[2] = {q36_load4(xp + 32 * q), q36_load4(xp + 32 * q + 4)}, wv[8];
-        for (uint k = 0; k < 8; k++) wv[k] = q36_gq_four(p.type, wr[k], q, sm, tab);
+        for (uint k = 0; k < 8; k++) wv[k] = q36_gq_four(T ? T : p.type, wr[k], q, sm, tab);
         threadgroup_barrier(mem_flags::mem_threadgroup);     // the last step's tile is read
         q36_gq_mm_stage(shared, xrow, xc, (thread const float *)xv, 8);
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -3173,6 +3199,13 @@ kernel void q36_dot_gq_mm(device const uchar *w [[buffer(0)]],
         }
     }
 }
+
+typedef decltype(q36_gq_tile<0>) q36_gq_tile_t;
+template [[host_name("q36_dot_gq_mm")]] kernel q36_gq_tile_t q36_gq_tile<0>;
+template [[host_name("q36_gq_tile_8")]] kernel q36_gq_tile_t q36_gq_tile<8>;
+template [[host_name("q36_gq_tile_12")]] kernel q36_gq_tile_t q36_gq_tile<12>;
+template [[host_name("q36_gq_tile_13")]] kernel q36_gq_tile_t q36_gq_tile<13>;
+template [[host_name("q36_gq_tile_14")]] kernel q36_gq_tile_t q36_gq_tile<14>;
 
 // y[row][o] = sum_i w[o][i] * x[row][i] for a float matrix (a GGUF's F32 router): dot_f32_lanes of
 // matmul_f32.h, the CPU's product. Lane j chains inputs j, j + 32, ... with fma, then the lanes are
