@@ -3082,6 +3082,8 @@ kernel void q36_gq_wide(device const uchar *w [[buffer(0)]],
 typedef decltype(q36_gq_wide<8>) q36_gq_wide_t;
 template [[host_name("q36_gq_wide_8")]] kernel q36_gq_wide_t q36_gq_wide<8>;
 template [[host_name("q36_gq_wide_12")]] kernel q36_gq_wide_t q36_gq_wide<12>;
+template [[host_name("q36_gq_wide_40")]] kernel q36_gq_wide_t q36_gq_wide<40>;
+template [[host_name("q36_gq_wide_39")]] kernel q36_gq_wide_t q36_gq_wide<39>;
 template [[host_name("q36_gq_wide_13")]] kernel q36_gq_wide_t q36_gq_wide<13>;
 template [[host_name("q36_gq_wide_14")]] kernel q36_gq_wide_t q36_gq_wide<14>;
 
@@ -3248,6 +3250,8 @@ typedef decltype(q36_gq_tile<0>) q36_gq_tile_t;
 template [[host_name("q36_dot_gq_mm")]] kernel q36_gq_tile_t q36_gq_tile<0>;
 template [[host_name("q36_gq_tile_8")]] kernel q36_gq_tile_t q36_gq_tile<8>;
 template [[host_name("q36_gq_tile_12")]] kernel q36_gq_tile_t q36_gq_tile<12>;
+template [[host_name("q36_gq_tile_40")]] kernel q36_gq_tile_t q36_gq_tile<40>;
+template [[host_name("q36_gq_tile_39")]] kernel q36_gq_tile_t q36_gq_tile<39>;
 template [[host_name("q36_gq_tile_13")]] kernel q36_gq_tile_t q36_gq_tile<13>;
 template [[host_name("q36_gq_tile_14")]] kernel q36_gq_tile_t q36_gq_tile<14>;
 
@@ -3397,9 +3401,11 @@ Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec, q36_down_gq_lanes, 0, 0, h, y)
 Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec16, q36_down_gq_lanes, 16, 0, h, y)
 Q36_EXPERT_GQ_VEC(q36_expert_down_gq_vec32, q36_down_gq_lanes, 32, 0, h, y)
 Q36_EXPERT_GQ_VEC(q36_gq_gu_vec32_12, q36_gate_up_gq_lanes, 32, 12, x, h)
+Q36_EXPERT_GQ_VEC(q36_gq_gu_vec32_40, q36_gate_up_gq_lanes, 32, 40, x, h)
 Q36_EXPERT_GQ_VEC(q36_gq_down_vec16_12, q36_down_gq_lanes, 16, 12, h, y)
 Q36_EXPERT_GQ_VEC(q36_gq_down_vec16_13, q36_down_gq_lanes, 16, 13, h, y)
 Q36_EXPERT_GQ_VEC(q36_gq_down_vec32_14, q36_down_gq_lanes, 32, 14, h, y)
+Q36_EXPERT_GQ_VEC(q36_gq_down_vec32_40, q36_down_gq_lanes, 32, 40, h, y)
 
 // Prompt batches of the experts in fast mode, on the 8x8 matrix operations, as q36_expert_gate_up_mm and
 // q36_expert_down_mm compute our int4 slots: a threadgroup of 4 SIMD groups takes up to 64 choices of one slot (their
@@ -3568,6 +3574,7 @@ kernel void q36_gq_gu_staged(device const float *x [[buffer(0)]],
 typedef decltype(q36_gq_gu_staged<0>) q36_gq_gu_staged_t;
 template [[host_name("q36_expert_gate_up_gq_mm")]] kernel q36_gq_gu_staged_t q36_gq_gu_staged<0>;
 template [[host_name("q36_gq_gu_staged_12")]] kernel q36_gq_gu_staged_t q36_gq_gu_staged<12>;
+template [[host_name("q36_gq_gu_staged_40")]] kernel q36_gq_gu_staged_t q36_gq_gu_staged<40>;
 
 // The last tile of each slot with 1 to 4 row blocks. Grid (1, I / 32, 8).
 template <uint T>
@@ -3601,6 +3608,7 @@ kernel void q36_gq_gu_direct(device const float *x [[buffer(0)]],
 typedef decltype(q36_gq_gu_direct<0>) q36_gq_gu_direct_t;
 template [[host_name("q36_expert_gate_up_gq_mm4")]] kernel q36_gq_gu_direct_t q36_gq_gu_direct<0>;
 template [[host_name("q36_gq_gu_direct_12")]] kernel q36_gq_gu_direct_t q36_gq_gu_direct<12>;
+template [[host_name("q36_gq_gu_direct_40")]] kernel q36_gq_gu_direct_t q36_gq_gu_direct<40>;
 
 // The down projection: the slot's down rows, the inputs the choices' h rows. Grid (choices / 64, H / 64, 8).
 template <uint T>
@@ -3635,6 +3643,7 @@ kernel void q36_gq_down_staged(device const float *hin [[buffer(0)]],
 typedef decltype(q36_gq_down_staged<0>) q36_gq_down_staged_t;
 template [[host_name("q36_expert_down_gq_mm")]] kernel q36_gq_down_staged_t q36_gq_down_staged<0>;
 template [[host_name("q36_gq_down_staged_12")]] kernel q36_gq_down_staged_t q36_gq_down_staged<12>;
+template [[host_name("q36_gq_down_staged_40")]] kernel q36_gq_down_staged_t q36_gq_down_staged<40>;
 template [[host_name("q36_gq_down_staged_13")]] kernel q36_gq_down_staged_t q36_gq_down_staged<13>;
 template [[host_name("q36_gq_down_staged_14")]] kernel q36_gq_down_staged_t q36_gq_down_staged<14>;
 
@@ -3667,6 +3676,7 @@ kernel void q36_gq_down_direct(device const float *hin [[buffer(0)]],
 typedef decltype(q36_gq_down_direct<0>) q36_gq_down_direct_t;
 template [[host_name("q36_expert_down_gq_mm4")]] kernel q36_gq_down_direct_t q36_gq_down_direct<0>;
 template [[host_name("q36_gq_down_direct_12")]] kernel q36_gq_down_direct_t q36_gq_down_direct<12>;
+template [[host_name("q36_gq_down_direct_40")]] kernel q36_gq_down_direct_t q36_gq_down_direct<40>;
 template [[host_name("q36_gq_down_direct_13")]] kernel q36_gq_down_direct_t q36_gq_down_direct<13>;
 template [[host_name("q36_gq_down_direct_14")]] kernel q36_gq_down_direct_t q36_gq_down_direct<14>;
 #undef Q36_GU_GQ_WROW

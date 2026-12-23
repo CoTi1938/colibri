@@ -21,6 +21,17 @@ static float value(void) { return ((int)(next_u32() % 2001) - 1000) * 0.00071f; 
 
 static void block_scales(uint8_t *w, size_t bytes, int fmt) {
     /* Random codes, finite varying d and dmin. Q6_K stores d at the end. */
+    if (fmt == 139) {
+        CHECK(bytes && !(bytes % 17));
+        for (size_t j = 0; j < bytes; j += 17) w[j] = 120 + (w[j] & 7);
+        return;
+    }
+    if (fmt == 140) {
+        CHECK(bytes && !(bytes % 36));
+        for (size_t j = 0; j < bytes; j += 36)
+            for (int k = 0; k < 4; k++) w[j + k] &= 63;
+        return;
+    }
     size_t block = fmt == 108 ? 34 : fmt == 112 ? 144 : fmt == 113 ? 176 : 210;
     CHECK(bytes && !(bytes % block));
     for (size_t j = 0; j < bytes; j += block) {
@@ -99,7 +110,12 @@ static void run(Case c, FILE *snapshot) {
 
 /* Small routed-expert batches. Slot 5 leaves interior holes and the
  * nonzero pair offset exercises the same addressing as a later batch. */
-enum { H = 512, I = 256, MAX_ROWS = 128, SCALES = H * I * 3 / 2 };
+#ifdef COLI_BENCH_NVFP4
+enum { H = 2304, I = 1152 };
+#else
+enum { H = 512, I = 256 };
+#endif
+enum { MAX_ROWS = 128, SCALES = H * I * 3 / 2 };
 typedef struct {
     q36_tensor *x, *h, *y, *pairs, *slots[8];
     q36_gq_experts types;
@@ -134,7 +150,7 @@ static void expert_case(Experts *e, int left, int right, FILE *snapshot) {
 }
 
 static void expert_weights(Experts *e, int down) {
-    int gate = down ? 12 : 0;
+    int gate = down == 40 ? 40 : down ? 12 : 0;
     e->types = (q36_gq_experts){.gate = gate, .up = gate, .down = down};
     for (int k = 0; k <= 5; k += 5) {
         uint8_t *w = q36_tensor_data(e->slots[k]);
@@ -163,9 +179,13 @@ static int expert_bench(FILE *f) {
     e.slots[5] = q36_tensor_new(3 * H * I);
     CHECK(e.x && e.h && e.y && e.pairs && e.slots[0] && e.slots[5]);
     for (int i = 0; i < MAX_ROWS * H; ++i) ((float *)q36_tensor_data(e.x))[i] = value();
+#ifdef COLI_BENCH_NVFP4
+    const int formats[] = {40};
+#else
     const int formats[] = {0, 12, 14, 13};
+#endif
     const int cases[][2] = {{1,0},{9,0},{32,0},{33,0},{64,0},{65,0},{96,0},{97,0},{33,9},{9,33},{0,32},{0,33}};
-    for (int t = 0; t < 4; ++t) {
+    for (size_t t = 0; t < sizeof formats / sizeof *formats; ++t) {
         expert_weights(&e, formats[t]);
         for (size_t j = 0; j < sizeof cases / sizeof *cases; ++j)
             expert_case(&e, cases[j][0], cases[j][1], f);
@@ -283,7 +303,7 @@ int main(int argc, char **argv) {
     CHECK(f);
     if (argc == 3 && !strcmp(argv[2], "--decode")) return decode_bench(f);
     if (argc == 3 && !strcmp(argv[2], "--experts")) return expert_bench(f);
-    const int blocks[] = {108, 112, 113, 114};
+    const int blocks[] = {108, 112, 113, 114, 139, 140};
     const int formats[] = {1, 2, 4, 7, 10, 11, 12, 13, 14};
     const int rows[] = {1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31};
     size_t types = gguf ? sizeof blocks / sizeof *blocks : sizeof formats / sizeof *formats;
@@ -327,7 +347,8 @@ int main(int argc, char **argv) {
     const int native[][2] = {{4,1}, {4,4}, {4,8}, {4,32}, {1,32}, {7,32}, {10,32}, {11,32}, {12,32},
                               {10,1}, {10,4}, {11,1}, {11,4}, {14,1}, {14,4}, {14,32}};
     const int compressed[][2] = {{108,1}, {108,4}, {108,32}, {112,1}, {112,4}, {112,32},
-                                  {113,1}, {113,4}, {113,32}, {114,1}, {114,4}, {114,32}};
+                                  {113,1}, {113,4}, {113,32}, {114,1}, {114,4}, {114,32},
+                                  {139,1}, {139,4}, {139,32}, {140,1}, {140,4}, {140,32}};
     const int (*shapes)[2] = gguf ? compressed : native;
     int N = gguf ? sizeof compressed / sizeof *compressed : sizeof native / sizeof *native;
     Case cases[N];

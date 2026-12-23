@@ -2,7 +2,7 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Use --rows, --gguf, --experts, --decode, --attention, --norm, --router or --transfers to compare
+Use --rows, --gguf, --experts, --nvfp4, --decode, --attention, --norm, --router or --transfers to compare
 output bytes. Both builds use the current driver and headers, each with
 its own Metal source. --router and --norm check the baseline, then time both paths
 in the same process. Use --crossover without --base for adjacent decode
@@ -22,7 +22,7 @@ PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32
                "f10-s1", "f10-s4", "f11-s1", "f11-s4", "f14-s1", "f14-s4", "f14-s32")
 
 
-def build(folder, label, revision, rows, crossover=False, transfers=False, router=False, norm=False, attention=False):
+def build(folder, label, revision, rows, crossover=False, transfers=False, router=False, norm=False, attention=False, nvfp4=False):
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
@@ -36,6 +36,8 @@ def build(folder, label, revision, rows, crossover=False, transfers=False, route
     flags = ["-DQ36_BENCH_EXPERT_VECTORS"] if crossover else []
     if router and not revision:
         flags.append("-DQ36_BENCH_ROUTER")
+    if nvfp4:
+        flags.append("-DCOLI_BENCH_NVFP4")
     if norm and not revision:
         flags.append("-DCOLI_BENCH_NORM")
     obj = root / "runtime.o"
@@ -107,11 +109,14 @@ def compare(exes, args):
     elif args.decode or args.crossover:
         cases = ("top1", "top2", "top4", "top8")
         extra = ["--decode"]
+    elif args.nvfp4:
+        cases = ("e40-1-0", "e40-16-0", "e40-40-0", "e40-65-0", "e40-9-33")
+        extra = ["--experts"]
     elif args.experts:
         cases = ("e13-1-0", "e13-16-0", "e13-40-0", "e13-65-0", "e13-9-33")
         extra = ["--experts"]
     elif args.gguf:
-        cases = tuple(f"f{fmt}-s{s}" for fmt in (108, 112, 113, 114) for s in (1, 4, 32))
+        cases = tuple(f"f{fmt}-s{s}" for fmt in (108, 112, 113, 114, 139, 140) for s in (1, 4, 32))
         extra = ["--gguf"]
     elif args.rows:
         cases = PROJECTIONS
@@ -204,6 +209,7 @@ def main():
     mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
     mode.add_argument("--decode", action="store_true", help="compare 1 to 8 expert slots for one token")
     mode.add_argument("--experts", action="store_true", help="compare routed experts with small, large and mixed tiles")
+    mode.add_argument("--nvfp4", action="store_true", help="compare NVFP4 experts with 2304 inputs and 1152 hidden values")
     mode.add_argument("--gguf", action="store_true", help="compare GGUF products and check the output bytes")
     mode.add_argument("--rows", action="store_true", help="compare multi-row products and check the output bytes")
     parser.add_argument("--csv", type=pathlib.Path)
@@ -225,9 +231,9 @@ def main():
         if args.crossover:
             exes = [build(folder, "candidate", None, True, crossover=True)]
         else:
-            matrix = args.rows or args.gguf or args.experts or args.decode or args.transfers or args.norm
+            matrix = args.rows or args.gguf or args.nvfp4 or args.experts or args.decode or args.transfers or args.norm
             exes = [build(folder, name, ref, matrix, transfers=args.transfers, router=args.router, norm=args.norm,
-                          attention=args.attention)
+                          attention=args.attention, nvfp4=args.nvfp4)
                     for name, ref in (("base", rev), ("candidate", None))]
         if args.build_only:
             return

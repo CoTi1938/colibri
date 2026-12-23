@@ -110,8 +110,9 @@ typedef enum {
     GQ_WIDE, GQ_TILE, GQ_GU_DIRECT, GQ_GU_STAGED, GQ_DOWN_DIRECT, GQ_DOWN_STAGED,
     GQ_GU_VEC32, GQ_DOWN_VEC16, GQ_DOWN_VEC32, GQ_PIPE_COUNT
 } Q36GqOp;
-static id<MTLComputePipelineState> g_gq_pipe[GQ_PIPE_COUNT][4];  /* Q8_0 and Q4_K through Q6_K */
-static int g_gq_tried[GQ_PIPE_COUNT][4];
+enum { GQ_FORMATS = 6 };  /* Q8_0, Q4_K through Q6_K, NVFP4 and MXFP4 */
+static id<MTLComputePipelineState> g_gq_pipe[GQ_PIPE_COUNT][GQ_FORMATS];
+static int g_gq_tried[GQ_PIPE_COUNT][GQ_FORMATS];
 static id<MTLCommandBuffer> g_batch;           /* open, not committed yet */
 static id<MTLComputeCommandEncoder> g_encoder;
 static id<MTLBlitCommandEncoder> g_blit;
@@ -290,7 +291,7 @@ void q36_gpu_cleanup(void) {
     @autoreleasepool {
         for (int i = 0; i < K_COUNT; i++) g_pipe[i] = nil;
         for (int i = 0; i < GQ_PIPE_COUNT; ++i)
-            for (int j = 0; j < 4; ++j) g_gq_pipe[i][j] = nil;
+            for (int j = 0; j < GQ_FORMATS; ++j) g_gq_pipe[i][j] = nil;
         memset(g_gq_tried, 0, sizeof g_gq_tried);
         g_gq_library = nil;
         q36_chain_cleanup();
@@ -1719,7 +1720,7 @@ static id<MTLComputePipelineState> q36_gq_pipe(int type, Q36GqOp op) {
         "wide", "tile", "gu_direct", "gu_staged", "down_direct", "down_staged",
         "gu_vec32", "down_vec16", "down_vec32"
     };
-    int i = type == 8 ? 0 : type >= 12 && type <= 14 ? type - 11 : -1;
+    int i = type == 8 ? 0 : type >= 12 && type <= 14 ? type - 11 : type == 40 ? 4 : type == 39 ? 5 : -1;
     if (i < 0) return nil;
     if (!g_gq_tried[op][i]) {
         g_gq_tried[op][i] = 1;
@@ -1750,7 +1751,7 @@ int q36_dot_gq_at(q36_tensor *y, size_t yo, q36_tensor *x, size_t xo, q36_tensor
         /* A fixed decoder is cheaper for common decode widths. Long Q4_K and Q5_K
          * rows run better on the single-SIMD pipeline. Both sum the same lanes. */
         int wide = (k == K_DOT_GQ_VEC && a.lpr == 32) ||
-                   (k == K_DOT_GQ_ROW32 && (type == 14 || (type == 8 && in >= 2048) ||
+                   (k == K_DOT_GQ_ROW32 && (type == 14 || type == 39 || type == 40 || (type == 8 && in >= 2048) ||
                     ((type == 12 || type == 13) && in >= 1024 && in <= 2560)));
         id<MTLComputePipelineState> fast = k == K_DOT_GQ_MM ? q36_gq_pipe(type, GQ_TILE)
             : wide ? q36_gq_pipe(type, GQ_WIDE) : nil;
@@ -1841,10 +1842,9 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
              * blocks of 8 in q36_expert_*_gq_mm4 */
             NSUInteger cols = gate_up ? ((NSUInteger)inter + 31) / 32 : ((NSUInteger)hidden + 63) / 64;
             Q36ExpertGrid grid = q36_expert_grid(rg.cnt);
-            /* The gate and up may have different GGUF types. Only specialize
-             * their common Q4_K layout. The down format is independent. */
-            int type = gate_up ? (t->gate == 12 && t->up == 12 ? 12 : 0)
-                               : (t->down >= 12 && t->down <= 14 ? t->down : 0);
+            /* Specialize gate and up only if both use the same decoder. */
+            int type = gate_up ? (t->gate == t->up && (t->gate == 12 || t->gate == 40) ? t->gate : 0)
+                               : ((t->down >= 12 && t->down <= 14) || t->down == 40 ? t->down : 0);
             id<MTLComputePipelineState> direct = g_pipe[mm4], staged = g_pipe[mm];
             if (type && grid.direct_slots)
                 direct = q36_gq_pipe(type, gate_up ? GQ_GU_DIRECT : GQ_DOWN_DIRECT) ?: direct;
@@ -1864,12 +1864,12 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
             kernel = gate_up ? (lpr == 32 ? K_EXPERT_GATE_UP_GQ_VEC32 : K_EXPERT_GATE_UP_GQ_VEC)
                      : lpr == 32 ? K_EXPERT_DOWN_GQ_VEC32 : lpr == 16 ? K_EXPERT_DOWN_GQ_VEC16 : K_EXPERT_DOWN_GQ_VEC;
         id<MTLComputePipelineState> vec = nil;
-        if (kernel == K_EXPERT_GATE_UP_GQ_VEC32 && t->gate == 12 && t->up == 12)
-            vec = q36_gq_pipe(12, GQ_GU_VEC32);
+        if (kernel == K_EXPERT_GATE_UP_GQ_VEC32 && t->gate == t->up && (t->gate == 12 || t->gate == 40))
+            vec = q36_gq_pipe(t->gate, GQ_GU_VEC32);
         else if (kernel == K_EXPERT_DOWN_GQ_VEC16 && (t->down == 12 || t->down == 13))
             vec = q36_gq_pipe(t->down, GQ_DOWN_VEC16);
-        else if (kernel == K_EXPERT_DOWN_GQ_VEC32 && t->down == 14)
-            vec = q36_gq_pipe(14, GQ_DOWN_VEC32);
+        else if (kernel == K_EXPERT_DOWN_GQ_VEC32 && (t->down == 14 || t->down == 40))
+            vec = q36_gq_pipe(t->down, GQ_DOWN_VEC32);
 #ifdef Q36_BENCH_EXPERT_VECTORS
         /* The single-process comparison must exercise both paths. */
         extern int q36_bench_use_vec;

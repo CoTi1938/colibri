@@ -27,6 +27,7 @@ if [[ $suite == all || $suite == bench ]]; then
         --decode --csv "$out/decode.csv" 2>&1 | tee "$out/decode.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" \
         --transfers --csv "$out/transfers.csv" 2>&1 | tee "$out/transfers.log"
+    python3 tools/bench_metal_runtime.py --base "$baseline" --nvfp4 --csv "$out/nvfp4.csv" 2>&1 | tee "$out/nvfp4.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" --norm --csv "$out/norm.csv" 2>&1 | tee "$out/norm.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" --attention --csv "$out/attention.csv" 2>&1 | tee "$out/attention.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" --router --csv "$out/router.csv" 2>&1 | tee "$out/router.log"
