@@ -1267,7 +1267,10 @@ static void g53_dho_reload(Mat *w) {
 static int g53_dho_gone(const Mat *w) { return __atomic_load_n(&w->vk_gone, __ATOMIC_ACQUIRE); }
 /* The device's copy of a matrix it holds alone: 0 = the CPU computes (after a read-back). */
 static int g53_dho_matmul(const Mat *w, float *out, const float *x, int S) {
-    if (omp_in_parallel() || !w->vk || coli_vk_tensor_dev((const ColiVkTensor *)w->vk)) return 0;
+#ifdef _OPENMP
+    if (omp_in_parallel()) return 0;
+#endif
+    if (!w->vk || coli_vk_tensor_dev((const ColiVkTensor *)w->vk)) return 0;
     return g53_vk_matmul(w, out, x, S);   /* the host copy is gone: the device's is up */
 }
 #endif
