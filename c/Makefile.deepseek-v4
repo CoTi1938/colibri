@@ -392,6 +392,14 @@ $(V4_CUDA_FLAGS_STAMP): FORCE
 	deepseek-v4-test-registry dsv4-cuda-tests print-v4-objs FORCE
 deepseek-v4: $(V4_BINARY)
 
+# The parent has already built these shared objects. Even with make -B,
+# suppress implicit .m.o and .c.o rules here. They omit the parent's ARC
+# and Metal flags and can overwrite an object another engine is linking.
+ifneq ($(strip $(V4_METAL_OBJS)),)
+$(V4_METAL_OBJS):
+	@test -f "$@" || { echo "Missing parent Metal object $@" >&2; exit 1; }
+endif
+
 # Build just the amalgamation unit + registry objects (no link). External
 # trees (e.g. a downstream integration) reuse these .o's to link an
 # alternative-backend deepseek_v4 binary without recompiling the units themselves.

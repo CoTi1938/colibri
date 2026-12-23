@@ -32,6 +32,17 @@ class MakefilePlatformTests(unittest.TestCase):
             check=True,
         )
 
+    def test_v4_force_build_preserves_parent_metal_objects(self):
+        # A forced sub-make used to compile qwen36_metal.m without ARC.
+        objects = ["qwen36_metal.o", "vk_metal.o", "vk_metal_tier.o"]
+        result = subprocess.run(
+            [MAKE, "--no-print-directory", "-B", "-n", "-f", "Makefile.deepseek-v4",
+             "V4_METAL_OBJS=" + " ".join(objects), *objects],
+            cwd=C_DIR, text=True, capture_output=True, check=True,
+        )
+        for source in ("qwen36_metal.m", "vk_metal.c", "vk_metal_tier.c"):
+            self.assertNotIn(source, result.stdout)
+
     def test_cuda_glibc_compat_opt_out_preserves_other_flags(self):
         default = self._dry_run("backend_cuda.o", "x86_64-unknown-linux-gnu",
                                 CUDA=1, CUDA_ARCH="sm_86")
