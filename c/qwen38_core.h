@@ -128,6 +128,9 @@ typedef enum {
  * fc_embedding and fc_hidden are the two column halves of nextn.eh_proj, its norms
  * (enorm, hnorm, hc_head_norm) stored as 1 + w like the model's. */
 static gguf_ctx g_q38gg, g_q38gg_mtp;
+#if defined(COLI_CUDA) || defined(COLI_VULKAN) || !defined(QWEN38_NO_MAIN) || defined(QWEN38_TEST_SERVE)
+static int g_q38_mux_slots;
+#endif
 static int g_q38_gguf, g_q38_a_direct, g_q38_dn_tiled;
 /* The vision tower's own GGUF: llama.cpp's mmproj (projector qwen3vl_merger, unsloth's
  * mmproj-*.gguf), named by gguf.json "mmproj" or Q38_MMPROJ (which also stands in for a
@@ -163,6 +166,10 @@ typedef struct {
     const Vq2Books *vqb;           /* Q38_WEIGHT_VQ2: the sidecar's codebooks (borrowed) */
     const Vq1Books *vq1b;          /* Q38_WEIGHT_VQ1: the sidecar's codebooks (borrowed) */
     void *cc;                      /* COLI_CUDA_CHAIN: the chain's own device copy of a matrix the tier did not place (qwen38_cuda_chain.h) */
+#ifdef COLI_CUDA
+    const gguf_tensor *gg_source[2]; /* original dense rows for recovery after a device loss */
+    int cu_home;                    /* device ordinal + 1 when the CUDA chain returned the host copy */
+#endif
 } Q38Weight;
 
 typedef struct { float *norm; Q38Weight down, up, inject; } GatedResidual;
@@ -385,6 +392,9 @@ typedef struct {
     float **snap_rec[Q38_SPEC_SNAPS], **snap_conv[Q38_SPEC_SNAPS], *snap_ple[Q38_SPEC_SNAPS];
     int64_t snap_ple_history[Q38_SPEC_SNAPS][2];
     int snap_ple_history_len[Q38_SPEC_SNAPS];
+    int ans_snap_at;   /* 1-based row index inside the current forward for answer-start prefix tap (0 = off) */
+    int64_t ans_ple_history[2];
+    int ans_ple_history_len;
     /* A multiplexed decode step (q38_forward_rows): row s is the token at
      * mux_rows[s].pos of mux_rows[s].seq, so the attention, DeltaNet and PLE
      * read and write that conversation's state; NULL in every other forward. */
@@ -395,6 +405,7 @@ typedef struct {
 #endif
 #ifdef COLI_CUDA
     void *cchain;                  /* the CUDA dense chain's device state (qwen38_cuda_chain.h), NULL until it runs */
+    float **zero_rec;              /* host DeltaNet matrices still clear since the last reset */
 #endif
     struct Q38GroupedScratch *grp_scr;   /* reusable scratch for q38_moe_decode_grouped */
 } Model;
@@ -776,6 +787,9 @@ static void q38_xf16_rows(float *y,int ys,const Q38Weight *w,const gq_act *ga,in
     }
 }
 #endif
+#ifdef COLI_CUDA
+static void q38_cuda_restore_dense(Q38Weight *w);
+#endif
 static void q38_weight_matmul(float *y,const float *x,const Q38Weight *weight,
                               int S,int I,int O) {
     /* Every CPU kernel below computes a row the same way whatever S is, so an
@@ -819,6 +833,9 @@ static void q38_weight_matmul(float *y,const float *x,const Q38Weight *weight,
      * so the BF16 copy stays the reference for everything but S == 1. */
     if(S==1&&weight&&weight->gpu&&weight->rows==O&&weight->cols==I&&
        qt_dense_matmul(weight->gpu-1,y,x,I,O))return;
+#ifdef COLI_CUDA
+    if(weight&&weight->cu_home)q38_cuda_restore_dense((Q38Weight*)weight);
+#endif
 #ifdef COLI_VULKAN
     if(g_vk_ready&&g_vk_dense&&weight&&weight->rows==O&&weight->cols==I&&q38_vk_dense_ok(weight)&&
        q38_vk_matmul(y,x,weight,S,I,O))return;
@@ -944,6 +961,9 @@ static void q38_weight_matmul(float *y,const float *x,const Q38Weight *weight,
 }
 
 static void q38_weight_row(const Q38Weight *weight,int row,float *out) {
+#ifdef COLI_CUDA
+    if(weight&&weight->cu_home)q38_cuda_restore_dense((Q38Weight*)weight);
+#endif
     if(!weight||row<0||row>=weight->rows||!weight->data){
         fprintf(stderr,"invalid weight row %d\n",row);exit(1);
     }
@@ -1479,6 +1499,46 @@ static void q38_gg_read(const gguf_tensor *t,void *dst,int64_t off,int64_t n) {
     int r=n>=65536&&q38_direct()?gguf_read_direct(g,t,dst,off,n):gguf_read(g,t,dst,off,n);
     if(r){fprintf(stderr,"GGUF %s: read failed\n",t->name);exit(1);}
 }
+#ifdef COLI_CUDA
+/* Only whole, unpadded GGUF rows can come straight back from a dense
+ * device tensor. The same check is used before dropping the host rows
+ * and when an exceptional CPU path needs them again. */
+static const void *q38_cuda_dense_source(const Q38Weight *w,int dev,size_t bytes) {
+    int d=dev;
+    ColiCudaTensor *t=w->gpu?qt_dense_tensor(w->gpu-1,&d):(ColiCudaTensor*)w->cc;
+    const void *p=NULL; const float *sc=NULL;
+    if(!t||d!=dev||coli_cuda_tensor_bytes(t)!=bytes||!cc_tensor_dev(t,&p,&sc,NULL)||sc)return NULL;
+    return p;
+}
+static void q38_cuda_restore_dense(Q38Weight *w) {
+    static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&lock);
+    if(!w->data){
+        const int base=gq_r16_base(w->gq_type),dev=w->cu_home-1;
+        const size_t bytes=(size_t)w->rows*gq_row_bytes(base>=0?base:w->gq_type,w->cols);
+        const void *p=cc_lost()?NULL:q38_cuda_dense_source(w,dev,bytes);
+        uint8_t *raw=(uint8_t*)malloc(bytes);
+        if(!raw){fprintf(stderr,"OOM restoring GGUF rows\n");exit(1);}
+        if(!p||!coli_cuda_pipe_download(dev,p,raw,bytes)){
+            /* A lost device has no readable copy. Rebuild the original
+             * CPU representation from the checkpoint, including fused Q/K. */
+            size_t off=0;
+            for(int j=0;j<2&&w->gg_source[j];j++){
+                const gguf_tensor *t=w->gg_source[j];
+                q38_gg_read(t,raw+off,0,t->nbytes);off+=(size_t)t->nbytes;
+            }
+        }
+        if(base>=0){
+            w->data=malloc((size_t)q38_weight_bytes(w));
+            if(!w->data){fprintf(stderr,"OOM interleaving restored GGUF rows\n");exit(1);}
+            gq_r16_pack(w->gq_type,(uint8_t*)w->data,raw,w->rows,w->cols);
+            free(raw);
+        }else w->data=raw;
+        w->owns_data=1;
+    }
+    pthread_mutex_unlock(&lock);
+}
+#endif
 static void q38_gg_read_f32(const gguf_tensor *t,float *dst) {
     if(gguf_read_f32(q38_gg_ctx_of(t),t,dst)){fprintf(stderr,"GGUF %s: read failed (type %s)\n",t->name,gq_type_name(t->type));exit(1);}
 }
@@ -1536,6 +1596,9 @@ static Q38Weight q38_gg_weight_parts(Model *m,const gguf_tensor *const *parts,in
             free(w.data);w.data=h;type=ht;
         }
         w.kind=Q38_WEIGHT_GGML;w.gq_type=type;w.rows=rows;w.cols=cols;w.elements=(int64_t)rows*cols;w.owns_data=1;
+#ifdef COLI_CUDA
+        if(held&&n>0&&n<=2)for(int j=0;j<n;j++)w.gg_source[j]=parts[j];
+#endif
     } else {fprintf(stderr,"GGUF %s: type %s is not supported\n",parts[0]->name,gq_type_name(type));exit(1);}
     m->resident_weight_bytes+=q38_weight_bytes(&w);
     return w;
@@ -3271,6 +3334,7 @@ static void q38_gg_moe_formats(int layer, CcMoe *p) {
         cc_moe_set_up(p, up);
     }
 }
+static const uint8_t *q38fx_pool_expert_raw(const Model *m, int layer, int eid, int k, int64_t gb, int64_t db);
 #endif
 /* Expert eid's rows of tensor k (0 gate, 1 up, 2 down) into the slot: a pread, safe in parallel. */
 static void q38_gg_read_expert_k(Model *m,const gguf_tensor *const t[3],int eid,Slot *s,int k) {
@@ -3283,6 +3347,18 @@ static void q38_gg_read_expert_k(Model *m,const gguf_tensor *const t[3],int eid,
         w->data=malloc((size_t)(gq_row_bytes(st,is[k])*os[k])); if(!w->data){fprintf(stderr,"OOM GGUF expert\n");exit(1);}
         w->kind=Q38_WEIGHT_GGML;w->gq_type=st;w->rows=os[k];w->cols=is[k];w->elements=(int64_t)os[k]*is[k];w->owns_data=1;
     }
+#ifdef COLI_CUDA
+    {
+        int layer = (t[0] && t[0]->name && !strncmp(t[0]->name, "blk.", 4)) ? atoi(t[0]->name + 4) : c->layers;
+        int64_t gb = gq_row_bytes(t[0]->type, H) * I, db = gq_row_bytes(t[2]->type, I) * H;
+        const uint8_t *psrc = q38fx_pool_expert_raw(m, layer, eid, k, gb, db);
+        if (psrc) {
+            if (st != t[k]->type) gq_r16_pack(st, (uint8_t*)w->data, psrc, os[k], is[k]);
+            else memcpy(w->data, psrc, (size_t)eb);
+            return;
+        }
+    }
+#endif
     if(st!=t[k]->type){   /* read beside, interleave into the slot (each loader thread its buffer) */
         uint8_t *raw=q38_scratch(Q38_SCRATCH_GGUF,eb);
         q38_gg_read(t[k],raw,(int64_t)eid*eb,eb);
@@ -4136,6 +4212,9 @@ static void q38_deltanet(Model *m,Layer *l,int layer,const float *x,int S,
     float *q=falloc((int64_t)VH*KD),*k=falloc((int64_t)VH*KD);
     float *core=falloc(V);
     /* a multiplexed step parks every conversation: each row's state below */
+#ifdef COLI_CUDA
+    m->zero_rec=NULL;   /* the layer path can write host state directly */
+#endif
     float *rec=m->DN_rec?m->DN_rec[layer]:NULL,*ring=m->DN_conv?m->DN_conv[layer]:NULL;
 
     /* Decode token with the layer on the card: the two gates on the CPU (b and
@@ -4336,21 +4415,38 @@ static inline int q38_kv16(void){
     }
     return g_q38_kv16;
 }
-/* the host's K/V caches (Q38Kv): a half an element where q38_kv16 rounds, a float otherwise */
-static inline size_t q38_kv_es(void){return q38_kv16()?sizeof(uint16_t):sizeof(float);}
+/* Q38_KV determines the numeric values. A wider host mirror only changes
+ * their storage, including prefix snapshots and uploads to a CUDA chain. */
+static inline int q38_host_kv16(void){
+#ifdef COLI_CUDA
+    static int wide=-1;
+    if(wide<0){
+        const char *hk=getenv("COLI_Q38_HOST_KV16"), *cu=getenv("COLI_CUDA");
+        wide=hk&&hk[0]=='0'&&cu&&cu[0]=='1';
+#ifdef COLI_VULKAN
+        const char *vk=getenv("COLI_VULKAN");
+        if(vk&&vk[0]=='1')wide=0;
+#endif
+    }
+    if(wide)return 0;
+#endif
+    return q38_kv16();
+}
+/* the host's K/V caches (Q38Kv): a half an element where q38_host_kv16 is on, a float otherwise */
+static inline size_t q38_kv_es(void){return q38_host_kv16()?sizeof(uint16_t):sizeof(float);}
 static inline Q38Kv *q38_kv_alloc(size_t n){return n>SIZE_MAX/sizeof(float)?NULL:(Q38Kv*)malloc(n*q38_kv_es());}
 static inline void *q38_kv_at(Q38Kv *b,size_t i){return (char*)b+i*q38_kv_es();}
 static inline const void *q38_kv_cat(const Q38Kv *b,size_t i){return (const char*)b+i*q38_kv_es();}
 /* n floats in at element i: rounded to halves where the cache holds them (exact: they are float16's already) */
 static inline void q38_kv_put(Q38Kv *b,size_t i,const float *src,size_t n){
-    if(q38_kv16())kv16_pack((uint16_t*)b+i,src,(int64_t)n);else memcpy((float*)b+i,src,n*sizeof(float));
+    if(q38_host_kv16())kv16_pack((uint16_t*)b+i,src,(int64_t)n);else memcpy((float*)b+i,src,n*sizeof(float));
 }
 static inline void q38_kv_get(float *dst,const Q38Kv *b,size_t i,size_t n){
-    if(q38_kv16())kv16_unpack(dst,(const uint16_t*)b+i,(int64_t)n);else memcpy(dst,(const float*)b+i,n*sizeof(float));
+    if(q38_host_kv16())kv16_unpack(dst,(const uint16_t*)b+i,(int64_t)n);else memcpy(dst,(const float*)b+i,n*sizeof(float));
 }
 /* n elements at i as floats: in place for a cache of floats, else widened into tmp (n floats) */
 static inline const float *q38_kv_row(const Q38Kv *b,size_t i,size_t n,float *tmp){
-    if(!q38_kv16())return (const float*)b+i;
+    if(!q38_host_kv16())return (const float*)b+i;
     kv16_unpack(tmp,(const uint16_t*)b+i,(int64_t)n);
     return tmp;
 }
@@ -4382,7 +4478,11 @@ static void q38_ik_pool_raw(const Model *m,int i,int b,float *pool){
 }
 /* rows from `pos` on written again: the blocks they belong to are not pooled */
 static inline void q38_ik_cut(Model *m,int i,int pos){
-    if(q38_ikp(m,i)&&m->ikp_n[i]>pos/m->c.idx_ratio)m->ikp_n[i]=pos/m->c.idx_ratio;
+    if(!q38_ikp(m,i))return;
+    if(m->ikp_n[i]>pos/m->c.idx_ratio)m->ikp_n[i]=pos/m->c.idx_ratio;
+    /* A second prefill can write pages released by an earlier request.
+     * Revisit just the rewritten suffix when those blocks are pooled. */
+    if(m->ik_rel && m->ik_rel[i]>pos)m->ik_rel[i]=pos;
 }
 /* the blocks whose rows are written below `upto` pooled */
 static void q38_ik_advance(Model *m,int i,int upto){
@@ -4692,7 +4792,7 @@ static long g_trunk_min_kb; static const char *g_trunk_skip;   /* read once per 
  * rows, back from the CPU's copy interleaved by 16), 0 when the backend does not take it */
 static int q38_cuda_gq_fmt(const Q38Weight *w) {
 #ifdef COLI_CUDA
-    if(!w||w->kind!=Q38_WEIGHT_GGML||!w->data)return 0;
+    if(!w||w->kind!=Q38_WEIGHT_GGML||(!w->data&&!w->cu_home))return 0;
     const int b=gq_r16_base(w->gq_type),t=b>=0?b:w->gq_type,be=coli_cuda_block_elems(100+t);
     return be>0&&w->cols%be==0&&w->cols%32==0?100+t:0;
 #else
@@ -5179,6 +5279,25 @@ static void q38_trunk_place_all(Model *m) {
  * tier reads that itself); it needs every layer's experts in native FP8 with
  * the block-scale bank resident, because the GPU kernels consume exactly the
  * checkpoint layout (e4m3 bytes + [ceil(O/128), ceil(I/128)] scales). */
+#ifdef COLI_CUDA
+static int q38cc_env_on(void);
+static int q38fx_arena_loan_planned(const Model *m);
+static int q38fx_env_on(void);
+static int q38fx_geometry_ok(const Cfg *c);
+/* Select once from the loaded model and the backend ABI, before allocating the tier.
+ * Explicit page/compression settings, DFlash, other model families and older DLLs
+ * stay on the general chain. Never cast one scheduler's state to the other. */
+static int q38_flash_plan(const Model *m) {
+    if (!m || !g_q38_gguf || !q38fx_env_on() || m->c.qwen4_moe || m->mx_gguf ||
+        m->c.experts <= 0 || g_q38_mux_slots > 1 || !q38fx_geometry_ok(&m->c)) return 0;
+    const char *df=getenv("COLI_DFLASH"), *start=getenv("COLI_CUDA_KV_START");
+    const char *k=getenv("COLI_CUDA_KV_KBITS"), *v=getenv("COLI_CUDA_KV_VBITS");
+    if ((df && *df) || (start && atoi(start)>0) || q38_env_bool("COLI_CUDA_KV_Q4",0) ||
+        (k && (atoi(k)==4 || atoi(k)==8)) || (v && (atoi(v)==4 || atoi(v)==8))) return 0;
+    const ColiCudaChainOps *ops=cc_ops();
+    return ops && ops->size >= offsetof(ColiCudaChainOps, flash_schedule)+sizeof ops->flash_schedule && ops->flash_schedule;
+}
+#endif
 /* The CUDA tier's warm start for a GGUF's experts: the history's most used (.coli_usage,
  * qt_heat_order) until the budget is full, read by layer and expert as the file has them
  * (the three matrices' rows) in parallel and handed over (the tier copies them). Before,
@@ -5192,7 +5311,14 @@ static void q38_tier_warm(Model *m,int hist) {
     if(hist)qt_heat_order(rt_counts_all(),L,E);
     int *pl=(int*)malloc((size_t)all*sizeof(int)),*pe=(int*)malloc((size_t)all*sizeof(int));
     if(!pl||!pe){free(pl);free(pe);return;}
-    int n=qt_plan_fill(pl,pe,all);
+    /* A long prompt borrows the end of the expert arena for KV and
+     * scratch. Keep the hottest slots at the front across all layers.
+     * The loader still reads each layer in file order. */
+    int ordered=0;
+#ifdef COLI_CUDA
+    ordered=hist && q38_flash_plan(m) && q38fx_arena_loan_planned(m);
+#endif
+    int n=ordered?qt_plan_fill_ordered(pl,pe,all):qt_plan_fill(pl,pe,all);
     /* the plan read by layer, then expert: a layer's experts lie in that order in its three
      * tensors, and in the history's order the reads jump across the file, each one on its own
      * on a disk whose pages are not cached. The set is the plan's; the tier takes its arena's
@@ -5208,7 +5334,9 @@ static void q38_tier_warm(Model *m,int hist) {
      * order is the experts' index, as before (Flash-Next: rounds by index cost 2 tok/s). */
     uint8_t *in=(uint8_t*)calloc((size_t)all,1);
     int *cnt=(int*)calloc((size_t)L,sizeof(int)),*rk=(int*)calloc((size_t)L,sizeof(int));
-    const char *wr=getenv("Q38_WARM_ROUNDS"); const int R=!hist?1:wr&&*wr?atoi(wr):8;
+    /* Ordered plans have already reserved exact arena slots. File order can
+     * only improve locality now, without affecting which experts get evicted. */
+    const char *wr=getenv("Q38_WARM_ROUNDS"); const int R=ordered||!hist?1:wr&&*wr?atoi(wr):8;
     if(in&&cnt&&rk){
         for(int i=0;i<n;i++)cnt[pl[i]]++;
         for(int i=0;i<n;i++){const int l=pl[i];in[l*E+pe[i]]=(uint8_t)(1+(R>1&&cnt[l]?(rk[l]++)*R/cnt[l]:0));}
@@ -5248,8 +5376,12 @@ static void q38_tier_warm(Model *m,int hist) {
 static size_t q38cc_reserve_bytes(Model *m);   /* qwen38_cuda_chain.h */
 static void q38cc_rows_plan_reset(void);   /* qwen38_cuda_chain.h */
 static int q38cc_kv_start_of(int cap);
+static size_t q38fx_reserve_bytes_ex(Model *m, size_t *loan_out);   /* qwen38_flash_cuda.h */
+static size_t q38fx_reserve_planned(size_t room);
+static size_t q38fx_stage_mb_env(void);
+static size_t q38fx_prompt_stage_bytes(Model *m);
+static size_t q38fx_gguf_stride(Model *m);
 static size_t q38cc_stage_mb_env(void); static size_t q38cc_prompt_stage_bytes(Model *m); static size_t q38cc_gguf_stride(Model *m);
-static int q38cc_env_on(void);
 /* the chain's own device memory (COLI_CUDA_CHAIN=1), offered as a component of its own before
  * the tier sizes the experts' budget: the chain allocates it after q38_tier_start, and the
  * experts would take that room first; 0: no chain */
@@ -5258,11 +5390,30 @@ static void q38cc_places_plan_at_tier(Model *m);
 /* where the room the trunk leaves is short of the chain's reserve the placer asks for a plan that fits it
  * (q38cc_reserve_fit, qwen38_cuda_chain.h: a chunk's rows, a layer-major segment, the MTP head, in that order) */
 static Model *g_q38cc_fit_model;
+static int g_q38cc_paged_small;  /* compact placement for a requested quantized cache */
+static size_t g_q38fx_mapped_stage;  /* smaller bank when the host pool already covers every expert */
+static int g_q38fx_compact;  /* the current automatic Flash tier offer */
+static int g_q38fx_mapped_scratch;  /* original workspace capacity of a capped mapped window */
+static int g_q38fx_rows_plan;  /* prefill rows used to price this load's Flash scratch */
+static int g_q38fx_score_short;  /* use the smaller QSA budget on this load */
 static size_t q38cc_reserve_fit(size_t room);
 static size_t q38cc_reserve_planned(size_t room);   /* qwen38_cuda_chain.h */
 static int q38_tier_offer_chain(Model *m) {
+    g_q38fx_score_short=g_q38fx_rows_plan=g_q38fx_compact=g_q38cc_paged_small=0;
+    g_q38fx_mapped_stage=0;
+    g_q38fx_mapped_scratch=0;
     if(!q38cc_env_on())return 0;
     q38cc_rows_plan_reset();   /* this load's plan sets the prompts' rows (q38cc_rows_for_card) */
+    if (q38_flash_plan(m)) {
+        size_t loan_b=0, rb=q38fx_reserve_bytes_ex(m,&loan_b);
+        qt_reserve_stage_loan(loan_b);
+        qt_trunk_offer("chain",0,rb);
+        g_q38cc_fit_model=m;
+        qt_trunk_offer_plan(q38fx_reserve_planned);
+        fprintf(stderr,"[qtier] qwen38: %.2f GiB kept for the CUDA chain (its mirrors at %d positions, its scratch and own matrices)\n",
+                rb/1073741824.0,m->kv_cap>0?m->kv_cap:m->max_t>0?m->max_t:qwen38_max_ctx());
+        return 1;
+    }
     size_t rb=q38cc_reserve_bytes(m);
     g_q38cc_fit_model=m;
     /* a card that shares the host's memory (a GB10): the plan's CUDA_EXPERT_GB is the experts and the trunk out of the
@@ -5326,8 +5477,13 @@ static void q38_tier_start(Model *m,int cap) {
         if(!ok)fprintf(stderr,"[qtier] qwen38: the GGUF's expert types are not all ones the CUDA tier computes; the experts stay on the CPU\n");
         q38_trunk_offer_all(m);
         /* before the arena takes the budget */
-        if(ok&&q38_tier_offer_chain(m)&&!q38cc_stage_mb_env())
-            qt_reserve_stage(q38cc_prompt_stage_bytes(m),(size_t)c->experts*q38cc_gguf_stride(m));
+        if(ok&&q38_tier_offer_chain(m)){
+            if(q38_flash_plan(m)){
+                if(!q38fx_stage_mb_env())
+                    qt_reserve_stage(q38fx_prompt_stage_bytes(m),(size_t)c->experts*q38fx_gguf_stride(m));
+            }else if(!q38cc_stage_mb_env())
+                qt_reserve_stage(q38cc_prompt_stage_bytes(m),(size_t)c->experts*q38cc_gguf_stride(m));
+        }
         /* each expert in a slot of its own layer's size (one device), the chain's promotions too
          * (qt_chain_arena_exact): unsloth's UD-IQ2_XS mixes layers of 1.45 to 2.09 MB experts, and
          * slots of the largest held a fifth fewer. With the chain only: the tier on its own swaps an
@@ -6013,6 +6169,23 @@ static int q38_metal_moe_wave(Slot **slot,int n,const int *start,const int *cnt,
 }
 #endif
 
+#ifdef COLI_CUDA
+static int q38_hist_prompt(void);
+static inline int q38_save_routes(const Model *m) {
+    return !m->cuda_prompt || q38_hist_prompt();
+}
+#endif
+/* Hybrid layers can finish on the host. Keep their trace even when a
+ * prompt must not contribute to the persistent expert counts. */
+static inline void q38_route(Model *m,int layer,int row,const int *ids,const float *gates,int k) {
+#ifdef COLI_CUDA
+    if(!q38_save_routes(m)){rt_trace(layer,row,ids,gates,k);return;}
+#else
+    (void)m;
+#endif
+    rt_route(layer,row,ids,gates,k);
+}
+
 static int q38_moe_decode_grouped(Model *m,Layer *l,int layer,const float *x,int S,float *out,
                                   const float *logits_in,int routed_only,int row0,
                                   const int *idx_in,const float *gates_in,const uint8_t *dev_in) {
@@ -6049,7 +6222,7 @@ static int q38_moe_decode_grouped(Model *m,Layer *l,int layer,const float *x,int
         for(int z=0;z<K;z++){int best=-1;float bv=-1.f;for(int e=0;e<E;e++){int used=0;for(int j=0;j<z;j++)if(ix[j]==e)used=1;if(!used&&lg[e]>bv){bv=lg[e];best=e;}}ix[z]=rt_router_pick(best,z,E,layer);val[z]=lg[ix[z]];}
         double top=0;for(int z=0;z<K;z++)top+=val[z];double den=c->norm_topk?top:all;
         for(int z=0;z<K;z++)gates[s*K+z]=(float)(val[z]/den);
-        rt_route(layer,row0+s,ix,gates+(int64_t)s*K,K);
+        q38_route(m,layer,row0+s,ix,gates+(int64_t)s*K,K);
     }
     /* the CUDA tier's residents of the row run on the device from here on (qt_take adds them
      * after the CPU's, as the loop does); the rest are this function's */
@@ -6242,7 +6415,7 @@ static void q38_moe_decode_ex(Model *m,Layer *l,int layer,const float *x,int S,f
         double top=0;for(int z=0;z<K;z++)top+=val[z];double den=c->norm_topk?top:all;
         float route_gates[Q38_MAX_TOPK];
         for(int z=0;z<K;z++) route_gates[z]=(float)(val[z]/den);
-        rt_route(layer,s,idx,route_gates,K); /* shared counts + post-normalization trace */
+        q38_route(m,layer,s,idx,route_gates,K); /* shared counts + post-normalization trace */
         if(g_q38_dump)q38_dump_add(layer,xs,idx,route_gates,K,H);
         /* Resident experts run on the GPU from here on (asynchronously); the
          * CPU only loads and computes the rest, in route order. The tier
@@ -6736,7 +6909,7 @@ static void q38_moe_prefill(Model *m,Layer *l,int layer,const float *x,
                 selected[rank]=routes[s*K+rank].expert; gates[rank]=routes[s*K+rank].gate;
                 group_counts[selected[rank]]++;
             }
-            rt_route(layer,base+s,selected,gates,K);
+            q38_route(m,layer,base+s,selected,gates,K);
             if(g_q38_dump)q38_dump_add(layer,x+(int64_t)(base+s)*H,selected,gates,K,H);
         }
 
@@ -6977,10 +7150,11 @@ static void q38_moe(Model *m,Layer *l,int layer,const float *x,int S,float *out)
 enum { Q38_MTP_WHOLE_NORM='a', Q38_MTP_STREAM_NORM='b' };   /* the MTP head's wiring (q38_mtp_input) */
 /* qwen38.c's serve_mux (KV_SLOTS > 1): its conversations, the one the Model holds, and the slots whose requests run
  * now; the chains' places read them (q38c_conv_*, q38cc_conv_*) */
-static int g_q38_mux_slots;
+#if defined(COLI_CUDA) || defined(COLI_VULKAN) || !defined(QWEN38_NO_MAIN) || defined(QWEN38_TEST_SERVE)
 static Q38Seq *g_q38_mux_seq;
 static int g_q38_mux_cur;
 static unsigned char *g_q38_mux_busy;
+#endif
 static void q38_seq_swap(Model *m,Q38Seq *q);   /* below: a lost device rebuilds a parked conversation */
 #ifdef COLI_VULKAN
 static void q38_embed_row(Model *m,int id,int abs_pos,float *out);   /* below; the chain's MTP head embeds its tokens too */
@@ -6990,14 +7164,44 @@ static void q38_embed_row(Model *m,int id,int abs_pos,float *out);   /* below; t
 #include "cuda_chain.h"
 #include "dflash_cuda.h"        /* COLI_DFLASH: DFlash2's drafter on the CUDA chain's device */
 static DfDrafter g_q38_df;
-#include "qwen38_cuda_chain.h"  /* COLI_CUDA_CHAIN: every layer's dense chain on the CUDA device */
+#include "qwen38_cuda_chain.h"
+#include "qwen38_flash_cuda.h"
+
+/* Rollback in the Flash schedule can also restore the recurrent state. */
+static int q38_cuda_rollback(Model *m, int slot, int len) {
+    if (m->flash_chain) return q38fx_rollback(m,slot,len);
+    q38cc_rollback(m,slot,len);
+    return 0;
+}
+static void q38_cuda_mtp_host(Model *m, int pos) {
+    if (m->flash_chain) q38fx_mtp_host(m,pos);
+    else q38cc_mtp_host(m,pos);
+}
+static int q38_cuda_ps_ready(Model *m, int pos) {
+    if (!m->flash_chain) return q38cc_ps_ready(m,pos);
+    q38fx_sync_kv(m,pos);
+    return !q38fx_of(m)->failed;
+}
 #endif
 
 static void reset_recurrent(Model *m) {
     kv_prefix_clear(&m->kvp);
     Cfg *c=&m->c;
+    int clear_rec=1;
+#ifdef COLI_CUDA
+    /* The device can advance for an entire request without changing the
+     * CPU matrices. Only reuse a completed clear of this same allocation.
+     * Always reset the rings, prefix metadata and the device's dirty bits. */
+    const Q38FlashChain *ch=g_cuda_chain ? q38fx_of(m) : NULL;
+    const int remember=ch && ch->ok && !ch->failed && !m->dn_dev && !m->mux_rows &&
+                       g_q38_mux_slots<=1 && !ch->mtp_on &&
+                       q38_cuda_option("COLI_CUDA_Q38_KEEP_ZERO", ch->q38_auto);
+    if(remember && m->zero_rec && m->zero_rec==m->DN_rec)clear_rec=0;
+    m->zero_rec=NULL;
+#endif
+    #pragma omp parallel for schedule(static) if (c->layers >= 8)
     for(int i=0;i<c->layers;i++)if(!c->is_attn[i]){
-        memset(m->DN_rec[i],0,(size_t)c->dn_vheads*c->dn_kdim*c->dn_vdim*sizeof(float));
+        if(clear_rec)memset(m->DN_rec[i],0,(size_t)c->dn_vheads*c->dn_kdim*c->dn_vdim*sizeof(float));
         memset(m->DN_conv[i],0,(size_t)c->dn_conv_dim*(c->dn_convk-1)*sizeof(float));
     }
     memset(m->PLE_conv_state,0,(size_t)c->hc_width*(c->ple_convk-1)*c->ngram_size*sizeof(float));m->ple_history_len=0;
@@ -7007,7 +7211,8 @@ static void reset_recurrent(Model *m) {
     q38c_host_wrote(m,1);           /* zeros: the dense chain fills its copy with zeros */
 #endif
 #ifdef COLI_CUDA
-    q38cc_host_wrote(m,1);
+    (m->flash_chain ? q38fx_host_wrote : q38cc_host_wrote)(m,1);
+    if(remember)m->zero_rec=m->DN_rec;
 #endif
 }
 
@@ -7473,36 +7678,40 @@ static void q38_embed_row(Model *m,int id,int abs_pos,float *out) {
 static float *q38_forward(Model *m,const int *ids,int S,int pos_base,int nlogits,float **streams) {
     Cfg *c=&m->c;int H=c->hidden,W=c->hc_width,C=c->hc_count;
     m->timers.forwards++;
-    float *hyper=falloc((int64_t)S*W);
-    /* the CUDA chain's prompt rows: the first stream only, which the chain writes into each on the card
-     * (q38cc_hyper_one_ok); its fallback below embeds them whole again */
-    int one=0,cprompt=0;   /* cprompt: the CUDA chain takes this forward as a prompt's rows */
-#ifdef COLI_CUDA
-    cprompt=g_cuda_chain&&S>=Q38CC_ONE_ROWS;
-    one=q38cc_hyper_one_ok(S);
-#endif
-#ifdef COLI_VULKAN
-    if(g_vk_chain)one=cprompt=0;
-#endif
-    /* Le righe PLE partono ADESSO, non al layer 2 dove servono: sono note dagli
-     * id dei token soltanto, e i due layer che le precedono danno il tempo di
-     * farle arrivare dal disco. The CUDA chain's prompt reads them itself at its PLE layer, chunk by
-     * chunk while the card runs the chunks before (q38cc_ple_rows): read here first they held the card
-     * back 50-60 ms of a 10.6K-token prompt (Qwen4-35B-A3B, RTX PRO 4000; Q38_PLE_PREFETCH=1 reads them here) */
-    free(m->ple_pref); m->ple_pref=NULL; m->ple_pref_rows=0;
-    if(!cprompt||q38_env_bool("Q38_PLE_PREFETCH",0))q38_ple_prefetch(m,ids,S);
+    int one=0;
     for(int s=0;s<S;s++)
         if(ids[s]<0||ids[s]>=c->vocab){fprintf(stderr,"token id %d outside vocabulary\n",ids[s]);exit(1);}
-    /* a prompt's rows on the team: a 4180-token prompt's embedding rows and their copies into the
-     * streams' fresh pages (171 MB of Qwen3.8-Flash-Next) took 40 ms on one core */
-    #pragma omp parallel for schedule(static) if(S>=64)
-    for(int s=0;s<S;s++){
-        float *e=hyper+(int64_t)s*W;
-        q38_embed_row(m,ids[s],pos_base+s,e);
-        if(!one)for(int b=1;b<C;b++)memcpy(e+(int64_t)b*H,e,(size_t)H*sizeof(float));
+    int cuda_fast=0,cuda_ple_fast=0;
+#ifdef COLI_CUDA
+#ifdef COLI_VULKAN
+    const int vk_on=g_vk_chain!=0;
+#else
+    const int vk_on=0;
+#endif
+    if(!vk_on&&g_cuda_chain&&m->flash_chain){
+        if(!streams&&!(g_echo_k>0&&g_echo_id&&S>1)&&q38fx_embed_pinned_on(m))cuda_fast=1;
+        if(q38fx_ple_direct_able(m))cuda_ple_fast=1;
+    }else if(!vk_on&&g_cuda_chain&&m->cchain){
+        one=q38cc_hyper_one_ok(S);
+        cuda_ple_fast=S>=Q38CC_ONE_ROWS&&!q38_env_bool("Q38_PLE_PREFETCH",0);
+    }
+#endif
+    float *hyper=NULL,*mixed=NULL,*inject=NULL,*block=NULL;
+    if(!cuda_ple_fast&&!cuda_fast)q38_ple_prefetch(m,ids,S);
+    else{free(m->ple_pref);m->ple_pref=NULL;m->ple_pref_rows=0;}
+    if(!cuda_fast){
+        hyper=falloc((int64_t)S*W);
+        /* a prompt's rows on the team: a 4180-token prompt's embedding rows and their copies into the
+         * streams' fresh pages (171 MB of Qwen3.8-Flash-Next) took 40 ms on one core */
+        #pragma omp parallel for schedule(static) if(S>=64)
+        for(int s=0;s<S;s++){
+            float *e=hyper+(int64_t)s*W;
+            q38_embed_row(m,ids[s],pos_base+s,e);
+            if(!one)for(int b=1;b<C;b++)memcpy(e+(int64_t)b*H,e,(size_t)H*sizeof(float));
+        }
+        mixed=falloc((int64_t)S*H);inject=falloc((int64_t)S*C);block=falloc((int64_t)S*H);
     }
     if(S>8)q38_pf_mark("embedded",pos_base,S);
-    float *mixed=falloc((int64_t)S*H),*inject=falloc((int64_t)S*C),*block=falloc((int64_t)S*H);
     int first=0;   /* the layers a partial dense chain ran on the device (COLI_VULKAN) */
     float *chain_logit=NULL;   /* the Vulkan or the CUDA chain ran the final mixer and lm_head */
     (void)chain_logit;
@@ -7544,15 +7753,16 @@ static float *q38_forward(Model *m,const int *ids,int S,int pos_base,int nlogits
         int echo=g_echo_k>0&&g_echo_id&&S>1;
         m->greedy_done=0;
         /* a greedy caller's rows picked on the card (q38cc_greedy_ok): no logits come down */
-        chain_logit=falloc(!echo&&q38cc_greedy_ok(m,S,nlogits)?1:(int64_t)nlogits*c->vocab);
+        chain_logit=falloc(!echo&&(m->flash_chain ? q38fx_greedy_ok : q38cc_greedy_ok)(m,S,nlogits)?1:(int64_t)nlogits*c->vocab);
         g_q38cc_hyper_one=one?C:0;
-        int took=q38cc_forward(m,ids,S,pos_base,nlogits,hyper,streams!=NULL,echo?mixed:NULL,chain_logit);
+        int took=(m->flash_chain ? q38fx_forward : q38cc_forward)(m,ids,S,pos_base,nlogits,hyper,streams!=NULL,echo?mixed:NULL,chain_logit);
         g_q38cc_hyper_one=0;
         if(took){
             free(m->ple_pref); m->ple_pref=NULL; m->ple_pref_rows=0;   /* consumed, as q38_layer_forward does */
         } else {
             free(chain_logit); chain_logit=NULL;
-            q38cc_cpu_step(m,pos_base);
+            (m->flash_chain ? q38fx_cpu_step : q38cc_cpu_step)(m,pos_base);
+            if(!hyper){hyper=falloc((int64_t)S*W);mixed=falloc((int64_t)S*H);inject=falloc((int64_t)S*C);block=falloc((int64_t)S*H);}
             for(int s=0;s<S;s++){
                 float *e=hyper+(int64_t)s*W;
                 q38_embed_row(m,ids[s],pos_base+s,e);
@@ -7903,7 +8113,7 @@ static void q38_mtp_rows(Model *m,const float *streams,const int *next,int S,int
     {   /* the CUDA chain runs the head's layer */
         float *lc=draft?falloc(c->vocab):NULL;
         int pk=-1;float pp=0.f;
-        int rc=q38cc_mtp_rows(m,streams,next,S,pos_base,lc,hidden,1,draft&&!g_q38_mtp_dump?&pk:NULL,&pp);
+        int rc=(m->flash_chain?q38fx_mtp_rows:q38cc_mtp_rows)(m,streams,next,S,pos_base,lc,hidden,1,draft&&!g_q38_mtp_dump?&pk:NULL,&pp);
         if(rc==2&&draft){*draft=pk;m->mtp_p=pp;}   /* the draft list scored on the card */
         else if(rc&&draft){
             *draft=q38_argmax(lc,c->vocab);
@@ -7912,8 +8122,8 @@ static void q38_mtp_rows(Model *m,const float *streams,const int *next,int S,int
         }
         free(lc);
         if(rc)return;
-        q38cc_mtp_host(m,pos_base);
-        q38cc_streams_host(m,streams,S+1);   /* the rows the chain left on the card, for the head on the host */
+        q38_cuda_mtp_host(m,pos_base);
+        if(m->cchain)q38cc_streams_host(m,streams,S+1);   /* the rows the chain left on the card, for the head on the host */
     }
 #endif
     int cap=q38_bounded_prefill_rows(S,0,(uint64_t)(3*W+2*H+C)*sizeof(float));
@@ -7999,11 +8209,11 @@ static int q38_mtp_draft_more(Model *m,float *hidden,int tok,int row) {
     {   /* the CUDA chain runs the head's layer: its tail row at `row`, hidden in and out */
         float *lo=falloc(c->vocab);
         int pk=-1;float pp=0.f;
-        int rc=q38cc_mtp_rows(m,hidden,&tok,1,row,lo,hidden,0,&pk,&pp);
+        int rc=(m->flash_chain?q38fx_mtp_rows:q38cc_mtp_rows)(m,hidden,&tok,1,row,lo,hidden,0,&pk,&pp);
         if(rc==2){m->mtp_p=pp;free(lo);return pk;}   /* the draft list scored on the card */
         if(rc){int d=q38_argmax(lo,c->vocab);m->mtp_p=q38_draft_p(lo,c->vocab,d);free(lo);return d;}
         free(lo);
-        q38cc_mtp_host(m,row);
+        q38_cuda_mtp_host(m,row);
     }
 #endif
     float *hyper=falloc(W),*mixed=falloc(H),*inject=falloc(C),*block=falloc(H);
@@ -8021,24 +8231,27 @@ static int q38_mtp_draft_more(Model *m,float *hidden,int tok,int row) {
     return draft;
 }
 
-static float *step(Model *m,const int *ids,int S,int pos_base) {
+static float *step_nlogits(Model *m,const int *ids,int S,int pos_base,int nlogits) {
     float *streams=NULL;
     if(S>8)q38_pf_mark("step",pos_base,S);
 #ifdef COLI_CUDA
-    g_q38cc_streams_lazy=m->mtp!=0;   /* the streams' only reader is q38_mtp_feed, next */
+    g_q38cc_streams_lazy=m->cchain&&m->mtp!=0;   /* the streams' only reader is q38_mtp_feed, next */
 #endif
-    float *logit=q38_forward(m,ids,S,pos_base,1,m->mtp?&streams:NULL);
+    float *logit=q38_forward(m,ids,S,pos_base,nlogits,m->mtp?&streams:NULL);
 #ifdef COLI_CUDA
     g_q38cc_streams_lazy=0;
 #endif
     if(S>8)q38_pf_mark("forward done",pos_base,S);
     if(logit&&streams){q38_mtp_feed(m,ids,S,pos_base,streams);if(S>8)q38_pf_mark("mtp feed done",pos_base,S);}
 #ifdef COLI_CUDA
-    q38cc_streams_drop(m);
+    if(m->cchain)q38cc_streams_drop(m);
 #endif
     free(streams);
     if(!logit)return NULL;   /* g_q38_breaker stopped it */
     return logit;
+}
+static float *step(Model *m,const int *ids,int S,int pos_base) {
+    return step_nlogits(m,ids,S,pos_base,1);
 }
 
 /* ---- speculative decoding: MTP drafts and prompt lookup -------------------
@@ -8145,19 +8358,25 @@ refused:
 /* Back to the state after the verify's first `keep` rows, `len` positions fed. */
 static void q38_spec_rollback(Model *m,int len,int keep) {
     Cfg *c=&m->c; int slot=keep-1;
+    int dev_rolled=0;
 #ifdef COLI_VULKAN
     q38c_rollback(m,slot,len);   /* the dense chain's own copies: its device buffers swap too */
 #endif
 #ifdef COLI_CUDA
-    q38cc_rollback(m,slot,len);
+    dev_rolled=q38_cuda_rollback(m,slot,len);
 #endif
-    for(int i=0;i<c->layers;i++)if(!c->is_attn[i]){
-        float *t=m->DN_rec[i];m->DN_rec[i]=m->snap_rec[slot][i];m->snap_rec[slot][i]=t;
-        t=m->DN_conv[i];m->DN_conv[i]=m->snap_conv[slot][i];m->snap_conv[slot][i]=t;
+    if(!dev_rolled){
+#ifdef COLI_CUDA
+        m->zero_rec=NULL;
+#endif
+        for(int i=0;i<c->layers;i++)if(!c->is_attn[i]){
+            float *t=m->DN_rec[i];m->DN_rec[i]=m->snap_rec[slot][i];m->snap_rec[slot][i]=t;
+            t=m->DN_conv[i];m->DN_conv[i]=m->snap_conv[slot][i];m->snap_conv[slot][i]=t;
+        }
+        q38_dn_gpu_invalidate(m);   /* the host swapped its state in: the card's copy is from the rejected draft */
     }
-    q38_dn_gpu_invalidate(m);   /* the host swapped its state in: the card's copy is from the rejected draft */
     if(m->snap_ple[slot]){
-        float *t=m->PLE_conv_state;m->PLE_conv_state=m->snap_ple[slot];m->snap_ple[slot]=t;
+        if(dev_rolled<2){float *t=m->PLE_conv_state;m->PLE_conv_state=m->snap_ple[slot];m->snap_ple[slot]=t;}
         memcpy(m->ple_history,m->snap_ple_history[slot],sizeof(m->snap_ple_history[slot]));
         m->ple_history_len=m->snap_ple_history_len[slot];
     }

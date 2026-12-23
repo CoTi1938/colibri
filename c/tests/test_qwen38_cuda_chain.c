@@ -481,6 +481,20 @@ static void t_forward_captures(void) {
  * a plan fits it or there is none (never one that does not fit); more room never gives a plan further down the
  * steps; what the user set no step touches; and the steps come in their order (rows, then the segment, then the head). */
 static void plan_table(void) {
+    const Cfg compact = {.topk=10, .hidden=2560, .inter=640, .experts=512};
+    const size_t ordinary = cc_moe_hid_floats(256, 10, 2560, 640, 512) * sizeof(float);
+    const size_t wide = cc_moe_hid_floats(2048, 10, 128, 640, 512) * sizeof(float);
+    tk(q38cc_expert_space(&compact, 256, 0) == ordinary &&
+       q38cc_expert_space(&compact, 256, 512) == ordinary &&
+       q38cc_expert_space(&compact, 256, 2048) == wide && wide > ordinary,
+       "paged prefill shares one workspace for whole chunks and sorted groups");
+    tk(q38cc_page_price(1000, 900, 600, 300, 100, 4000., 4610., 160.) == 400 &&
+       !q38cc_page_price(1000, 900, 600, 300, 100, 4000., 4611., 160.) &&
+       !q38cc_page_price(1000, 900, 600, 300, 100, 4000., 4100., 160.) &&
+       !q38cc_page_price(1000, 900, 200, 300, 100, 4000., 4300., 160.) &&
+       !q38cc_page_price(1000, 900, SIZE_MAX, 300, 400, 4000., 4300., 160.) &&
+       !q38cc_page_price(1000, 900, 600, 300, 100, NAN, 4300., 160.),
+       "compact paged plan covers a deficit, preserves an existing fit and rejects impossible budgets");
     printf("the chain's reserve as a plan (Qwen4-35B-A3B's geometry, no card)\n");
     Model *m = (Model *)calloc(1, sizeof(Model)); Cfg *c = &m->c;
     c->layers = 40; c->hidden = 2048; c->vocab = 248320; c->max_positions = 1048576;
@@ -598,6 +612,404 @@ static void plan_table(void) {
     free(m->L); free(c->is_attn); free(m);
 }
 
+static void t_flash_backend(int enabled) { (void)enabled; }
+static void t_flash_plan(void) {
+    Model m = {0};
+    ColiCudaChainOps saved = fake_chain_table;
+    const int gguf = g_q38_gguf, slots = g_q38_mux_slots;
+    m.c.hc_count = 4; m.c.hc_width = 128; m.c.hidden = 32; m.c.experts = 8;
+    g_q38_gguf = 1; g_q38_mux_slots = 1;
+    fake_chain_table.size = sizeof fake_chain_table;
+    fake_chain_table.flash_schedule = t_flash_backend;
+    tk(q38_flash_plan(&m), "GGUF with a Flash-capable backend keeps the exact schedule");
+    setenv("COLI_CUDA_KV_Q4","0",1);
+    setenv("COLI_CUDA_KV_KBITS","16",1);
+    tk(q38_flash_plan(&m), "disabling KV compression keeps Flash");
+    unsetenv("COLI_CUDA_KV_Q4");
+    setenv("COLI_CUDA_KV_KBITS","4",1);
+    tk(!q38_flash_plan(&m), "compressed mirrors use the paged chain");
+    unsetenv("COLI_CUDA_KV_KBITS");
+    m.c.qwen4_moe = 1;
+    tk(!q38_flash_plan(&m), "Qwen4 uses the general chain");
+    m.c.qwen4_moe = 0;
+    m.mx_gguf = 1;
+    tk(!q38_flash_plan(&m), "MXFP4 uses the general chain");
+    m.mx_gguf = 0;
+    g_q38_mux_slots = 2;
+    tk(!q38_flash_plan(&m), "multiple conversations use the chain with places");
+    g_q38_mux_slots = 1;
+    fake_chain_table.size = offsetof(ColiCudaChainOps, flash_schedule);
+    tk(!q38_flash_plan(&m), "a shorter ops table does not expose the new callback");
+    fake_chain_table.size = sizeof fake_chain_table;
+    fake_chain_table.flash_schedule = NULL;
+    tk(!q38_flash_plan(&m), "a backend without the Flash schedule keeps its own ABI");
+    g_q38_mux_slots = slots; g_q38_gguf = gguf;
+    fake_chain_table = saved;
+}
+
+static int t_pair_called, t_pair_generic, t_pair_result;
+static int t_pair_norm(CcBuf *x, CcBuf *w, CcBuf *y, const CcNorm *p) {
+    return 1;
+}
+static int t_pair_mix(ColiCudaTensor *t, CcBuf *x, size_t xo, CcBuf *hn, CcBuf *y, int n, int h, int c, float fc) {
+    return 1;
+}
+static int t_pair_multi(ColiCudaTensor *const *t, int n, CcBuf *x, size_t xo, CcBuf *const *y,
+                        const size_t *yo, int rows, const CcEw *const *ew) {
+    t_pair_generic++;
+    return 1;
+}
+static int t_pair_down(ColiCudaTensor *wd, ColiCudaTensor *wi, CcBuf *x, size_t xo, CcBuf *yd, size_t ydo,
+                       CcBuf *yi, size_t yio, int rows, float fc) {
+    t_pair_called++;
+    return t_pair_result;
+}
+static void t_paged_hc_pair(void) {
+    const ColiCudaChainOps saved = fake_chain_table;
+    Q38CChain ch = {0};
+    Model m = {0};
+    GatedResidual g = {0};
+    CcBuf inj = {0};
+    g.down.cc = &g.down; g.inject.cc = &g.inject; g.up.cc = &g.up;
+    m.c.hc_count = 4; m.c.hc_width = 10240; m.c.hc_rank = 320; m.c.hidden = 2560;
+    ch.kpg = 1;
+    fake_chain_table.size = sizeof fake_chain_table;
+    fake_chain_table.norm = t_pair_norm;
+    fake_chain_table.norm_q = NULL;
+    fake_chain_table.matmul_multi = t_pair_multi;
+    fake_chain_table.matmul_hcmix = t_pair_mix;
+    fake_chain_table.matmul_hc_down_inj = t_pair_down;
+    t_pair_called = t_pair_generic = 0;
+    t_pair_result = 1;
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 1 && !t_pair_generic,
+       "paged one-row read uses the paired projections once");
+    t_pair_result = -1;
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 2 && t_pair_generic == 1,
+       "unsupported weights retry through the original multi-projection");
+    t_pair_result = 0;
+    tk(!q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 3 && t_pair_generic == 1,
+       "a failed paired launch propagates without retry");
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 2, &inj) && q38cc_gr_read(&ch, &m, &g, 0, 1, NULL) &&
+       t_pair_called == 3 && t_pair_generic == 3, "a batch or a missing injection skips the pair");
+    ch.kpg = 0;
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 3 && t_pair_generic == 4,
+       "nonpaged reads keep the previous dispatch");
+    ch.kpg = 1;
+    fake_chain_table.norm_q = t_pair_norm;
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 3 && t_pair_generic == 5,
+       "a row with published activation codes keeps the consuming multi-projection");
+    fake_chain_table.norm_q = NULL;
+    fake_chain_table.size = offsetof(ColiCudaChainOps, matmul_hc_down_inj);
+    tk(q38cc_gr_read(&ch, &m, &g, 0, 1, &inj) && t_pair_called == 3 && t_pair_generic == 6,
+       "an earlier backend without the paired callback uses the original launch");
+    fake_chain_table = saved;
+}
+
+static int t_workspace_slices;
+static CcBuf *t_workspace_refuse(CcBuf *parent, size_t off, size_t bytes) {
+    return ++t_workspace_slices == 9 ? NULL : fcc_slice(parent, off, bytes);
+}
+static void t_paged_workspace(void) {
+    const ColiCudaChainOps saved = fake_chain_table;
+    const size_t start = fake_chain_dev_bytes;
+    Model m = {0};
+    Q38CChain ch = {0};
+    Cfg *c = &m.c;
+    c->hidden = 2560; c->inter = 640; c->experts = 512; c->topk = 10;
+    c->hc_width = 10240; c->hc_count = 4; c->hc_rank = 320;
+    c->q_heads = 16; c->kv_heads = 2; c->head_dim = 256;
+    c->dn_conv_dim = 8192; c->dn_vheads = 32; c->dn_vdim = 128;
+    c->idx_ratio = 4; c->idx_budget = 2048; c->idx_qheads = 4; c->idx_dim = 128;
+    c->ngram_heads = 16; c->ngram_head_dim = 160;
+    const size_t small = q38cc_expert_space(c, 256, 2048);
+    const size_t large = q38cc_expert_space(c, 256, 4096);
+    const size_t delta = large - small + q38cc_group_extra(c, 4096);
+    tk(q38cc_workspace_group(c, 0, 0) == 2048 &&
+       q38cc_workspace_group(c, delta - 1, 0) == 3072 &&
+       q38cc_workspace_group(c, delta, large) == 4096 &&
+       q38cc_workspace_group(c, delta, large + 1) == 2048,
+       "a compact group grows only when both the workspace and the row buffers fit");
+    m.kv_cap = ch.cap = 65664;
+    ch.compact_pool = ch.kpg = ch.dm_on = 1;
+    ch.kq_layer = ch.kc_layer = -1;
+    CcBuf *oldk = ch.kq_rk = fcc_buf(4096, CC_DEV), *oldv = ch.kq_rv = fcc_buf(4096, CC_DEV);
+    fake_chain_table.size = sizeof fake_chain_table;
+    fake_chain_table.slice = t_workspace_refuse;
+    t_workspace_slices = 0;
+    q38cc_paged_workspace(&ch, &m, 256, ch.cap);
+    tk(t_workspace_slices == 9 && !ch.paged_work && !ch.dm_hid && !ch.q && ch.kq_rk == oldk &&
+       ch.kq_rv == oldv && fake_chain_dev_bytes == start + 8192,
+       "slice allocation failure keeps both KV buffers and releases every new allocation");
+    fake_chain_table.slice = fcc_slice;
+    ch.kc_layer = 0;
+    q38cc_paged_workspace(&ch, &m, 256, ch.cap);
+    tk(!ch.paged_work && ch.kq_rk == oldk, "never replace a live attention cache");
+    ch.kc_layer = -1;
+    q38cc_paged_workspace(&ch, &m, 256, ch.cap);
+    tk(ch.paged_work == 4096 && fake_chain_dev_bytes == start + large &&
+       ch.dm_hid->d == ch.hn->d && ch.hn->d == ch.q->d && ch.q->d == ch.qkv->d && ch.qkv->d == ch.keys->d &&
+       ch.kq_rk->d >= ch.qsc->d + ch.qsc->bytes / 4 && ch.kq_rk->d >= ch.embd->d + ch.embd->bytes / 4 &&
+       ch.kq_rv->d >= ch.kq_rk->d + ch.kq_rk->bytes / 4,
+       "disjoint dense phases share storage while both KV views stay outside the dense slices");
+    CcBuf *views[] = {ch.hn, ch.low, ch.mix, ch.q, ch.k, ch.v, ch.ip, ch.ctx, ch.sel, ch.qsc,
+                      ch.qkv, ch.z, ch.ab, ch.cv, ch.dny, ch.keys, ch.val, ch.gated, ch.normv,
+                      ch.gseg, ch.nseg, ch.embd, ch.kq_rk, ch.kq_rv};
+    for (size_t i = 0; i < sizeof views / sizeof views[0]; i++) fcc_free(views[i]);
+    fcc_free(ch.dm_hid);
+    tk(fake_chain_dev_bytes == start, "the owner and its views give back the original budget");
+    fake_chain_table = saved;
+}
+
+static void t_compact_swaps(void) {
+    const size_t stride = 1510400;
+    const double reserve = 4u << 20;
+    tk(!q38cc_compact_spares(0, 1.e9, 55.) && !q38cc_compact_spares(stride, -1., 55.) &&
+       !q38cc_compact_spares(stride, reserve + stride - 1, 55.),
+       "no compact exchanges without enough uncommitted host memory");
+    tk(q38cc_compact_spares(stride, reserve + 9 * stride, 0.) == 9 &&
+       q38cc_compact_spares(stride, reserve + 10 * stride - 1, 55.) == 9 &&
+       q38cc_compact_spares(stride, reserve + 43 * stride - 1, 55.) == 42 &&
+       q38cc_compact_spares(stride, 1.e9, 55.) == Q38CC_UP_BATCH,
+       "compact transfers round down to whole slots and stop at one batch");
+    tk(q38cc_compact_spares(stride, 1.e9, 0.) == Q38CC_COMPACT_SPARES &&
+       q38cc_compact_spares(stride, 1.e9, 18.99) == Q38CC_COMPACT_SPARES &&
+       q38cc_compact_spares(stride, 1.e9, NAN) == Q38CC_COMPACT_SPARES &&
+       q38cc_compact_spares(stride, 1.e9, INFINITY) == Q38CC_COMPACT_SPARES &&
+       q38cc_compact_spares(4 * stride, 1.e9, 45.) == Q38CC_COMPACT_SPARES,
+       "preserve the original compact queue for uncertain or slow transfers");
+    tk(q38cc_compact_spares(stride, 1.e9, 30.) == 39 &&
+       q38cc_compact_spares(2 * stride, 1.e9, 48.) == 31 &&
+       q38cc_compact_spares(stride, 1.e9, 48.) == 63 &&
+       q38_cuda_pool_rate(NULL, NULL, 1) == 0.,
+       "compute the transfer window from the actual expert size and measured link");
+
+    Q38CChain ch = {0};
+    Cfg c = {0};
+    c.layers = 3; c.experts = 4; c.topk = 4;
+    /* Two rows per layer, only row zero is the current decode step. */
+    const int routes[] = {0, 1, 2, 3,  3, 3, 3, 3,
+                          0, 1, 2, 3,  1, 1, 1, 1,
+                          2, 0, -1, 4, 3, 3, 3, 3};
+    uint8_t ran[] = {1, 0, 1};
+    uint8_t res[] = {2, 2, 1, 3,  2, 2, 2, 2,  2, 2, 2, 2};
+    uint32_t heat[] = {4, 1, 10, 11,  40, 40, 40, 40,  4, 0, 8, 60};
+    ch.rows = 2; ch.dm_ran = ran; ch.dm_res = res; ch.heat = heat;
+    Q38CCHot hot[Q38CC_COMPACT_ROUTES];
+    int n = q38cc_rank_swaps(&ch, &c, routes, hot);
+    tk(n == 3 && hot[0].i == 2 && hot[0].e == 2 && hot[0].n == 8 &&
+       hot[1].i == 0 && hot[1].e == 0 && hot[2].i == 2 && hot[2].e == 0,
+       "rank only repeated pooled routes from active layers, breaking ties by layer");
+    ran[0] = ran[2] = 0;
+    tk(q38cc_rank_swaps(&ch, &c, routes, hot) == 0, "an empty step schedules no compact exchanges");
+    c.layers = Q38CC_COMPACT_ROUTES / c.topk + 1;
+    tk(q38cc_rank_swaps(&ch, &c, NULL, hot) < 0, "a larger route set falls back before reading any ids");
+    int32_t owner[] = {0, 1, 2, 3}, places[] = {-1, -1, -1, -1};
+    uint8_t busy[4] = {0};
+    uint32_t scores[] = {8, 8, 8, 8}, priors[] = {4, 4, 4, 4}, *stats[] = {priors};
+    ch.owner = owner; ch.pool_of = places; ch.busy = busy;
+    ch.heat = scores; ch.promo_swap = 1; ch.rng = 123;
+    const int first = q38cc_draw_slot(&ch, 0, 4, 0, 4, stats);
+    const int other = (first + 1) % 4;
+    scores[other] = 2; ch.rng = 123;
+    tk(first >= 0 && q38cc_draw_slot(&ch, 0, 4, 1, 4, stats) == other,
+       "compact decoding compares the sampled slots past the first eligible resident");
+    scores[other] = 8; priors[other] = 1; ch.rng = 123;
+    tk(q38cc_draw_slot(&ch, 0, 4, 1, 4, stats) == other,
+       "equally frequent residents keep the stronger prior");
+    busy[other] = 1; places[first] = 1;
+    const int eligible = q38cc_draw_slot(&ch, 0, 4, 1, 4, NULL);
+    tk(eligible >= 0 && eligible != other && eligible != first,
+       "a pending copy and a mirror never become compact victims");
+    owner[eligible] = -1;
+    tk(q38cc_draw_slot(&ch, 0, 4, 1, 4, NULL) == eligible,
+       "an already free slot wins over a sample of occupied slots");
+    memset(busy, 1, sizeof busy);
+    tk(q38cc_draw_slot(&ch, 0, 4, 1, 4, NULL) == -1 && q38cc_draw_slot(&ch, 0, 0, 1, 4, NULL) == -1,
+       "no candidate when every slot is pending or the class is empty");
+}
+
+static int t_profile_capability(int device) { return device == 1 ? 89 : 75; }
+static void t_profile_selection(void) {
+    const ColiCudaChainOps saved = fake_chain_table;
+    const int chain = g_cuda_chain, gguf = g_q38_gguf;
+    Q38CChain paged = {0};
+    Model m = {0};
+    m.c.layers = 48; m.c.hc_count = 4; m.c.hidden = 2560; m.c.inter = 640;
+    m.c.topk = 10; m.c.experts = 512;
+    fake_chain_table.size = sizeof fake_chain_table;
+    fake_chain_table.device_capability = t_profile_capability;
+    g_cuda_chain = g_q38_gguf = 1;
+    tk(!q38_cuda_history_auto(&m), "no CUDA history for a missing chain");
+    m.cchain = &paged;
+    paged.ok = paged.kpg = 1;
+    tk(!q38_cuda_history_auto(&m), "the profile requires a supported device");
+    paged.dev = 1;
+    tk(q38_cuda_history_auto(&m), "a compatible paged chain shares the CUDA expert profile");
+    paged.failed = 1;
+    tk(!q38_cuda_history_auto(&m), "a failed paged chain retains the ordinary history");
+    paged.failed = paged.kpg = 0;
+    tk(!q38_cuda_history_auto(&m), "the nonpaged general chain keeps the ordinary history");
+    paged.kpg = 1; m.c.qwen4_moe = 1;
+    tk(!q38_cuda_history_auto(&m), "Qwen4 cannot inherit a Flash-Next prior");
+    m.c.qwen4_moe = 0; m.c.topk = 8;
+    tk(!q38_cuda_history_auto(&m), "a different expert geometry keeps the ordinary history");
+    m.c.topk = 10; g_q38_gguf = 0;
+    tk(!q38_cuda_history_auto(&m), "non-GGUF weights keep their existing initialization");
+    fake_chain_table = saved;
+    g_cuda_chain = chain; g_q38_gguf = gguf;
+}
+
+/* A prompt still contributes to the hit map and pool statistics even when
+ * only decode updates the history used to place experts at the next start.
+ * Use a new process per setting. The chain reads Q38_HIST_PROMPT once. */
+enum { HIST_LAYER, HIST_FRAME, HIST_DECODE };
+static void t_history_rows(int flash, int n, int grouped, int include_prompt, int kind) {
+    enum { E = 512, K = 10 };
+    const int decode = kind == HIST_DECODE;
+    Model m = {0};
+    m.cuda_prompt = !decode;
+    uint8_t attn = 0, ran = 1, res[E], hits[E] = {0}, step[E] = {0}, *ehit[] = {hits};
+    uint32_t expected[E] = {0};
+    unsigned routes = 0, pool = 0, misses = 0;
+    m.c.layers = 1; m.c.experts = E; m.c.topk = K; m.c.is_attn = &attn;
+    m.ehit = ehit; m.estep = step;
+    rt_init("qwen38", 1, E);
+    uint32_t *counts = rt_counts(0);
+    CcBuf *buf = cc_buf((size_t)n * K * sizeof(int), CC_DOWN);
+    int *ids = buf ? (int *)cc_ptr(buf) : NULL;
+    if (!ids || !counts) {
+        tk(0, "allocate the route history fixture");
+        if (buf) cc_free(buf);
+        rt_destroy();
+        return;
+    }
+    for (int e = 0; e < E; e++) {
+        res[e] = e % 3;
+        counts[e] = 17 + e;
+    }
+    for (int j = 0; j < n*K; j++) {
+        const int e = ids[j] = j % 19 == 18 ? -1 : (j * 17) % E;
+        if (e < 0) continue;
+        expected[e]++;
+        routes++;
+        pool += res[e] == 2;
+        misses += res[e] == 0;
+    }
+
+    int books = 0;
+#ifdef Q38FX_DM_ROWS
+    if (flash) {
+        Q38FlashChain ch = {0};
+        ch.own = ch.q38_auto = 1;
+        ch.rows = n; ch.dm_res = res; ch.dm_ran = &ran; ch.dm_idsd = buf;
+        ch.slru.decode = decode;
+        setenv("COLI_CUDA_Q38_COUNT_ROWS", n == 128 && !grouped ? "0" : "1", 1);
+        tk(q38fx_count_prompt(&ch, &m.c, n) == grouped, "expected Flash counting path");
+        if (kind != HIST_LAYER) q38fx_dm_books(&ch, &m, n, 0);
+        else {
+            int last = 0;
+            q38fx_lm_retire(&ch, &m, 0, ids, n, &last);
+            tk(last == n, "retire all prompt rows");
+        }
+        books = ch.routes == routes && ch.pool_reads == pool && ch.host_misses == misses;
+    } else
+#endif
+    {
+        Q38CChain ch = {0};
+        ch.own = 1; ch.rows = n; ch.dm_res = res; ch.dm_ran = &ran;
+        ch.dm_idsd = ch.lm_bkd = buf;
+        if (kind != HIST_LAYER) q38cc_dm_books(&ch, &m, n, 0);
+        else q38cc_lm_books_after(&ch, &m, 0, 0, 0, n, n);
+        books = ch.routes == routes && ch.pool_reads == pool && ch.host_misses == misses;
+    }
+    unsigned added = 0;
+    int exact = 1;
+    for (int e = 0; e < E; e++) {
+        const uint32_t want = decode || include_prompt ? expected[e] : 0;
+        added += counts[e] - (17u + e);
+        exact &= counts[e] == 17u + e + want;
+        books &= hits[e] == !!expected[e] && step[e] == !!expected[e];
+    }
+    printf(" %s %s rows=%d grouped=%d counted=%u expected=%u\n",
+           flash ? "Flash" : "general", decode ? "decode" : kind == HIST_FRAME ? "frame" : "prompt",
+           n, grouped, added, decode || include_prompt ? routes : 0);
+    tk(books, "hit map, step map, routes, pool reads and misses");
+    tk(exact, "persistent counts for every expert");
+    cc_free(buf);
+    rt_destroy();
+}
+
+/* A hybrid layer still emits the route trace for both kinds of input. */
+static void t_history_host(int include) {
+    Model m = {0};
+    const int ids[] = {7, 42};
+    const float gates[] = {0.25f, 0.75f};
+    rt_init("qwen38", 1, 512);
+    uint32_t *counts = rt_counts(0);
+    rt_fp = tmpfile();
+    if (!counts || !rt_fp) {
+        tk(0, "allocate hybrid route fixture");
+        rt_destroy();
+        return;
+    }
+    m.cuda_prompt = 1;
+    q38_route(&m, 0, 0, ids, gates, 2);
+    m.cuda_prompt = 0;
+    q38_route(&m, 0, 1, ids, gates, 2);
+    tk(counts[7] == 1u + include && counts[42] == 1u + include, "hybrid layer saves only requested routes");
+    rewind(rt_fp);
+    char line[128];
+    int n = 0;
+    while (fgets(line, sizeof line, rt_fp)) n++;
+    tk(n == 2, "prompt and decode still reach the route trace");
+    rt_destroy();
+}
+
+static int t_history(const char *setting) {
+    if (!strcmp(setting, "default")) unsetenv("Q38_HIST_PROMPT");
+    else if (!strcmp(setting, "0") || !strcmp(setting, "1")) setenv("Q38_HIST_PROMPT", setting, 1);
+    else return 2;
+    unsetenv("ROUTE_TRACE");
+    fake_chain_table.size = sizeof fake_chain_table;
+    fcc_init(0);
+    const int include = !strcmp(setting, "1");
+    t_history_host(include);
+    for (int flash = 0; flash <= 1; flash++) {
+#ifndef Q38FX_DM_ROWS
+        if (flash) continue;
+#endif
+        for (int kind = HIST_LAYER; kind <= HIST_FRAME; kind++) {
+            t_history_rows(flash, 127, 0, include, kind);
+            t_history_rows(flash, 128, 0, include, kind);
+            if (flash) t_history_rows(flash, 128, 1, include, kind);
+        }
+        t_history_rows(flash, 1, 0, include, HIST_FRAME);
+        t_history_rows(flash, 1, 0, include, HIST_DECODE);
+        t_history_rows(flash, 4, 0, include, HIST_DECODE);
+    }
+    return t_fails != 0;
+}
+
+/* Shared memory alone is not enough for the late expert path. */
+static void t_late_ats(void) {
+    Q38CChain ch = {0};
+    const int gguf = g_q38_gguf, integrated = fake_integrated, ats = fake_ats;
+    unsetenv("COLI_CUDA_CHAIN_LATE");
+    ch.dm_fmt = 100 + GQ_Q8_0;
+    g_q38_gguf = 1;
+    fake_integrated = 1; fake_ats = 0;
+    tk(!q38cc_late_want(&ch), "integrated device without ATS keeps the ordinary path");
+    fake_ats = 1;
+    tk(q38cc_late_want(&ch), "integrated device with ATS accepts late GGUF experts");
+    fake_integrated = 0;
+    tk(!q38cc_late_want(&ch), "a discrete device stays off the late path");
+    fake_integrated = 1; g_q38_gguf = 0;
+    tk(!q38cc_late_want(&ch), "weights outside a GGUF stay off the late path");
+    g_q38_gguf = 1; ch.dm_fmt = 4;
+    tk(!q38cc_late_want(&ch), "a native int4 sidecar stays off the late path");
+    g_q38_gguf = gguf; fake_integrated = integrated; fake_ats = ats;
+}
+
 /* With orthogonal keys and queries, sign(0) leaves the gate at sigmoid(0).
  * The other streams exercise both signs below the magnitude floor. */
 static void t_ple_gate(void) {
@@ -629,7 +1041,14 @@ static void t_ple_gate(void) {
     fcc_shutdown();
 }
 
-int main(void) {
+int main(int nargs, char **args) {
+    if (nargs == 3 && !strcmp(args[1], "--history")) return t_history(args[2]);
+    if (nargs != 1) return 2;
+    t_late_ats();
+    t_paged_workspace();
+    t_paged_hc_pair();
+    t_compact_swaps();
+    t_profile_selection();
     t_ple_gate();
     t_df_policy();
     t_df_capture();
@@ -667,6 +1086,7 @@ int main(void) {
 
     printf(" the chain on the fake card\n");
     setenv("COLI_CUDA_CHAIN", "1", 1);
+    t_flash_plan();
     t_forward_captures();
     t_mrope();
     fake_chain_frames = 0; fake_chain_fail_at = 0;
@@ -827,6 +1247,16 @@ int main(void) {
         for (int q = 0; q < NS; q++) { pos[q] = cnt[ex[q]]++; memcpy(xg + (size_t)pos[q] * H, xp[q], H * sizeof(float)); }
         gq_act ax[NE], ah[NE]; memset(ax, 0, sizeof ax); memset(ah, 0, sizeof ah);
         int ok2 = pool && q38cc_pool_groups(gg, o, ng, xg, H, I, tg, tu, td, gu, hh, dn2, ax, ah);
+        if (mixed && ok1 && ok2) {
+            /* The up rows end before the down matrix. A reader using
+             * the gate pitch must not be able to consume the padding. */
+            const size_t ub = (size_t)gq_row_bytes(tu, H) * I;
+            for (int e = 0; e < NE; ++e) memset(pool + e * st + pg + ub, 0xff, pg - ub);
+            float *again = falloc(NS * H);
+            tk(q38fx_pool_pairs(gp, xp, NS, H, I, tg, tu, td, gu, hh, again) &&
+               !memcmp(again, dn1, NS * H * sizeof(float)), "mixed up pitch independent of slot padding in both CUDA schedules");
+            free(again);
+        }
         int same = 1; double worst = 0;
         for (int q = 0; q < NS; q++) {
             double n2 = 0, d2 = 0;
@@ -1145,6 +1575,134 @@ int main(void) {
     }
 
     plan_table();
+    printf(" Lotto 1: ws_arena, dn_arena, lazy KV16 sync, pool r16 read, round-robin hysteresis & fused settle\n");
+    {
+        const size_t sz0 = fake_chain_table.size;
+        fake_chain_table.size = sizeof fake_chain_table;
+        fcc_init(0);
+        /* 1. ws_arena uses strictly less CC_DEV memory than disjoint buffers */
+        Model wm; memset(&wm, 0, sizeof wm);
+        uint8_t watt[2] = {1, 0};
+        wm.c.layers = 2; wm.c.is_attn = watt; wm.c.hidden = 64; wm.c.hc_count = 4; wm.c.hc_width = 256; wm.c.hc_rank = 16;
+        wm.c.q_heads = 4; wm.c.kv_heads = 2; wm.c.head_dim = 16; wm.c.rotary_dim = 8;
+        wm.c.idx_qheads = 2; wm.c.idx_kheads = 1; wm.c.idx_dim = 16; wm.c.idx_budget = 16; wm.c.idx_ratio = 4;
+        wm.c.dn_vheads = 4; wm.c.dn_kheads = 2; wm.c.dn_kdim = 16; wm.c.dn_vdim = 16; wm.c.dn_conv_dim = 128; wm.c.dn_convk = 4;
+        wm.c.experts = 8; wm.c.topk = 2; wm.c.inter = 32; wm.c.shared_inter = 32; wm.c.vocab = 64;
+        wm.c.ple_layer = 0; wm.c.ple_convk = 3; wm.c.ngram_size = 2; wm.c.ngram_heads = 2; wm.c.ngram_head_dim = 16;
+        wm.kv_cap = 64;
+        size_t b_before = fake_chain_dev_bytes;
+        setenv("COLI_CUDA_CHAIN_WS_ARENA", "0", 1);
+        Q38FlashChain c_plain; memset(&c_plain, 0, sizeof c_plain); c_plain.rows = 32; c_plain.n_attn = 1;
+        int ok_plain = q38fx_bufs(&c_plain, &wm, 32);
+        size_t used_plain = fake_chain_dev_bytes - b_before;
+        unsetenv("COLI_CUDA_CHAIN_WS_ARENA");
+        size_t b_mid = fake_chain_dev_bytes;
+        Q38FlashChain c_ar; memset(&c_ar, 0, sizeof c_ar); c_ar.rows = 32; c_ar.n_attn = 1;
+        int ok_ar = q38fx_bufs(&c_ar, &wm, 32);
+        size_t used_ar = fake_chain_dev_bytes - b_mid;
+        tk(ok_plain && ok_ar && used_ar < used_plain && c_ar.ws_arena != NULL, "ws_arena overlaps sub-layer scratch in fewer CC_DEV bytes");
+        /* verify scratch with rows < ch->rows preserves ch->ab stride */
+        int ok_sub = q38fx_scratch(&c_ar, &wm, 3);
+        tk(ok_sub && cc_bytes(c_ar.ab) >= (size_t)c_ar.rows * 2 * (size_t)wm.c.dn_vheads * 4, "q38fx_scratch keeps ch->rows stride on smaller steps");
+
+        /* 2. dn_arena contiguous slot + zero-leak OOM */
+        CcBuf *rec_s[2] = {0}, *ring_s[2] = {0}, *dn_ar = NULL;
+        int ok_dn = q38fx_dn_slot_alloc(&dn_ar, rec_s, ring_s, &wm.c);
+        tk(ok_dn && dn_ar != NULL && rec_s[1] != NULL && ring_s[1] != NULL && rec_s[0] == NULL, "dn_arena slices DeltaNet layers into one allocation");
+        cc_free(rec_s[1]); cc_free(ring_s[1]); cc_free(dn_ar);
+
+        /* 3. lazy KV16 sync round-trip */
+        Q38FlashChain c_kv; memset(&c_kv, 0, sizeof c_kv);
+        c_kv.ok = 1; c_kv.kvh = 0; c_kv.cap = 16;
+        CcBuf *kc_a[3] = {cc_buf(2 * 16 * 16 * 4, CC_DEV), NULL, NULL};
+        CcBuf *vc_a[3] = {cc_buf(2 * 16 * 16 * 4, CC_DEV), NULL, NULL};
+        CcBuf *ik_a[3] = {cc_buf(16 * 16 * 4, CC_DEV), NULL, NULL};
+        int kvv_a[3] = {4, 0, 0}, pkv_a[3] = {1, 0, 0}, khs_a[3] = {0, 0, 0};
+        c_kv.kc = kc_a; c_kv.vc = vc_a; c_kv.ik = ik_a; c_kv.kv_valid = kvv_a; c_kv.pk_valid = pkv_a; c_kv.kv_host_synced = khs_a;
+        wm.kv_cap = 16; wm.max_t = 16; int saved_kv16 = g_q38_kv16; g_q38_kv16 = 1; wm.flash_chain = &c_kv;
+        wm.K = calloc(3, sizeof(float *)); wm.V = calloc(3, sizeof(float *)); wm.IK = (float **)calloc(3, sizeof(float *));
+        wm.K[0] = calloc(2 * 16 * 16, sizeof(uint16_t)); wm.V[0] = calloc(2 * 16 * 16, sizeof(uint16_t));
+        wm.IK[0] = (float *)calloc(16 * 16, sizeof(float));
+        kc_a[0]->d[0] = 1.5f; vc_a[0]->d[0] = -2.25f; ik_a[0]->d[0] = 3.75f;
+        tk(q38_cuda_ps_ready(&wm, 4), "prefix save synchronizes the active Flash chain");
+        tk(khs_a[0] == 4 && kv16_to(((uint16_t *)wm.K[0])[0]) == 1.5f && kv16_to(((uint16_t *)wm.V[0])[0]) == -2.25f && wm.IK[0][0] == 3.75f,
+           "q38fx_sync_kv unpacks/packs lazy mirrors into host FP16 K/V and FP32 IK");
+        free(wm.K[0]); free(wm.V[0]); free(wm.IK[0]); free(wm.K); free(wm.V); free(wm.IK); g_q38_kv16 = saved_kv16;
+        cc_free(kc_a[0]); cc_free(vc_a[0]); cc_free(ik_a[0]);
+
+        /* 4. q38fx_pool_expert_raw + round-robin promote_pick with PROMOTE_MIN=2 & fused settle */
+        enum { PL = 4, PE = 4, PH = 64, PI = 64 };
+        Model pm; memset(&pm, 0, sizeof pm);
+        pm.c.layers = PL; pm.c.experts = PE; pm.c.hidden = PH; pm.c.inter = PI; pm.c.topk = 2;
+        int pgtg[PL], pgtd[PL];
+        for (int i = 0; i < PL; i++) pgtg[i] = pgtd[i] = GQ_Q8_0;
+        const int on0 = G.on, nl0 = G.nl, wf0 = G.wfmt; int *gtg0 = G_gtg, *gtd0 = G_gtd;
+        G.on = 1; G.nl = PL; G.wfmt = QT_GGUF; G_gtg = pgtg; G_gtd = pgtd;
+        Q38FlashChain pc; memset(&pc, 0, sizeof pc); pm.flash_chain = &pc;
+        int64_t gb = 0, db = 0;
+        (void)q38fx_pool_types(&pm, 0, &gb, &db);
+        const size_t pst = 2 * Q38FX_PAD(gb) + Q38FX_PAD(db);
+        CcBuf *pbuf[1] = {cc_buf((size_t)PL * PE * pst, CC_DOWN)};
+        memset(cc_ptr(pbuf[0]), 0x5a, (size_t)PL * PE * pst);
+        pc.pool_buf = pbuf; pc.pool_nb = 1; pc.pool_per = PL * PE; pc.pool_stride = pst; pc.pool_n = PL * PE;
+        pc.pool_of = (int32_t *)malloc((size_t)PL * PE * sizeof(int32_t));
+        for (int j = 0; j < PL * PE; j++) pc.pool_of[j] = j;
+        const uint8_t *raw_u = q38fx_pool_expert_raw(&pm, 2, 1, 1, gb, db);
+        tk(raw_u == (const uint8_t *)q38fx_pool_hptr(&pc, 2 * PE + 1) + Q38FX_PAD(gb), "q38fx_pool_expert_raw locates expert matrix in pool_buf");
+
+        /* round-robin & hysteresis: 4 residents (1 per layer, heat=0), candidates at heat=1 rejected under PROMOTE_MIN=2,
+         * candidates at heat=2 promoted across rotating layers */
+        pc.own = 1; pc.promo_rate = 1; pc.promo_hits = 0; pc.rows = 1; pc.rng = 12345u;
+        pc.ar_n = PL; pc.ar_slot = pst; pc.ar_off_u = Q38FX_PAD(gb); pc.ar_off_d = 2 * Q38FX_PAD(gb);
+        CcBuf *vram_ar = cc_buf((size_t)PL * pst, CC_DEV);
+        pc.ar_base = (char *)cc_ptr(vram_ar);
+        pc.vslot = (int32_t *)malloc((size_t)PL * PE * sizeof(int32_t));
+        pc.owner = (int32_t *)malloc((size_t)PL * sizeof(int32_t));
+        pc.busy = (uint8_t *)calloc(PL, 1);
+        pc.heat = (uint32_t *)calloc((size_t)PL * PE, sizeof(uint32_t));
+        pc.chg = (int32_t *)malloc((size_t)PL * PE * sizeof(int32_t));
+        pc.dm_host = (CcExpert *)calloc((size_t)PL * PE, sizeof(CcExpert));
+        pc.dm_res = (uint8_t *)calloc((size_t)PL * PE, 1);
+        pc.dm_ran = (uint8_t *)calloc(PL, 1);
+        pc.dm_idsd = cc_buf((size_t)PL * 2 * 4, CC_DOWN);
+        pc.dm_tab = cc_buf((size_t)PL * PE * sizeof(CcExpert), CC_DEV);
+        pc.dm_tabu = cc_buf((size_t)PL * PE * sizeof(CcExpert), CC_UP);
+        for (int i = 0; i < PL; i++) {
+            pc.dm_ran[i] = 1;
+            for (int e = 0; e < PE; e++) { pc.vslot[i * PE + e] = e == 0 ? i : -1; pc.dm_res[i * PE + e] = e == 0 ? 1 : 2; }
+            pc.owner[i] = i * PE + 0;
+            int *ids = (int *)cc_ptr(pc.dm_idsd) + i * 2;
+            ids[0] = 1; ids[1] = 2;
+            pc.heat[i * PE + 1] = 1;   /* 1 < PROMOTE_MIN(2): must not evict */
+        }
+        unsetenv("COLI_CUDA_CHAIN_PROMOTE_MIN");
+        unsetenv("COLI_CUDA_CHAIN_PROMOTE_DEC");
+        pc.routes = 10; pc.pool_reads = 1;   /* 90 % hit rate (>= 80 % warm window): hysteresis PROMOTE_MIN=2 engages! */
+        q38fx_promote_pick(&pc, &pm, 1);
+        tk(pc.promos == 0 && pc.promo_cursor == 1, "warm window (>=80% hit): PROMOTE_MIN=2 blocks single-hit eviction while advancing round-robin cursor");
+        for (int i = 0; i < PL; i++) pc.heat[i * PE + 1] = 2;   /* 2 >= 0 + 2: eligible; cursor=1 picks layer 1 first! */
+        pc.routes += 10; pc.pool_reads += 1;
+        q38fx_promote_pick(&pc, &pm, 1);
+        tk(pc.promos == 1 && pc.pend && pc.pend[0].k == 1 * PE + 1 && pc.promo_cursor == 2,
+           "round-robin cursor promotes layer 1 instead of starving behind layer 0");
+        int frames0 = fake_chain_frames;
+        int st_ok = q38fx_promote_settle(&pc, &pm, 1);
+        tk(st_ok && pc.settle_pend == 1 && fake_chain_frames == frames0, "SETTLE_FUSED queues table update without an extra synchronous submit");
+        int fb_ok = q38fx_frame_begin(&pc) && cc_submit(1);
+        tk(fb_ok && pc.settle_pend == 0 && pc.nchg == 0 && fake_chain_frames == frames0 + 1, "q38fx_frame_begin flushes settled entries inside the main frame");
+
+        /* 5. POOL_READ=1 decoupled from prefill */
+        pc.pool_cpu = 1; pc.pd_mode = 2; pc.pd_now = 1; pc.pc_prompt = 1; pc.dm_tabd = pc.dm_tab;
+        tk(q38fx_pc_step(&pc, 1) == 0, "POOL_READ=1 decode step stays on GPU bus");
+        pc.pd_now = 0;
+        tk(q38fx_pc_step(&pc, 64) == 1, "POOL_READ=1 prefill chunk keeps pool_cpu when POOL_READ_PREFILL=0");
+
+        free(pc.pool_of); free(pc.vslot); free(pc.owner); free(pc.busy); free(pc.heat); free(pc.chg);
+        free(pc.dm_host); free(pc.dm_res); free(pc.dm_ran); free(pc.pend);
+        cc_free(pc.dm_idsd); cc_free(pc.dm_tab); cc_free(pc.dm_tabu); cc_free(vram_ar); cc_free(pbuf[0]);
+        G.on = on0; G.nl = nl0; G.wfmt = wf0; G_gtg = gtg0; G_gtd = gtd0;
+        fake_chain_table.size = sz0;
+    }
 
     if (t_fails) { printf("test_qwen38_cuda_chain: %d failure(s)\n", t_fails); return 1; }
     printf("OK test_qwen38_cuda_chain: Qwen3.8's chain on the card gives the oracle's tokens\n");

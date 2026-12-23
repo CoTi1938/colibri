@@ -24,6 +24,17 @@ class PartialPromotions(unittest.TestCase):
         partial = tail.index("ch->promo_partial = 1")
         self.assertLess(keep.start(), partial, "the partial pool's promotions come before the branch that keeps the card's set")
 
+    def test_flash_pool_with_every_left_expert_keeps_the_cards_set(self):
+        SRC = (Path(__file__).resolve().parent.parent / "qwen38_flash_cuda.h").read_text(encoding="utf-8")
+        # A full pool can initialize placement data in the same branch.
+        full = re.search(r"if \(ch->pool_n == all && full\)\s*\{?\s*q38fx_promote_init\(ch, m\);", SRC)
+        self.assertIsNotNone(full, "the full pool must enable promotions")
+        tail = SRC[full.end():SRC.index("\n}", full.end())]
+        keep = re.search(r"else if \([^\n]*ch->pool_n >= left\)\n\s*fprintf\(stderr, \"\[chain\] qwen38: the host pool holds every expert the card leaves", tail)
+        self.assertIsNotNone(keep, "no branch keeps the card's set where the pool holds every expert it leaves")
+        partial = tail.index("ch->promo_partial = 1")
+        self.assertLess(keep.start(), partial, "the partial pool's promotions come before the branch that keeps the card's set")
+
 
 if __name__ == "__main__":
     unittest.main()

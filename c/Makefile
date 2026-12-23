@@ -601,7 +601,7 @@ TEST_EXCLUDE = test_uring test_deepseek_v4 test_v4_ownership test_v4_serve_frami
 	test_segment_adapters_registration test_segment_adapters_real test_olmoe_segment_real \
 	test_edge_adapters_registration test_edge_adapters_real \
 	test_xdna_execution test_xdna_failure \
-	test_gsgemv_sse41 test_qgemv_sse41 test_olmoe_dot_i8_16_sse41 test_st_f16_bf16_simd_sse41 test_qwen38_tier_engine test_qwen38_fp8_scale_layout test_qwen38_dn_gpu test_qwen38_cuda_chain \
+	test_gsgemv_sse41 test_qgemv_sse41 test_olmoe_dot_i8_16_sse41 test_st_f16_bf16_simd_sse41 test_qwen38_tier_engine test_qwen38_fp8_scale_layout test_qwen38_dn_gpu test_qwen38_cuda_chain test_l7_slru_d2d \
 	test_e8x4g64_loader test_qwenimage_vae test_qwenimage_vision test_vk_tier \
 	test_i4_grouped_sse41 test_i4_grouped_sse41_o1 test_i4_grouped_sse41_no_contract test_idot_ssse3 test_int_kernel_exact_ssse3 \
 	test_ggml_quants test_gguf_c test_gq_dot
@@ -2098,13 +2098,17 @@ qwen38-ple-prefetch-check: qwen38-tiny-generate qwen38$(EXE)
 # Q38_TRUNK_MIN_KB=0 puts every dense matrix of the fixture (all under the
 # default 1 MiB threshold) on the int8 trunk with integer dot products, the
 # path the released checkpoint takes; 1024 leaves them BF16.
-qwen38-tiny-check: qwen38-tiny-generate qwen38$(EXE)
+qwen38-tiny-check: qwen38-tiny-generate qwen38$(EXE) qwen38-history-files-check
 	@for trunk in 1024 0; do for batch in 0 1; do for bf16 in 0 1; do for cap in 1 4; do \
 		Q38_TRUNK_MIN_KB=$$trunk Q38_PREFILL_BATCH=$$batch Q38_NATIVE_BF16=$$bf16 OMP_NUM_THREADS=2 SNAP=./qwen38_tiny ./qwen38$(EXE) $$cap 8 ./qwen38_tiny/ref.json || exit $$?; \
 	done; \
 	done; \
 	done; \
 	done
+
+.PHONY: qwen38-history-files-check
+qwen38-history-files-check: qwen38-tiny-generate qwen38$(EXE)
+	$(PYTHON) tests/qwen38_history.py
 
 # Same oracle with the routed experts as the release ships them: e4m3 bytes
 # plus BF16 128x128 block scales, gate/up and down in separate shards. The
@@ -2147,8 +2151,18 @@ qwen38-fp8-scale-layout-check: qwen38-tiny-fp8-generate qwen38$(EXE) tests/test_
 qwen38-dn-gpu-check: qwen38-tiny-fp8-generate tests/test_qwen38_dn_gpu$(EXE)
 	./tests/test_qwen38_dn_gpu$(EXE)
 
-qwen38-cuda-chain-check: qwen38-tiny-fp8-generate qwen38-tiny-fp8-mtp-generate tests/test_qwen38_cuda_chain$(EXE)
+# The history switch is cached for the lifetime of a process.
+.PHONY: qwen38-history-check
+qwen38-history-check: tests/test_qwen38_cuda_chain$(EXE)
+	@rc=0; for setting in default 0 1; do \
+		echo "Q38_HIST_PROMPT=$$setting"; \
+		./tests/test_qwen38_cuda_chain$(EXE) --history $$setting || rc=1; \
+	done; exit $$rc
+
+qwen38-cuda-chain-check: qwen38-tiny-fp8-generate qwen38-tiny-fp8-mtp-generate tests/test_qwen38_cuda_chain$(EXE) qwen38-history-check
 	./tests/test_qwen38_cuda_chain$(EXE)
+	$(MAKE) tests/test_l7_slru_d2d$(EXE)
+	./tests/test_l7_slru_d2d$(EXE)
 
 qwen38-tiny-fp8-mtp-generate:
 	$(PYTHON) tools/make_qwen38_tiny.py --out ./qwen38_tiny_fp8_mtp --fp8-experts --mtp
@@ -4019,6 +4033,10 @@ tests/test_q38_ple_pack$(EXE): tests/test_q38_ple_pack.c
 	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
 tests/test_q38_pool$(EXE): tests/test_q38_pool.c
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
+
+# Lotto 7 policy/ownership logic (SLRU books, retained-stage D2D promotion) on the fake tier; no fixture.
+tests/test_l7_slru_d2d$(EXE): tests/test_l7_slru_d2d.c qwen38.c qwen36_tier.c $(Q38_CHAIN_HEADERS) $(VK_OBJ)
 	$(CC) $(CFLAGS) -DCOLI_CUDA $< $(VK_OBJ) -o $@ $(LDFLAGS)
 
 tests/test_serve_poll$(EXE): tests/test_serve_poll.c

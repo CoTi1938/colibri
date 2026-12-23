@@ -1026,6 +1026,18 @@ fixture's oracle with the layers on the fake card.
 
 ### The chain on the card (`COLI_CUDA_CHAIN`)
 
+The engine selects one CUDA schedule before it budgets memory. Single-session
+Flash-Next GGUF models with supported geometry use `qwen38_flash_cuda.h` by
+default. This schedule retains staged experts and preserves the precision
+selected by `Q38_KV`. Rebuild the CUDA backend and the engine together to
+enable this path.
+
+The general schedule in `qwen38_cuda_chain.h` handles Qwen4, MXFP4 experts,
+DFlash and multiple conversation slots. It also handles explicit requests
+for paged or compressed KV storage through a positive `COLI_CUDA_KV_START`,
+`COLI_CUDA_KV_Q4=1`, or 4 or 8 bits for `COLI_CUDA_KV_KBITS` or
+`COLI_CUDA_KV_VBITS`. KV compression can change logits.
+
 The optional `profiles/qwen38-cuda.q38` file seeds cold expert placement.
 `make install` places it and the fallback `qwen38-flash-next.coli_usage`
 beside the engine under `profiles/`. Linux also checks that directory when
@@ -1165,6 +1177,14 @@ chain's ops from the fake's host-side table: the chain on (8/8 tokens, cosine 0.
 frame that fails mid-run (the state rebuilt on the CPU, the run finishing there within
 the limits), and the per-matrix path. `tests/test_cuda_chain.cu` checks the QSA and PLE
 kernels on a real card against their references.
+
+`make -C c qwen38-history-check` checks the per-expert counts for prompt
+and decode rows in fresh processes. It covers both layer-major prefill and
+short CUDA frames, including a one-token suffix and a multi-row decode. The
+route trace remains complete in both modes. This test also runs in
+`qwen38-cuda-chain-check`.
+`make -C c qwen38-history-files-check` checks startup, history migration and
+persistence on the tiny model as part of `qwen38-tiny-check`.
 
 ### The trunk on the CPU: int8 rows
 

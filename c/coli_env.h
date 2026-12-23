@@ -176,7 +176,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_BD_TILES", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_BD_WAVE", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_BF16_GEMV",              CE_BOOL  , CE_HY4                                          , 0             , NULL},
-    {"COLI_CUDA_CHAIN", CE_INT, CE_COLIBRI | CE_INKLING | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_LAYA | CE_GLINER | CE_KIMI | CE_DSV41 | CE_QWENIMAGE | CE_MIMO | CE_HY4, 0, NULL},
+    {"COLI_CUDA_CHAIN", CE_INT, CE_COLIBRI | CE_INKLING | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_LAYA | CE_GLINER | CE_KIMI | CE_DSV41 | CE_QWENIMAGE | CE_MIMO, 0, NULL},
     {"COLI_CUDA_CHAIN_BENCH", CE_STR, CE_QWEN, 0, NULL}, /* Selects a CUDA chain benchmark. Its presence makes the CUDA kernels reread kernel settings. Default unset. */
     {"COLI_CUDA_CHAIN_CS_DEV", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_CS_OMP", CE_BOOL, CE_QWEN38, 0, NULL},
@@ -204,7 +204,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_CHAIN_LM_MAPPED", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_LM_PIPE", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_LM_TAIL", CE_INT, CE_QWEN38, 0, NULL},
-    {"COLI_CUDA_CHAIN_MOE", CE_STR, CE_INKLING | CE_QWEN | CE_QWEN38 | CE_GLM53, 0, NULL},
+    {"COLI_CUDA_CHAIN_MOE", CE_STR, CE_INKLING | CE_QWEN | CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_MOE_GROUP", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_MOE_GROUP_MAX", CE_INT, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_MOE_GROUP_ROWS", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL}, /* Qwen3.8/Qwen4: a prompt's routed experts in groups of up to this many rows where the card has the room free (16384; 0 off). */
@@ -425,6 +425,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_Q38_INJECT", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_IQ_GU", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_JOIN_GROUP", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_KEEP_ZERO", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_KV_STEPS", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_LAST_ROWS", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_Q38_LINK_TUNE", CE_BOOL, CE_QWEN38, 0, NULL},
@@ -644,6 +645,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_PROMPT_SNAPSHOT", CE_STR, CE_QWEN, 0, NULL},
     {"COLI_PS_ANSWER", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_PYTHON", CE_STR, 0, 0, NULL},   /* colibri-tui: the Python that runs COLI_DOCS */
+    {"COLI_Q38_HOST_KV16", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_Q38_LM_32K", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_RAM_OVERCOMMIT",              CE_INT   , CE_COLIBRI | CE_KIMI                            , 0             , NULL},
     {"COLI_RTOP8",                       CE_STR   , CE_ALL                                          , 0             , NULL},
