@@ -190,6 +190,11 @@ int main(int argc, char **argv) {
             for (size_t ii = 0; ii < 4; ii++)
                 check_matmul_case(types[ti], Ss[si], Is[ii], 37);
     if (!g_failures) printf("  ok  72 matmul cases (F32/F16/BF16 x S={1,2,3,4,16,33} x I={17,64,255,2048})\n");
+    /* Exercise every scalar remainder for both single- and dual-row kernels. */
+    for (size_t ti = 0; ti < 3; ti++)
+        for (int s = 1; s <= 2; s++)
+            for (int i = 16; i < 32; i++) check_matmul_case(types[ti], s, i, 7);
+    if (!g_failures) printf("  ok  96 matmul cases covering all 16 tail lengths\n");
     if (argc > 1 && !strcmp(argv[1], "bench")) run_bench();
     if (g_failures) { fprintf(stderr, "%d failure(s)\n", g_failures); return 1; }
     printf("ALL PASSED\n");

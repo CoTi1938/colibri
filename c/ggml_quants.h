@@ -653,6 +653,14 @@ static int gq_dequant_row(int t, const uint8_t *src, float *dst, int64_t n) {
  * Reference path: each row is decoded to float once and dotted with every
  * activation row. Rows are split across OpenMP threads; each thread owns a
  * row buffer. Deterministic: the per-row sum order is fixed. */
+#if defined(__AVX2__) && defined(__FMA__)
+/* The final 0..15 elements are scalar. Round the product before the add in
+ * every path: GCC 14 otherwise contracts only some of the decoded tails. */
+static inline float gq_tail_product(float a, float b) {
+    volatile float product = a * b;
+    return product;
+}
+#endif
 static inline float gq_dot_f32(const float *a, const float *b, int64_t n) {
 #if defined(__AVX2__) && defined(__FMA__)
     __m256 s0 = _mm256_setzero_ps(), s1 = _mm256_setzero_ps();
@@ -665,7 +673,7 @@ static inline float gq_dot_f32(const float *a, const float *b, int64_t n) {
     __m128 h = _mm_add_ps(_mm256_castps256_ps128(s0), _mm256_extractf128_ps(s0, 1));
     h = _mm_add_ps(h, _mm_movehl_ps(h, h)); h = _mm_add_ss(h, _mm_movehdup_ps(h));
     float r = _mm_cvtss_f32(h);
-    for (; i < n; i++) r += a[i] * b[i];
+    for (; i < n; i++) r += gq_tail_product(a[i], b[i]);
     return r;
 #else
     float r = 0.f; for (int64_t i = 0; i < n; i++) r += a[i] * b[i]; return r;
@@ -695,7 +703,7 @@ static inline void gq_dot_f32_x2(float out[2], const float *a, const float *b0, 
     __m128 h1 = _mm_add_ps(_mm256_castps256_ps128(s10), _mm256_extractf128_ps(s10, 1));
     h1 = _mm_add_ps(h1, _mm_movehl_ps(h1, h1)); h1 = _mm_add_ss(h1, _mm_movehdup_ps(h1));
     float r1 = _mm_cvtss_f32(h1);
-    for (; i < n; i++) { float w = a[i]; r0 += w * b0[i]; r1 += w * b1[i]; }
+    for (; i < n; i++) { float w = a[i]; r0 += gq_tail_product(w, b0[i]); r1 += gq_tail_product(w, b1[i]); }
     out[0] = r0; out[1] = r1;
 #else
     float r0 = 0.f, r1 = 0.f;
@@ -724,7 +732,7 @@ static inline float gq_dot_f16_f32(const uint8_t *w, const float *b, int64_t n) 
         float tail[16];
         int64_t m = n - i;
         for (int64_t k = 0; k < m; k++) tail[k] = gq_f16(gq_rd16(w + 2 * (i + k)));
-        for (int64_t k = 0; k < m; k++) r += tail[k] * b[i + k];
+        for (int64_t k = 0; k < m; k++) r += gq_tail_product(tail[k], b[i + k]);
     }
     return r;
 #else
@@ -750,7 +758,7 @@ static inline float gq_dot_bf16_f32(const uint8_t *w, const float *b, int64_t n)
         float tail[16];
         int64_t m = n - i;
         for (int64_t k = 0; k < m; k++) tail[k] = gq_bf16(gq_rd16(w + 2 * (i + k)));
-        for (int64_t k = 0; k < m; k++) r += tail[k] * b[i + k];
+        for (int64_t k = 0; k < m; k++) r += gq_tail_product(tail[k], b[i + k]);
     }
     return r;
 #else
