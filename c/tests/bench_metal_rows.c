@@ -308,6 +308,12 @@ int main(int argc, char **argv) {
         /* Narrow generic kernels, both row cutovers, partial tiles and exact mode. */
         const int boundary[] = {2, 8, 9, 33};
         for (size_t i = 0; i < types; ++i) {
+            const int widths[] = {512, 768, 1024, 1792, 2048, 2560, 2816, 4096, 7168};
+            for (size_t j = 0; j < sizeof widths / sizeof *widths; ++j) {
+                Case c = prepare(blocks[i], 1, widths[j], 131);
+                run(c, f);
+                release(c);
+            }
             for (size_t j = 0; j < sizeof boundary / sizeof *boundary; ++j) {
                 Case c = prepare(blocks[i], boundary[j], j == 0 ? 256 : 1024, 67);
                 run(c, f);

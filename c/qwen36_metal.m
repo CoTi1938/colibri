@@ -1747,10 +1747,13 @@ int q36_dot_gq_at(q36_tensor *y, size_t yo, q36_tensor *x, size_t xo, q36_tensor
          * prompt batches on the matrix units */
         int k = g_exact ? K_DOT_GQ_EXACT : rows == 1 && a.lpr == 32 ? K_DOT_GQ_ROW32 : rows <= 8 ? K_DOT_GQ_VEC
                 : g_pipe[K_DOT_GQ_MM].maxTotalThreadsPerThreadgroup >= 128 ? K_DOT_GQ_MM : K_DOT_GQ_EXACT;
-        /* Leave the one-row decode on its existing pipeline. For 2..8 rows
-         * a wide product can run the rows independently on the second axis. */
+        /* A fixed decoder is cheaper for common decode widths. Long Q4_K and Q5_K
+         * rows run better on the single-SIMD pipeline. Both sum the same lanes. */
+        int wide = (k == K_DOT_GQ_VEC && a.lpr == 32) ||
+                   (k == K_DOT_GQ_ROW32 && (type == 14 || (type == 8 && in >= 2048) ||
+                    ((type == 12 || type == 13) && in >= 1024 && in <= 2560)));
         id<MTLComputePipelineState> fast = k == K_DOT_GQ_MM ? q36_gq_pipe(type, GQ_TILE)
-            : k == K_DOT_GQ_VEC && a.lpr == 32 ? q36_gq_pipe(type, GQ_WIDE) : nil;
+            : wide ? q36_gq_pipe(type, GQ_WIDE) : nil;
         id<MTLComputeCommandEncoder> e = fast ? q36_compute(fast) : q36_encoder(k);
         if (!e) return 0;
         q36_bind(e, w, 0); [e setBuffer:g_gq_table offset:0 atIndex:1];
