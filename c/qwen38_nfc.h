@@ -32,6 +32,7 @@ static int q38_nfc_push(Q38NfcCodepoints *values, uint32_t value) {
 }
 
 static uint8_t q38_nfc_combining_class(uint32_t codepoint) {
+    if (codepoint < q38_nfc_ccc[0].cp) return 0;
     size_t lo = 0, hi = sizeof(q38_nfc_ccc) / sizeof(q38_nfc_ccc[0]);
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2u;
@@ -43,6 +44,7 @@ static uint8_t q38_nfc_combining_class(uint32_t codepoint) {
 }
 
 static const Q38NfcDecomp *q38_nfc_decomposition(uint32_t codepoint) {
+    if (codepoint < q38_nfc_decomp[0].cp) return NULL;
     size_t lo = 0, hi = sizeof(q38_nfc_decomp) / sizeof(q38_nfc_decomp[0]);
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2u;
@@ -72,6 +74,8 @@ static int q38_nfc_decompose(Q38NfcCodepoints *out, uint32_t codepoint) {
 }
 
 static uint32_t q38_nfc_composite(uint32_t first, uint32_t second) {
+    /* ASCII never occurs as a second component, including Hangul. */
+    if (second < 128u) return 0;
     enum { SBASE = 0xac00, LBASE = 0x1100, VBASE = 0x1161, TBASE = 0x11a7,
            LCOUNT = 19, VCOUNT = 21, TCOUNT = 28, NCOUNT = VCOUNT * TCOUNT,
            SCOUNT = LCOUNT * NCOUNT };

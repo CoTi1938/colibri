@@ -162,6 +162,12 @@ static double jnum(jval *o,const char *k){ jval *v=json_get(o,k); return (v&&v->
 
 enum { U_W=0, U_L=1, U_M=2, U_N=3, U_P=4, U_O=5 };
 static int uclass(unsigned cp){
+    if(cp<128){
+        if(cp==32||(cp>=9&&cp<=13))return U_W;
+        if((cp>='a'&&cp<='z')||(cp>='A'&&cp<='Z'))return U_L;
+        if(cp>='0'&&cp<='9')return U_N;
+        return U_P;
+    }
     if(is_S(cp))return U_W;
     if(is_L(cp))return U_L;
     if(is_X(cp))return U_M; /* uni_X minus uni_L is exactly Unicode Mark. */
@@ -222,7 +228,7 @@ static void push_id(int **ids,int *n,int *cap,int v){
 static int try_special(const char *s,int i,int n,int *id_out){
     int best_len=0,best_id=-1;
     for(int k=0;k<g_nspecial;k++){
-        int L=g_sp_len[k]; if(L<=0||i+L>n) continue;
+        int L=g_sp_len[k]; if(L<=0||L>n-i) continue;
         if(memcmp(s+i,g_sp_str[k],L)==0){ if(L>best_len){best_len=L;best_id=g_sp_id[k];} }
     }
     *id_out=best_id; return best_len;
@@ -235,7 +241,7 @@ static int pretok_end(const char *s,int i,int n){
     if (s[i]=='\''){
         const char *cands[]={"ll","ve","re","s","t","m","d"}; int clen[]={2,2,2,1,1,1,1};
         int best=0;
-        for(int c=0;c<7;c++){ int L=clen[c]; if(i+1+L>n) continue; int ok=1; for(int k=0;k<L;k++){ char a=(char)tolower((unsigned char)s[i+1+k]); if(a!=cands[c][k]){ok=0;break;} } if(ok&&L>best)best=L; }
+        for(int c=0;c<7;c++){ int L=clen[c]; if(L>n-i-1) continue; int ok=1; for(int k=0;k<L;k++){ char a=(char)tolower((unsigned char)s[i+1+k]); if(a!=cands[c][k]){ok=0;break;} } if(ok&&L>best)best=L; }
         if(best>0) return i+1+best;
     }
     int adv; unsigned c0=utf8_decode(s,i,n,&adv);
@@ -284,10 +290,14 @@ static int bpe_pair_rank(const char *left,const char *right){
     if(right_length>SIZE_MAX-2u||left_length>SIZE_MAX-right_length-2u)
         q38_encode_oom();
     size_t key_length=left_length+right_length+2u;
-    char *key=(char*)q38_encode_malloc(key_length);
+    char buf[64];
+    char *key=key_length<=sizeof buf ? buf : (char*)q38_encode_malloc(key_length);
     memcpy(key,left,left_length);key[left_length]=0x1f;
     memcpy(key+left_length+1u,right,right_length+1u);
-    Q38_BPE_PAIR_CHECK();int rank=smap_get(&g_merge,key);free(key);return rank;
+    Q38_BPE_PAIR_CHECK();
+    int rank=smap_get(&g_merge,key);
+    if(key!=buf)free(key);
+    return rank;
 }
 
 static char *bpe_join(const char *left,const char *right){
@@ -328,10 +338,14 @@ static void bpe_piece(const char *piece,int len,int **ids,int *n,int *cap){
         }
         syms[sc++]=d;
     }
+    /* Ranks belong to the unmerged sequence. The second pass walks
+     * only untouched pairs or skips both symbols after a merge. */
+    int ranks[64];
     while(sc>1){
         int best=-1;
         for(int k=0;k<sc-1;k++){
             int rank=bpe_pair_rank(syms[k],syms[k+1]);
+            if(sc<=64)ranks[k]=rank;
             if(rank>=0&&(best<0||rank<best))best=rank;
         }
         if(best<0)break;
@@ -341,7 +355,7 @@ static void bpe_piece(const char *piece,int len,int **ids,int *n,int *cap){
          * rescanning almost the entire request once per merge. */
         int read=0,write=0;
         while(read<sc){
-            if(read+1<sc&&bpe_pair_rank(syms[read],syms[read+1])==best){
+            if(read+1<sc && (sc<=64 ? ranks[read] : bpe_pair_rank(syms[read],syms[read+1]))==best){
                 char *joined=bpe_join(syms[read],syms[read+1]);
                 free(syms[read]);free(syms[read+1]);syms[write++]=joined;read+=2;
             }else syms[write++]=syms[read++];
@@ -351,8 +365,10 @@ static void bpe_piece(const char *piece,int len,int **ids,int *n,int *cap){
     for(int k=0;k<sc;k++){ int id=smap_get(&g_rev,syms[k]); if(id<0) id=0; push_id(ids,n,cap,id); free(syms[k]); }
     free(syms);
 }
-static int next_special(const char *text,int from,int length){
+static int next_special(const char *text,int from,int length,const uint8_t initial[256]){
+    if(!g_nspecial)return length;
     for(int at=from;at<length;at++){
+        if(!initial[(unsigned char)text[at]])continue;
         int unused; if(try_special(text,at,length,&unused)>0)return at;
     }
     return length;
@@ -360,13 +376,34 @@ static int next_special(const char *text,int from,int length){
 
 static void encode_ordinary(const char *text,int length,
                             int **ids,int *count,int *capacity){
+    /* BPE starts over at each regex boundary. Identical ordinary
+     * pieces within this normalized span always produce identical IDs.
+     * Store indices, never pointers into the growing output. A collision
+     * or failed allocation takes the usual path. Nothing survives a span. */
+    typedef struct { int offset, length, first, n; } Piece;
+    const int slots=length>=32768 ? 8192 : length>=4096 ? 1024 : 0;
+    Piece *cache=slots?(Piece*)calloc((size_t)slots,sizeof *cache):NULL;
     for(int at=0;at<length;){
         int end=pretok_end(text,at,length);
         if(end<=at)end=at+utf8_adv(text,at,length);
         if(end>length)end=length;
-        bpe_piece(text+at,end-at,ids,count,capacity);
+        Piece *entry=NULL;
+        int len=end-at;
+        if(cache && len<=64){
+            uint32_t h=2166136261u;
+            for(int j=at;j<end;j++)h=(h^(unsigned char)text[j])*16777619u;
+            entry=cache+(h&(slots-1));
+        }
+        if(entry && entry->length==len && !memcmp(text+at,text+entry->offset,(size_t)len)){
+            for(int k=0;k<entry->n;k++)push_id(ids,count,capacity,(*ids)[entry->first+k]);
+        }else{
+            int first=*count;
+            bpe_piece(text+at,len,ids,count,capacity);
+            if(entry)*entry=(Piece){at,len,first,*count-first};
+        }
         at=end;
     }
+    free(cache);
 }
 
 static void encode_text_n(const char *text,size_t text_length,
@@ -376,6 +413,9 @@ static void encode_text_n(const char *text,size_t text_length,
     }
     int cap=1024,n=0;int *ids=(int*)malloc((size_t)cap*sizeof(int));
     if(!ids){fprintf(stderr,"[enc] out of memory\n");exit(1);}
+    uint8_t initial[256]={0};
+    for(int k=0;k<g_nspecial;k++)
+        if(g_sp_len[k]>0)initial[(unsigned char)g_sp_str[k][0]]=1;
     int length=(int)text_length;
     for(int at=0;at<length;){
         int sid,L=try_special(text,at,length,&sid);
@@ -383,7 +423,7 @@ static void encode_text_n(const char *text,size_t text_length,
         /* Added tokens have normalized=false in the official tokenizer. Match
          * them against the original bytes, then normalize only the ordinary
          * span before regex pre-tokenization. */
-        int limit=next_special(text,at+1,length);
+        int limit=next_special(text,at+1,length,initial);
         char *normalized=NULL;size_t normalized_length=0;
         if(g_tok_nfc){
             if(q38_nfc_normalize(text+at,(size_t)(limit-at),

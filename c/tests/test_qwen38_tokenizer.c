@@ -44,6 +44,31 @@ int main(void) {
     CHECK(g_bpe_pair_checks<=2u*repeated_spaces);
     free(space_ids);free(spaces);
 
+    /* The ASCII shortcut must match the Unicode tables even on a
+     * platform with a different locale. Check the NFC assumption too. */
+    for(unsigned cp=0;cp<128;cp++){
+        int cl=is_S(cp)?U_W:is_L(cp)?U_L:is_X(cp)?U_M:is_N(cp)?U_N:U_P;
+        CHECK(uclass(cp)==cl);
+    }
+    for(size_t k=0;k<sizeof q38_nfc_compose/sizeof q38_nfc_compose[0];k++)
+        CHECK(q38_nfc_compose[k].second>=128);
+    /* Repeated normalized pieces, including a two-ID expansion and
+     * multiple output reallocations. An added token terminates the span. */
+    for(int repeat=1200;repeat<=9600;repeat*=8){
+        size_t bytes=(size_t)repeat*4;
+        char *text=(char*)malloc(bytes+12);CHECK(text);
+        for(int k=0;k<repeat;k++)memcpy(text+4*k," x y",4);
+        memcpy(text+bytes,"<|im_end|> x",12);
+        g_bpe_pair_checks=0;
+        int *out=NULL,count=0;
+        encode_text_n(text,bytes+12,&out,&count);
+        CHECK(count==repeat*3+2);
+        for(int k=0;k<repeat;k++)CHECK(out[3*k]==3&&out[3*k+1]==2&&out[3*k+2]==1);
+        CHECK(out[3*repeat]==4&&out[3*repeat+1]==3);
+        CHECK(g_bpe_pair_checks>0 && g_bpe_pair_checks<10);
+        free(text);free(out);
+    }
+
     char escaped[32];
     CHECK(json_escape((const unsigned char *)"a\"b",3,escaped,sizeof escaped)==4);
     CHECK(strcmp(escaped,"a\\\"b")==0);
