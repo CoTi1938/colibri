@@ -14,6 +14,7 @@
  */
 #ifndef COLI_QWEN38_CORE_H
 #define COLI_QWEN38_CORE_H
+#include "q38_ple_pack.h"
 #include "kv_prefix.h"
 #include "kv16.h"         /* Q38_KV=f16: K and V rounded to float16 (q38_kv16) */
 #include "prompt_break.h"   /* a served prompt that a STOP or CANCEL stops between two layers */
@@ -36,6 +37,10 @@ static int q38m_min_rows(void) {
     if(v<0){const char *e=getenv("Q38_METAL_MIN_ROWS");v=e&&*e?atoi(e):16;if(v<2)v=2;}
     return v;
 }
+#endif
+#ifndef _WIN32
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #ifdef COLI_VULKAN
 #include "backend_vulkan.h" /* COLI_VULKAN=1: the int8 trunk on a Vulkan device */
@@ -311,6 +316,11 @@ typedef struct {
     char ple_part_names[Q38_MAX_PLE_PARTS][320];
     int64_t ple_part_start[Q38_MAX_PLE_PARTS + 1];
     const gguf_tensor *ple_gg;      /* GGUF mode: per_layer_token_embd, the whole table */
+    void *ple_mmap_base;            /* read-only mapping of ple_gg, shared with the page cache */
+    const uint8_t *ple_mmap_ptr;
+    size_t ple_mmap_len;
+    int ple_mmap_tried;
+    Q38PlePack ple_pack;           /* optional resident GGUF rows with reversible scale packing */
     int ple_part_count;
     float ple_weight_scale;
     int64_t ple_multipliers[3], ple_head_vocab[64], ple_head_offset[64];
@@ -3564,6 +3574,40 @@ static int q38_ple_locate(const Model *m,int64_t row,int64_t *local) {
  * of ngram_head_dim). Each value is decoded on its own (e4m3 times the scale, ggml block
  * dequant, or float conversion), so a row's floats are the one-row read's bits wherever it
  * sits in the run. */
+/* Map the PLE table once. The mapping shares file pages with ordinary reads. */
+static pthread_mutex_t g_q38_ple_mmap_mx = PTHREAD_MUTEX_INITIALIZER;
+static const uint8_t *q38_ple_gg_mmap_ptr(Model *m) {
+#ifndef _WIN32
+    const char *em = getenv("COLI_CUDA_CHAIN_PLE_MMAP");
+    if (em && *em == '0') return NULL;
+    if (!m || !m->ple_gg || m->ple_pack.rows) return NULL;
+    if (__atomic_load_n(&m->ple_mmap_tried, __ATOMIC_ACQUIRE)) return m->ple_mmap_ptr;
+    pthread_mutex_lock(&g_q38_ple_mmap_mx);
+    if (!m->ple_mmap_tried) {
+        const gguf_tensor *t = m->ple_gg;
+        const gguf_ctx *g = q38_gg_ctx_of(t);
+        if (g && t->file >= 0 && t->file < g->n_files && g->fds[t->file] >= 0 && t->nbytes > 0) {
+            long pg = sysconf(_SC_PAGESIZE);
+            if (pg <= 0) pg = 4096;
+            uint64_t off0 = t->off & ~((uint64_t)pg - 1u);
+            uint64_t pad = t->off - off0;
+            size_t len = (size_t)(pad + (uint64_t)t->nbytes);
+            void *base = mmap(NULL, len, PROT_READ, MAP_SHARED, g->fds[t->file], (off_t)off0);
+            if (base != MAP_FAILED) {
+                m->ple_mmap_base = base;
+                m->ple_mmap_len = len;
+                m->ple_mmap_ptr = (const uint8_t *)base + pad;
+            }
+        }
+        __atomic_store_n(&m->ple_mmap_tried, 1, __ATOMIC_RELEASE);
+    }
+    pthread_mutex_unlock(&g_q38_ple_mmap_mx);
+    return m->ple_mmap_ptr;
+#else
+    (void)m; return NULL;
+#endif
+}
+
 static void q38_ple_rows(Model *m,int p,int64_t local,int count,float *out) {
     Cfg *c=&m->c;
     if(m->ple_gg){   /* GGUF: count adjacent rows of the table's ggml blocks in ONE read */
@@ -3571,6 +3615,27 @@ static void q38_ple_rows(Model *m,int p,int64_t local,int count,float *out) {
         Q38_NEED(count>=1&&local>=0&&local<=t->ne[1]-count&&rb>0&&count<=INT64_MAX/rb,
                  "PLE row run out of range");
         int64_t nb=(int64_t)count*rb;
+        if(m->ple_pack.rows){
+            uint8_t row[Q38_PLE_RAW];
+            for(int i=0;i<count;i++){
+                q38_ple_unpack(&m->ple_pack,(size_t)(local+i),row);
+                if(gq_dequant_row(t->type,row,out+(int64_t)i*c->ngram_head_dim,c->ngram_head_dim)){
+                    fprintf(stderr,"GGUF %s: type %s\n",t->name,gq_type_name(t->type));exit(1);
+                }
+            }
+            __atomic_fetch_add(&m->ple_reads,1,__ATOMIC_RELAXED);
+            return;
+        }
+        const uint8_t *pmap=q38_ple_gg_mmap_ptr(m);
+        if(pmap){
+            const uint8_t *src=pmap+(size_t)local*(size_t)rb;
+            for(int i=0;i<count;i++)
+                if(gq_dequant_row(t->type,src+(int64_t)i*rb,out+(int64_t)i*c->ngram_head_dim,c->ngram_head_dim)){
+                    fprintf(stderr,"GGUF %s: type %s\n",t->name,gq_type_name(t->type));exit(1);
+                }
+            __atomic_fetch_add(&m->ple_reads,1,__ATOMIC_RELAXED);
+            return;
+        }
         uint8_t stack[1024],*raw=nb<=(int64_t)sizeof stack?stack:(uint8_t*)malloc((size_t)nb);
         if(!raw){fprintf(stderr,"OOM PLE rows\n");exit(1);}
         q38_gg_read(t,raw,local*rb,nb);
@@ -3707,7 +3772,7 @@ static void q38_ple_hash_rows(Model *m,const int *ids,int S,int64_t *rows) {
  * rows at its start (q38_ple_prefetch), which then find them read. A GGUF's table only. */
 static void q38_ple_advise(Model *m,const int *ids,int S,int from) {
     Cfg *c=&m->c;
-    if(!m->ple_gg||c->ple_layer<0||S<1||from>=S||c->ngram_heads<1||c->ngram_head_dim<1||m->mux_rows) return;
+    if(m->ple_pack.rows||!m->ple_gg||c->ple_layer<0||S<1||from>=S||c->ngram_heads<1||c->ngram_head_dim<1||m->mux_rows) return;
     static int on=-1;
     if(on<0) on=q38_env_bool("Q38_PLE_ADVISE",1);
     if(!on) return;
@@ -3738,7 +3803,7 @@ static void q38_ple_prefetch(Model *m,const int *ids,int S) {
      * table is 28.8 GB for Qwen3.8-Flash-Next; a 470-token prompt's 6,941 rows of 90 bytes took
      * 95 ms on six threads of an i5-13500 from its NVMe, asked first 6-16 ms). A decode step's or
      * a verify's rows were asked as their tokens came (q38_ple_advise). */
-    if(m->ple_gg&&S>Q38_SPEC_ROWS&&q38_env_bool("Q38_PLE_ADVISE",1)){
+    if(!m->ple_pack.rows&&m->ple_gg&&S>Q38_SPEC_ROWS&&q38_env_bool("Q38_PLE_ADVISE",1)){
         const gguf_tensor *t=m->ple_gg; const int64_t rb=gq_row_bytes(t->type,c->ngram_head_dim);
         #pragma omp parallel for schedule(static)
         for(int64_t i=0;i<total;i++)
@@ -8613,8 +8678,12 @@ static void q38_model_free(Model *m) {
     q38_weight_free(&m->embed);q38_weight_free(&m->lm_head);
     free(m->draft_codes);free(m->draft_sc);m->draft_codes=NULL;m->draft_sc=NULL;
     free(m->final_gr.norm);q38_weight_free(&m->final_gr.down);q38_weight_free(&m->final_gr.up);q38_weight_free(&m->final_gr.inject);
+    q38_ple_pack_free(&m->ple_pack);
     free(m->ple_history); free(m->PLE_conv_state); free(m->c.is_attn); st_destroy(&m->S);
     q38_grouped_scratch_free(m->grp_scr);
+#ifndef _WIN32
+    if(m->ple_mmap_base && m->ple_mmap_len) munmap(m->ple_mmap_base, m->ple_mmap_len);
+#endif
     memset(m,0,sizeof(*m));
 }
 

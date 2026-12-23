@@ -201,6 +201,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_CHAIN_MTP_POOL", CE_STR, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_ONE_STREAM", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_PLE_BF16", CE_STR, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_CHAIN_PLE_MMAP", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_POOL", CE_STR, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_POOL_BUS", CE_STR, CE_QWEN38, 0, NULL}, /* qwen38: the share of a decode step's pooled experts the device reads over the bus while the CPU computes the others; 0 off. */
     {"COLI_CUDA_CHAIN_POOL_CPU_ROWS", CE_INT, CE_QWEN38, 0, NULL},
