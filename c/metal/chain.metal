@@ -263,6 +263,22 @@ static void vkc_attn_body(device const float *q, device const float *kc, device 
 VKC_ATTN_KERNEL(vkc_attn, false)
 VKC_ATTN_KERNEL(vkc_attn_h, true)
 
+// Copy a regular list in one dispatch. The host checks disjoint writes.
+// Unsigned offset arithmetic handles either sign of each checked stride.
+struct vkc_grid_args { uint d0, s0; int dh, sh, dq, sq; uint len, per, n; };
+inline uint vkc_grid_value(uint bits, uint) { return bits; }
+inline half vkc_grid_value(uint bits, half) { return half(as_type<float>(bits)); }
+template <typename T>
+kernel void vkc_grid_copy(device T *dst [[buffer(0)]], device const uint *src [[buffer(1)]],
+                          constant vkc_grid_args &g [[buffer(15)]], uint3 at [[thread_position_in_grid]]) {
+    if (at.x >= g.len) return;
+    uint d = g.d0 + at.y * uint(g.dh) + at.z * uint(g.dq) + at.x;
+    uint s = g.s0 + at.y * uint(g.sh) + at.z * uint(g.sq) + at.x;
+    dst[d] = vkc_grid_value(src[s], T(0));
+}
+template [[host_name("vkc_grid")]] kernel decltype(vkc_grid_copy<uint>) vkc_grid_copy<uint>;
+template [[host_name("vkc_grid_h")]] kernel decltype(vkc_grid_copy<half>) vkc_grid_copy<half>;
+
 // float32 regions into a float16 cache (vkc_copy_regions_h): region r's n halves, each the float rounded to the
 // nearest float16 (ties to even, as the CPU's conversion), one thread a half
 struct vkc_reg { uint dst, src, n; };

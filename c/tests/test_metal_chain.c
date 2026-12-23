@@ -26,6 +26,26 @@ static void mc_transfers(void) {
     vkc_free(A); vkc_free(B); free(a); free(b);
 }
 
+/* Non-unit strides in both directions. Duplicate destinations stay in
+ * order on the original copy path, including a write followed by a read. */
+static void mc_region_order(void) {
+    float x[128], expected[128] = {0};
+    for (int i = 0; i < 128; ++i) x[i] = (float)i + 1.f;
+    VkcBuf *a = up(x, 128), *b = up(expected, 128);
+    VkcRegion reverse[] = {{65, 24, 7}, {48, 16, 7}, {31, 8, 7}, {14, 0, 7}};
+    VkcRegion overlap[] = {{90, 0, 8}, {94, 8, 8}, {98, 16, 8}};
+    for (int i = 0; i < 4; ++i) memcpy(expected + reverse[i].dst, x + reverse[i].src, 7 * 4);
+    for (int i = 0; i < 3; ++i) memcpy(expected + overlap[i].dst, x + overlap[i].src, 8 * 4);
+    VkcRegion alias[] = {{0, 98, 4}, {4, 0, 4}};
+    memcpy(expected, expected + 98, 4 * 4);
+    memcpy(expected + 4, expected, 4 * 4);
+    int ok = a && b && vkc_begin() && vkc_copy_regions(b, a, reverse, 4) &&
+             vkc_copy_regions(b, a, overlap, 3) && vkc_copy_regions(b, b, alias, 2) && vkc_submit(1);
+    CHECK(ok && !memcmp(vkc_ptr(b), expected, sizeof expected), "Metal region order and reversed strides");
+    vkc_free(a);
+    vkc_free(b);
+}
+
 /* y = x W^T on float weights and on Q8_0 blocks (an f16 scale and 32 int8), at offsets */
 static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
     float *x = fvec((size_t)S * I + xo, 1.f), *wf = fvec((size_t)I * O, 1.f);
@@ -146,7 +166,12 @@ int main(void) {
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
     mc_transfers();
+    mc_region_order();
     test_copy_regions(3, 4, 32, 64, 0, 1, 0); test_copy_regions(100, 4, 32, 256, 7, 1, 0);
+    test_copy_regions(3, 4, 32, 64, 0, 0, 0);
+    test_copy_regions(100, 4, 32, 256, 7, 0, 0);
+    test_copy_regions(70, 1, 48, 128, 3, 0, 0);
+    test_copy_regions(3, 4, 32, 64, 0, 0, 1);
     test_copy_regions_h();
     test_ew(); test_ew_gate();
     test_norm(VKC_NORM_ADD1, 0); test_norm(0, 0); test_norm(VKC_NORM_ADD1, 1);

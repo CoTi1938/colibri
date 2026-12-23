@@ -18,6 +18,7 @@
 #include <sys/sysctl.h>
 #include "backend_vulkan.h"
 #include "vk_chain.h"
+#include "vk_copy_grid.h"
 #include "qwen36_gpu.h"
 #include "vk_metal_int.h"
 
@@ -346,17 +347,49 @@ int vkc_gemm_bd_ready(void) { return vkc_ready(); }
 
 /* ---- transfers (offsets and counts in floats) ---------------------------------------------------------------- */
 
+static int vkm_span(const VkcBuf *b, size_t off, size_t n, size_t unit) {
+    return b && off <= b->bytes / unit && n <= b->bytes / unit - off;
+}
 int vkc_copy(VkcBuf *dst, size_t doff, VkcBuf *src, size_t soff, size_t n) {
-    if (!vkc_ready() || !dst || !src || (doff + n) * 4 > dst->bytes || (soff + n) * 4 > src->bytes) return 0;
+    if (!vkc_ready() || !vkm_span(dst, doff, n, 4) || !vkm_span(src, soff, n, 4)) return 0;
     return q36_chain_copy(dst->t, doff * 4, src->t, soff * 4, n * 4);
 }
 int vkc_zero(VkcBuf *dst, size_t off, size_t n) {
-    if (!vkc_ready() || !dst || (off + n) * 4 > dst->bytes) return 0;
+    if (!vkc_ready() || !vkm_span(dst, off, n, 4)) return 0;
     return q36_chain_fill(dst->t, off * 4, n * 4, 0);
 }
+
+/* A grid copies token-major rows into a head-major KV cache, or the reverse.
+ * Prove each destination interval is separate before parallelizing it.
+ * Leave aliases and irregular lists to the existing transfer paths. */
+static int vkm_copy_grid(VkcBuf *dst, VkcBuf *src, const VkcRegion *r, int n, int fp16) {
+    if (dst == src || n < 2) return 0;
+    const char *opt = getenv("COLI_VK_COPY_GRID");
+    if (opt && *opt == '0') return 0;
+    for (int i = 0; i < n; ++i) {
+        if (r[i].n > UINT32_MAX || r[i].src > UINT32_MAX || r[i].dst > UINT32_MAX ||
+            !vkm_span(dst, r[i].dst, r[i].n, fp16 ? 2 : 4) || !vkm_span(src, r[i].src, r[i].n, 4)) return 0;
+    }
+    VkcCp2 g;
+    if (!cp2_grid(r, n, &g, 2)) return 0;
+    uint32_t rows = g.n / g.per;
+    uint64_t dh = llabs(g.dh), dq = llabs(g.dq);
+    int heads_first = dh >= g.len && (rows == 1 || dq >= (g.per - 1) * dh + g.len);
+    int rows_first = dq >= g.len && dh >= (rows - 1) * dq + g.len;
+    if (!heads_first && !rows_first) return 0;
+    q36_tensor *bufs[] = {dst->t, src->t};
+    if (!q36_chain_run(fp16 ? "vkc_grid_h" : "vkc_grid", bufs, 2, &g, sizeof g,
+                       (g.len - 1) / 64 + 1, g.per, rows, 64, 1, 1)) return 0;
+    g_st.copy_grids++;
+    return 1;
+}
+
 int vkc_copy_regions(VkcBuf *dst, VkcBuf *src, const VkcRegion *r, int n) {
+    if (n < 1) return vkc_ready();
+    if (!vkc_ready() || !dst || !src || !r) return 0;
+    if (vkm_copy_grid(dst, src, r, n, 0)) return 1;
     for (int i = 0; i < n; i++) if (!vkc_copy(dst, r[i].dst, src, r[i].src, r[i].n)) return 0;
-    return vkc_ready();
+    return 1;
 }
 /* in the frame's order: the bytes go up in a buffer of their own and are copied there by the batch */
 int vkc_write(VkcBuf *dst, size_t off, const void *src, size_t bytes) {
@@ -549,11 +582,13 @@ int vkc_kvh_ready(void) { return vkc_ready() && q36_chain_ready("vkc_attn_h") &&
 int vkc_copy_regions_h(VkcBuf *dst, VkcBuf *src, const VkcRegion *r, int n) {
     if (!vkc_ready() || !dst || !src || dst == src) return 0;
     if (n < 1) return 1;
+    if (!r) return 0;
+    if (vkm_copy_grid(dst, src, r, n, 1)) return 1;
     uint32_t *reg = malloc((size_t)n * 3 * sizeof *reg), most = 0;
     if (!reg) return 0;
     for (int i = 0; i < n; i++) {
-        if ((r[i].dst + r[i].n) * 2 > dst->bytes || (r[i].src + r[i].n) * 4 > src->bytes || r[i].n > UINT32_MAX ||
-            r[i].dst > UINT32_MAX || r[i].src > UINT32_MAX) { free(reg); return 0; }
+        if (!vkm_span(dst, r[i].dst, r[i].n, 2) || !vkm_span(src, r[i].src, r[i].n, 4) ||
+            r[i].n > UINT32_MAX || r[i].dst > UINT32_MAX - r[i].n || r[i].src > UINT32_MAX - r[i].n) { free(reg); return 0; }
         reg[3 * i] = (uint32_t)r[i].dst; reg[3 * i + 1] = (uint32_t)r[i].src; reg[3 * i + 2] = (uint32_t)r[i].n;
         if (r[i].n > most) most = (uint32_t)r[i].n;
     }
