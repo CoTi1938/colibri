@@ -14,6 +14,14 @@ int main(void) {
 #ifdef _OPENMP
     omp_set_num_threads(1);
 #endif
+    /* The same two experts in a suffix must be summed in the same order
+     * whether the preceding row was already in the prefix store or not. */
+    const int chosen[] = {7, 2, 2, 7};
+    int full[4], suffix[2];
+    check(glm53_expert_union(full, chosen, 4) == 2, "one entry per distinct expert");
+    check(glm53_expert_union(suffix, chosen + 2, 2) == 2, "suffix contains both experts");
+    check(full[0] == 2 && full[1] == 7 && !memcmp(full, suffix, sizeof suffix),
+          "expert order is independent of the restored prefix");
     GModel m={0}; Cfg *c=&m.c;
     c->n_layers=2; c->kv_lora=8; c->index_hd=4; c->vocab=256;
     c->kda_heads=2; c->kda_hd=4; c->kda_proj=8; c->conv_k=2; c->is_full[0]=1;

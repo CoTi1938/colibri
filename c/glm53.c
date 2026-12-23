@@ -3491,7 +3491,7 @@ static void glm53_cluster_fail(const Glm53Worker *w, int layer) {
 }
 
 /* The routed experts of one layer, on the workers. ids is the union of the
- * chosen experts in first-use order; the result is added to out in that same
+ * chosen experts in ascending ID order; the result is added to out in that same
  * order, token by token, exactly as ffn_layer's CPU loop adds it. */
 static void glm53_cluster_moe(GModel *m, int layer, const float *x, int tokens,
                               const int *chosen, const float *weight,
@@ -3906,6 +3906,26 @@ static int glm53_expert_worker(const char *dir, int port) {
 }
 #endif
 
+/* Both the CPU and the cluster accumulate a row's experts in the order
+ * of this union. First occurrence depends on which other tokens share
+ * the batch, so restoring a prefix could change the last bits of logits.
+ * Sort the distinct IDs without disturbing the router's picks or weights. */
+static int glm53_expert_union(int *ids, const int *chosen, size_t count) {
+    int n = 0;
+    for (size_t i = 0; i < count; i++) {
+        const int eid = chosen[i];
+        int j = 0;
+        while (j < n && ids[j] < eid) j++;
+        if (j < n) {
+            if (ids[j] == eid) continue;
+            memmove(ids + j + 1, ids + j, (size_t)(n - j) * sizeof(*ids));
+        }
+        ids[j] = eid;
+        n++;
+    }
+    return n;
+}
+
 /* Il MoE, in due tempi.
  *
  * Prima si decide: per ogni token del blocco quali esperti servono e con che
@@ -4031,15 +4051,9 @@ static void ffn_layer_ex(GModel *m, const GLayer *l, int index, const float *x,
         return;
     }
 #endif
-    /* unione dei distinti, nell'ordine in cui compaiono */
     int *union_ids = malloc((size_t)tokens * topk * sizeof(int));
-    int n_union = 0;
     if (!union_ids) { fprintf(stderr, "OOM building expert union\n"); exit(1); }
-    for (int i = 0; i < tokens * topk; i++) {
-        int seen = 0;
-        for (int j = 0; j < n_union; j++) if (union_ids[j] == chosen[i]) { seen = 1; break; }
-        if (!seen) union_ids[n_union++] = chosen[i];
-    }
+    int n_union = glm53_expert_union(union_ids, chosen, (size_t)tokens * topk);
 
     /* With expert workers the routed experts are computed remotely here, and
      * the block loop below finds nothing left to read. Falling through (not
