@@ -2073,7 +2073,7 @@ ifneq ($(EXE),)
 .PHONY: qwen38
 qwen38: qwen38$(EXE)
 endif
-Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_cuda_policy.h cuda_chain.h coli_env.h
+Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_cuda_policy.h cuda_chain.h coli_env.h qwen38_flash_cuda.h q38_flash_layers.h q38_flash_residency.h
 qwen38$(EXE): qwen38.c $(Q38_CHAIN_HEADERS) $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(VK_SPV) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) .build-config
 	$(CC) $(QWEN36_CFLAGS) $(CHAIN_METAL_CFLAGS) $(QWEN38_METAL_CFLAGS) qwen38.c $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) -o qwen38$(EXE) $(QWEN36_LDFLAGS)
 
@@ -4340,6 +4340,8 @@ install: colibri-tui$(EXE) colibri$(EXE) glm53$(EXE) inkling$(EXE) kimi_k3$(EXE)
 	$(INSTALL) -m 755 olmoe$(EXE) $(DESTDIR)$(LIBEXECDIR)/olmoe$(EXE)
 	$(INSTALL) -m 755 qwen36$(EXE) $(DESTDIR)$(LIBEXECDIR)/qwen36$(EXE)
 	$(INSTALL) -m 755 qwen38$(EXE) $(DESTDIR)$(LIBEXECDIR)/qwen38$(EXE)
+	$(INSTALL) -d $(DESTDIR)$(LIBEXECDIR)/profiles
+	$(INSTALL) -m 644 profiles/qwen38-cuda.q38 profiles/qwen38-flash-next.coli_usage $(DESTDIR)$(LIBEXECDIR)/profiles/
 	$(INSTALL) -m 755 qwenimage$(EXE) $(DESTDIR)$(LIBEXECDIR)/qwenimage$(EXE)
 	$(INSTALL) -m 755 laya$(EXE) $(DESTDIR)$(LIBEXECDIR)/laya$(EXE)
 	$(INSTALL) -m 755 gliner_decide$(EXE) $(DESTDIR)$(LIBEXECDIR)/gliner_decide$(EXE)

@@ -211,6 +211,16 @@ class MakefilePlatformTests(unittest.TestCase):
         self.assertNotIn("-DCOLI_Q38_LT", dll)
         self.assertNotIn("-lcublasLt", dll)
 
+    def test_q38_profiles_installed_beside_engine(self):
+        out = self._dry_run("install", "x86_64-unknown-linux-gnu",
+                            DESTDIR="/stage", PREFIX="/opt/coli").stdout
+        directory = "/stage/opt/coli/libexec/colibri/profiles"
+        self.assertIn("-d " + directory, out)
+        for name in ("qwen38-cuda.q38", "qwen38-flash-next.coli_usage"):
+            self.assertTrue((C_DIR / "profiles" / name).is_file())
+            self.assertTrue(any("profiles/" + name in line and line.endswith(directory + "/")
+                                for line in out.splitlines()), name)
+
     def test_q38_static_package_has_no_direct_blas_dependency(self):
         for arch, target in (("x86_64", "portable"), ("aarch64", "portable-arm")):
             with self.subTest(arch=arch):

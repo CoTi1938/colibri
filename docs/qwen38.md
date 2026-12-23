@@ -1026,6 +1026,19 @@ fixture's oracle with the layers on the fake card.
 
 ### The chain on the card (`COLI_CUDA_CHAIN`)
 
+The optional `profiles/qwen38-cuda.q38` file seeds cold expert placement.
+`make install` places it and the fallback `qwen38-flash-next.coli_usage`
+beside the engine under `profiles/`. Linux also checks that directory when
+you launch the engine from a different working directory. Saved usage
+history takes precedence at startup. Set `COLI_CUDA_Q38_PROFILE=0` to skip
+the CUDA profile or supply a path to use a different file.
+
+The file starts with the eight bytes `Q38EXP1\0`, followed by 48 layers of
+512 records in expert order. Each record contains four little-endian 16-bit
+integers. The first is a count from 0 to 1024, the next two are unsigned
+reuse estimates divided by 65535, and the last is a signed placement
+margin divided by 4096. The router still selects experts from the input.
+
 On by default for a GGUF and for native FP8 experts once the CUDA tier took them;
 `COLI_CUDA_CHAIN=0` turns it off (the measurement below is the FP8 checkpoint).
 With the chain on, the MTP head's routed experts reach the card from a GGUF only

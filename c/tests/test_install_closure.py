@@ -119,6 +119,10 @@ class InstalledRuntime(unittest.TestCase):
             for module in (HERE / "tools").glob("*.py"):
                 shutil.copy2(module, source / "tools" / module.name)
             data = [p for p in pack_python.needed(HERE) if p.suffix != ".py"]
+            # The engine opens these files beside its executable, outside the Python import graph.
+            (source / "profiles").mkdir()
+            data.extend(HERE / "profiles" / name for name in
+                        ("qwen38-cuda.q38", "qwen38-flash-next.coli_usage"))
             for asset in data:
                 shutil.copy2(asset, source / asset.relative_to(HERE))
             shutil.copytree(HERE.parent / "ui", source.parent / "ui",

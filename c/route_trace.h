@@ -76,6 +76,7 @@ static const char *rt_engine_of(uint32_t id){
 
 /* ---- state: owned here so a new engine defines no storage and no format ---- */
 static uint32_t **rt_c;                         /* [n_layers+1][n_experts] counters */
+static uint32_t **rt_snap;                      /* optional post-init snapshot for deterministic serve reset */
 static int rt_nl = -1, rt_ne;                   /* rows 0..rt_nl inclusive */
 static uint32_t rt_id;                          /* this engine's id */
 static const char *rt_engine = "";
@@ -122,11 +123,48 @@ static int rt_tracing(void){ return rt_fp != NULL; }
  * use this explicit cleanup so sanitizer runs also cover a complete lifecycle. */
 static void rt_destroy(void){
     if(rt_fp){ fclose(rt_fp); rt_fp = NULL; }
+    if(rt_snap){
+        for(int i = 0; i <= rt_nl; i++) free(rt_snap[i]);
+        free(rt_snap);
+        rt_snap = NULL;
+    }
     if(rt_c){
         for(int i = 0; i <= rt_nl; i++) free(rt_c[i]);
         free(rt_c);
     }
     rt_c = NULL; rt_nl = -1; rt_ne = 0; rt_id = 0; rt_engine = ""; rt_call = 0;
+}
+
+static void rt_snapshot_init(void){
+    if(!rt_c || rt_nl < 0 || rt_ne < 1) return;
+    if(!rt_snap){
+        rt_snap = (uint32_t**)calloc((size_t)rt_nl + 1, sizeof(uint32_t*));
+        if(!rt_snap) return;
+    }
+    for(int i = 0; i <= rt_nl; i++){
+        if(!rt_c[i]){ free(rt_snap[i]); rt_snap[i] = NULL; continue; }
+        if(!rt_snap[i]) rt_snap[i] = (uint32_t*)malloc((size_t)rt_ne * sizeof(uint32_t));
+        if(rt_snap[i]) memcpy(rt_snap[i], rt_c[i], (size_t)rt_ne * sizeof(uint32_t));
+    }
+}
+
+static void rt_snapshot_restore(void){
+    if(!rt_c || !rt_snap || rt_nl < 0 || rt_ne < 1) return;
+    for(int i = 0; i <= rt_nl; i++)
+        if(rt_c[i] && rt_snap[i]) memcpy(rt_c[i], rt_snap[i], (size_t)rt_ne * sizeof(uint32_t));
+    rt_call = 0;
+}
+
+static uint64_t rt_counts_fnv64(void){
+    uint64_t h = 14695981039346656037ULL;
+    if(!rt_c || rt_nl < 0 || rt_ne < 1) return h;
+    for(int i = 0; i <= rt_nl; i++){
+        if(!rt_c[i]) continue;
+        const unsigned char *p = (const unsigned char *)rt_c[i];
+        size_t nb = (size_t)rt_ne * sizeof(uint32_t);
+        for(size_t b = 0; b < nb; b++){ h ^= (uint64_t)p[b]; h *= 1099511628211ULL; }
+    }
+    return h;
 }
 
 /* Release a layer's counter row, so rt_counts(layer) is NULL for a layer that does not
