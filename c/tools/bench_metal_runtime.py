@@ -94,7 +94,8 @@ def compare(exes, args):
         cases = tuple(f"{op}{bits}-s{s}-p{pos}-d{d}" for op in ("a", "r") for bits in (32, 16)
                       for s, pos, d in shapes)
     elif args.norm:
-        cases = tuple(f"n{n}-d{d}" for n in (1, 8, 32, 128) for d in (32, 64, 128, 256, 512, 2048, 4096, 7168))
+        dims = (32, 64, 128, 256, 512, 1024, 1536, 2048, 3072, 4096, 4608, 5120, 6144, 7168, 8192)
+        cases = tuple(f"n{n}-d{d}" for n in (1, 8, 32, 128) for d in dims)
     elif args.router:
         cases = tuple(f"r{r}-e{e}" for e in (16, 32, 64, 128, 256) for r in (1, 8, 9, 32, 128, 512, 1024, 2048))
         cases += ("d8-i256-o32", "d9-i259-o35", "d64-i256-o32", "d65-i259-o129", "d128-i512-o64")

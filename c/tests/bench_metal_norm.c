@@ -8,7 +8,7 @@
 #include <time.h>
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "line %d failed: %s\n", __LINE__, #x); exit(1); } } while (0)
-enum { MAX_D = 7168, MAX_N = 128, PAD = 5, CAP = MAX_N * (MAX_D + PAD) + PAD };
+enum { MAX_D = 8192, MAX_N = 128, PAD = 5, CAP = MAX_N * (MAX_D + PAD) + PAD };
 static VkcBuf *x, *y, *w;
 int vkm_bench_original_norm;
 
@@ -48,14 +48,18 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 2 * MAX_D + 1; i++) weights[i] = (float)((i % 47) - 23) * 0.03723f;
     FILE *f = fopen(argv[1], "wb");
     CHECK(f);
-    const int sizes[] = {1, 7, 31, 32, 33, 64, 87, 128, 191, 255, 256, 257, 512, 769, 2048, 4096, 7168};
+    const int sizes[] = {1, 7, 31, 32, 33, 64, 87, 128, 191, 255, 256, 257, 512, 513, 769, 1024, 1025, 2048,
+                         2049, 3072, 3073, 4096, 4097, 5120, 5121, 6144, 6145, 7168, 7169, 8192};
     const int modes[] = {0, VKC_NORM_ADD1, VKC_NORM_NOW, VKC_NORM_L2 | VKC_NORM_NOW, VKC_NORM_PRESCALE};
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++)
         for (size_t j = 0; j < sizeof modes / sizeof *modes; j++)
-            for (int ip = 0; ip < 2; ip++) run(f, 11, sizes[i], modes[j], ip);
+            for (int ip = 0; ip < 2; ip++) {
+                run(f, 1, sizes[i], modes[j], ip);
+                run(f, 11, sizes[i], modes[j], ip);
+            }
     CHECK(!fclose(f));
     for (int i = 0; i < CAP; i++) ((float *)vkc_ptr(x))[i] = (float)((i % 109) - 54) * 0.01611f;
-    const int dims[] = {32, 64, 128, 256, 512, 2048, 4096, 7168};
+    const int dims[] = {32, 64, 128, 256, 512, 1024, 1536, 2048, 3072, 4096, 4608, 5120, 6144, 7168, 8192};
     const int segments[] = {1, 8, 32, 128};
     int index, optimized;
     puts("ok");

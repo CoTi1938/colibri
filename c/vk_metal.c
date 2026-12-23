@@ -421,15 +421,21 @@ int vkc_norm(VkcBuf *x, VkcBuf *w, VkcBuf *y, const VkcNorm *p) {
     if (!vkc_ready() || !x || !y || p->nseg < 1) return p->nseg == 0 && vkc_ready();
     q36_tensor *bufs[3] = {x->t, w ? w->t : NULL, y->t};
     g_st.ops++;
-    int small = p->D > 0 && p->D <= 256 && (p->D <= 128 || p->nseg >= 8);
+    int optimize = p->D > 0;
 #ifdef COLI_BENCH_NORM
     extern int vkm_bench_original_norm;
-    if (vkm_bench_original_norm) small = 0;
+    if (vkm_bench_original_norm) optimize = 0;
 #endif
-    if (small) {
+    if (optimize && p->D <= 256 && (p->D <= 128 || p->nseg >= 8)) {
         const char *name = p->D <= 32 ? "vkc_norm32" : p->D <= 64 ? "vkc_norm64" :
                            p->D <= 128 ? "vkc_norm128" : "vkc_norm256";
         if (q36_chain_run(name, bufs, 3, p, sizeof *p, (uint32_t)p->nseg, 1, 1, 32, 1, 1)) return 1;
+    } else if (optimize && p->D <= 7168) {
+        /* Round up to a multiple of 1024 elements, limiting register use on long prompts. */
+        static const char *const kernels[] = {"vkc_norm_w4", "vkc_norm_w8", "vkc_norm_w12", "vkc_norm_w16",
+                                               "vkc_norm_w20", "vkc_norm_w24", "vkc_norm_w28"};
+        const char *name = p->D <= 512 ? "vkc_norm_w2" : kernels[(p->D - 1) / 1024];
+        if (q36_chain_run(name, bufs, 3, p, sizeof *p, (uint32_t)p->nseg, 1, 1, 256, 1, 1)) return 1;
     }
     return q36_chain_run("vkc_norm", bufs, 3, p, sizeof *p, (uint32_t)p->nseg, 1, 1, 256, 1, 1);
 }

@@ -133,6 +133,63 @@ kernel void vkc_norm(device const float *x [[buffer(0)]], device const float *w 
     }
 }
 
+// Retain the scaled inputs for the output. Each thread covers up to R
+// values, in the same order as the general loop, including for in-place use.
+template <int R>
+kernel void vkc_norm_wide(device const float *x [[buffer(0)]], device const float *w [[buffer(1)]],
+                     device float *y [[buffer(2)]], constant vkc_norm_args &p [[buffer(15)]],
+                     uint2 wg [[threadgroup_position_in_grid]], uint2 nwg [[threadgroups_per_grid]],
+                     uint tid_ [[thread_index_in_threadgroup]], ushort lane [[thread_index_in_simdgroup]]) {
+    threadgroup float red[256];
+    int g = int(wg.x + wg.y * nwg.x);
+    if (g >= p.nseg) return;
+    int row = g / p.per_row, j = g - row * p.per_row;
+    int xb = p.x_off + row * p.x_row + j * p.x_seg;
+    int yb = p.y_off + row * p.y_row + j * p.y_seg;
+    int wb = p.w_off + (p.w_mod > 0 ? (j % p.w_mod) * p.D : 0);
+    int tid = int(tid_);
+    bool pre = (p.flags & 8) != 0;
+    float values[R];
+    float acc = 0.f;
+#pragma unroll
+    for (int k = 0; k < R; k++) {
+        int i = tid + k * 256;
+        float v = i < p.D ? x[xb + i] : 0.f;
+        float scale = i >= p.D || (!pre && (p.flags & 2)) ? 1.f : w[wb + i];
+        if (!pre && !(p.flags & 2) && (p.flags & 1)) scale += 1.f;
+        values[k] = v * scale;
+        if (pre) v = values[k];
+        acc += v * v;
+    }
+    red[tid] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    // Form the same 128, 64, 32, ... tree in every SIMD group. All
+    // eight groups see the same read-only partial sums after one fence.
+    float a = red[lane]      + red[lane + 128];
+    float b = red[lane + 32] + red[lane + 160];
+    float c = red[lane + 64] + red[lane + 192];
+    float d = red[lane + 96] + red[lane + 224];
+    float sum = (a + c) + (b + d);
+#pragma unroll
+    for (ushort h = 16; h > 0; h >>= 1) sum += simd_shuffle_down(sum, h);
+    sum = simd_broadcast_first(sum);
+    float r = (p.flags & 4) != 0 ? 1.0f / sqrt(sum + p.eps) : 1.0f / sqrt(sum / float(p.D) + p.eps);
+#pragma unroll
+    for (int k = 0; k < R; k++) {
+        int i = tid + k * 256;
+        if (i < p.D) y[yb + i] = values[k] * r * p.post;
+    }
+}
+typedef decltype(vkc_norm_wide<2>) vkc_norm_t;
+template [[host_name("vkc_norm_w2")]] kernel vkc_norm_t vkc_norm_wide<2>;
+template [[host_name("vkc_norm_w4")]] kernel vkc_norm_t vkc_norm_wide<4>;
+template [[host_name("vkc_norm_w8")]] kernel vkc_norm_t vkc_norm_wide<8>;
+template [[host_name("vkc_norm_w12")]] kernel vkc_norm_t vkc_norm_wide<12>;
+template [[host_name("vkc_norm_w16")]] kernel vkc_norm_t vkc_norm_wide<16>;
+template [[host_name("vkc_norm_w20")]] kernel vkc_norm_t vkc_norm_wide<20>;
+template [[host_name("vkc_norm_w24")]] kernel vkc_norm_t vkc_norm_wide<24>;
+template [[host_name("vkc_norm_w28")]] kernel vkc_norm_t vkc_norm_wide<28>;
+
 // One SIMD group per short segment. Split the original 256-lane tree
 // across registers first (128, 64, 32 apart), then shuffle across lanes.
 // A lane also retains the scaled inputs for the output, including in-place.
