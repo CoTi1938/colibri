@@ -351,11 +351,10 @@ static int bufs_grow(XbBufs *b, size_t rows) {
 }
 /* one product of an expert over its rows [r0, r0 + n) of the packed buffers */
 static int xb_proj(const ColiVkTensor *t, q36_tensor *in, int in_w, q36_tensor *out, int out_w, size_t r0, int n) {
-    q36_tensor *xv = q36_tensor_view(in, r0 * (size_t)in_w * 4, (size_t)n * in_w * 4);
-    q36_tensor *yv = q36_tensor_view(out, r0 * (size_t)out_w * 4, (size_t)n * out_w * 4);
-    int ok = xv && yv && vkm_mm(t, xv, yv, n);
-    q36_tensor_free(xv); q36_tensor_free(yv);
-    return ok;
+    if (!t || t->I != in_w || t->O != out_w || in_w < 1 || out_w < 1 || n < 1) return 0;
+    size_t ins = q36_tensor_bytes(in) / 4 / in_w, outs = q36_tensor_bytes(out) / 4 / out_w;
+    if (r0 > ins || (size_t)n > ins - r0 || r0 > outs || (size_t)n > outs - r0) return 0;
+    return vkm_mm(t, in, r0 * in_w, out, r0 * out_w, n);
 }
 /* COLI_METAL_XB_FUSED (on): a batch whose experts are all slots of one layer's GGUF types, with SwiGLU and no clamp,
  * on the fused kernels; 0 runs every batch an expert at a time */

@@ -448,11 +448,11 @@ int vkm_fmt_ok(int fmt, int gs) {
     if (fmt == 4 || fmt == 7 || fmt == 12 || fmt == 13) return gs > 0;
     return fmt >= 100 && fmt < 200 && q36_gq_row_bytes(fmt - 100, 256) > 0;   /* the block types q36_dot_gq takes */
 }
-int vkm_mm(const ColiVkTensor *t, q36_tensor *x, q36_tensor *y, int S) {
+int vkm_mm(const ColiVkTensor *t, q36_tensor *x, size_t xo, q36_tensor *y, size_t yo, int S) {
     if (!t || !x || !y || S < 1 || !vkm_fmt_ok(t->fmt, t->gs)) return 0;
-    if (t->fmt >= 100) return q36_dot_gq(y, x, t->w, t->fmt - 100, 1.f, S, t->I, t->O);
-    struct { int fmt, S, I, O, rb, gs, x_off, y_off; } a = {t->fmt, S, t->I, t->O,
-        (int)coli_vk_tensor_row_bytes(t->fmt, t->I), t->gs, 0, 0};
+    if (t->fmt >= 100) return q36_dot_gq_at(y, yo, x, xo, t->w, t->fmt - 100, 1.f, S, t->I, t->O);
+    struct { int fmt, S, I, O, rb, gs; uint64_t x_off, y_off; } a = {t->fmt, S, t->I, t->O,
+        (int)coli_vk_tensor_row_bytes(t->fmt, t->I), t->gs, xo, yo};
     q36_tensor *bufs[4] = {x, t->w, t->sc, y};
     uint32_t cols = groups((uint64_t)t->O, 8);
     if (t->O >= 128 && t->I >= 128) {
@@ -473,11 +473,9 @@ int vkc_matmul_epi(ColiVkTensor *t, VkcBuf *x, size_t xo, VkcBuf *y, size_t yo, 
 }
 int vkc_matmul(ColiVkTensor *t, VkcBuf *x, size_t xo, VkcBuf *y, size_t yo, int S) {
     if (!vkc_ready() || !t || !x || !y || S < 1) return 0;
-    size_t xb = (size_t)S * t->I * 4, yb = (size_t)S * t->O * 4;
-    if (xo * 4 + xb > x->bytes || yo * 4 + yb > y->bytes) return 0;
-    q36_tensor *xv = q36_tensor_view(x->t, xo * 4, xb), *yv = q36_tensor_view(y->t, yo * 4, yb);
-    int ok = xv && yv && vkm_mm(t, xv, yv, S);
-    q36_tensor_free(xv); q36_tensor_free(yv);
+    if (xo > x->bytes / 4 || (size_t)S * t->I > x->bytes / 4 - xo ||
+        yo > y->bytes / 4 || (size_t)S * t->O > y->bytes / 4 - yo) return 0;
+    int ok = vkm_mm(t, x->t, xo, y->t, yo, S);
     if (ok) { g_st.ops++; g_st.matmuls++; g_matmuls++; }
     return ok;
 }

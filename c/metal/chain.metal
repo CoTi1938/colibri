@@ -708,7 +708,7 @@ kernel void vkc_ple(device const float *keys [[buffer(0)]], device float *hyp [[
 // even column, value - 8) times the row's scale; 4 int4 and 13 int8 times a scale a group of gs inputs; 10 f32, 11
 // bf16, 14 f16 (no scale), 7 MXFP4 (E2M1 nibbles packed as int4's) and 12 FP8 E4M3 times a scale a group. A row of W
 // is rb bytes (the engine's rows, one after the other).
-struct vkc_qmv_args { int fmt, S, I, O, rb, gs, x_off, y_off; };
+struct vkc_qmv_args { int fmt, S, I, O, rb, gs; ulong x_off, y_off; };
 // FP8 E4M3 (qmatmul.comp's e4m3): bias 7, 0x7F / 0xFF NaN, subnormals m * 2^-9
 inline float vkc_e4m3(uint b) {
     if ((b & 0x7fu) == 0x7fu) return as_type<float>(0x7fc00000u);

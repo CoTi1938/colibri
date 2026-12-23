@@ -100,6 +100,10 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
     int ok = coli_vk_tensor_ensure(&t, w, NULL, fmt, I, O, 0);
     VkcBuf *X = up(x, (size_t)S * I + xo), *Y = vkc_buf(((size_t)S * O + yo) * 4, VKC_DEV);
     vkc_begin();
+    CHECK(!vkc_matmul(t, X, (size_t)xo + 1, Y, yo, S) && !vkc_matmul(t, X, xo, Y, (size_t)yo + 1, S),
+          "vkc_matmul accepted a truncated activation fmt %d", fmt);
+    CHECK(!vkc_matmul(t, X, SIZE_MAX / 4 + 1, Y, yo, S) && !vkc_matmul(t, X, xo, Y, SIZE_MAX / 4 + 1, S),
+          "vkc_matmul accepted a wrapping offset fmt %d", fmt);
     ok = ok && vkc_matmul(t, X, (size_t)xo, Y, (size_t)yo, S) && vkc_submit(1);
     float *ref = malloc((size_t)S * O * sizeof(float)), *got = ok ? down(Y, (size_t)yo, (size_t)S * O) : NULL;
     for (int s = 0; s < S; s++) for (int o = 0; o < O; o++) {

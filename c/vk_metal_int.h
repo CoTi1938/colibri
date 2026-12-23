@@ -26,9 +26,9 @@ struct ColiVkTensor {
 int vkm_open(void);                  /* the Metal device and the chain's library, once; 1 when usable */
 int vkm_sync(void);                  /* every batch committed done: q36_gpu_sync, spun first (COLI_METAL_SPIN_MS) */
 /* y (S rows of O floats) = x (S rows of I floats) times t's rows, encoded on the current batch: q36_dot_gq for
- * a GGUF's blocks, chain.metal's vkc_qmv for the per-row formats; x and y are views. 0 for a format it does not
+ * a GGUF's blocks, chain.metal's vkc_qmv for the per-row formats; xo and yo count floats. 0 for a format it does not
  * take. */
-int vkm_mm(const ColiVkTensor *t, q36_tensor *x, q36_tensor *y, int S);
+int vkm_mm(const ColiVkTensor *t, q36_tensor *x, size_t xo, q36_tensor *y, size_t yo, int S);
 int vkm_fmt_ok(int fmt, int gs);     /* vkm_mm takes fmt (with gs for the grouped ones) */
 void vkm_pool_release(ColiVkTensor *t);   /* a tier tensor's bytes back to its pool (coli_vk_tensor_free) */
 #endif

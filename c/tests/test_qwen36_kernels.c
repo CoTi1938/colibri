@@ -1820,6 +1820,10 @@ static void test_gq_refusals(void) {
     took += q36_dot_gq(y, x, w, GQ_F16, 1.f, 1, 256, 16);
     took += q36_dot_gq(y, x, w, GQ_Q4_K, 1.f, 1, 288, 16);        /* a partial block */
     took += q36_dot_gq(y, x, w, GQ_Q8_0, 1.f, 1, 4096, 8192);     /* weights past the tensor */
+    took += q36_dot_gq_at(y, 0, x, 1, w, GQ_Q8_0, 1.f, 1, 4096, 8);
+    took += q36_dot_gq_at(y, 16380, x, 0, w, GQ_Q8_0, 1.f, 1, 256, 8);
+    took += q36_dot_gq_at(y, 0, x, SIZE_MAX / 4 + 1, w, GQ_Q8_0, 1.f, 1, 256, 8);
+    took += q36_dot_gq_at(y, SIZE_MAX, x, 0, w, GQ_Q8_0, 1.f, 1, 256, 8);
     took += q36_dot_gq(y, x, odd, GQ_Q8_0, 1.f, 1, 256, 16);      /* weights at an odd offset */
     took += q36_gq_dequant(y, w, GQ_IQ2_XXS, 1, 256);
     took += q36_gq_dequant(y, odd, GQ_Q8_0, 1, 256);

@@ -1688,11 +1688,13 @@ static uint32_t q36_gq_lanes(int type, int n) {
 
 /* The checks of a product of `rows` rows of x by a GGUF matrix of out rows; its row bytes, 0 when refused.
  * The blocks' f16 fields are read as halves: the weights must start at an even offset. */
-static uint64_t q36_gq_fits(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, int rows, int in, int out) {
+static uint64_t q36_gq_fits(q36_tensor *y, size_t yo, q36_tensor *x, size_t xo, q36_tensor *w,
+                            int type, int rows, int in, int out) {
     uint64_t rb = q36_gq_row_bytes(type, in);
     if (rows < 1 || out < 1 || !rb || rb > UINT32_MAX || (uint64_t)rows * out > UINT32_MAX ||
-        !q36_fits(w, rb * (uint64_t)out) || w->offset % 2 || !q36_fits(x, (uint64_t)rows * in * F4) ||
-        !q36_fits(y, (uint64_t)rows * out * F4)) return 0;
+        !q36_fits(w, rb * (uint64_t)out) || w->offset % 2 ||
+        !x || xo > x->bytes / F4 || (uint64_t)rows * in > x->bytes / F4 - xo ||
+        !y || yo > y->bytes / F4 || (uint64_t)rows * out > y->bytes / F4 - yo) return 0;
     return rb;
 }
 
@@ -1731,7 +1733,12 @@ static id<MTLComputePipelineState> q36_gq_pipe(int type, Q36GqOp op) {
 }
 
 int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scale, int rows, int in, int out) {
-    uint64_t rb = q36_gq_fits(y, x, w, type, rows, in, out);
+    return q36_dot_gq_at(y, 0, x, 0, w, type, scale, rows, in, out);
+}
+
+int q36_dot_gq_at(q36_tensor *y, size_t yo, q36_tensor *x, size_t xo, q36_tensor *w, int type, float scale,
+                  int rows, int in, int out) {
+    uint64_t rb = q36_gq_fits(y, yo, x, xo, w, type, rows, in, out);
     if (!rb) return 0;
     @autoreleasepool {
         q36_gq_args a = {(uint32_t)rows, (uint32_t)in, (uint32_t)out, (uint32_t)type, (uint32_t)rb, scale,
@@ -1746,7 +1753,8 @@ int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scal
             : k == K_DOT_GQ_VEC && a.lpr == 32 ? q36_gq_pipe(type, GQ_WIDE) : nil;
         id<MTLComputeCommandEncoder> e = fast ? q36_compute(fast) : q36_encoder(k);
         if (!e) return 0;
-        q36_bind(e, w, 0); [e setBuffer:g_gq_table offset:0 atIndex:1]; q36_bind(e, x, 2); q36_bind(e, y, 3);
+        q36_bind(e, w, 0); [e setBuffer:g_gq_table offset:0 atIndex:1];
+        q36_bind_at(e, x, xo * F4, 2); q36_bind_at(e, y, yo * F4, 3);
         [e setBytes:&a length:sizeof(a) atIndex:4];
         if (k == K_DOT_GQ_MM) {
             [e setThreadgroupMemoryLength:32 * 32 * F4 atIndex:0];      /* the x tile */

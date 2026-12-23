@@ -25,6 +25,8 @@ def build(folder, label, revision, rows, crossover=False, transfers=False, route
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
+    if rows:
+        sources.append("vk_metal_int.h")
     extra = ["vk_metal.c", "vk_metal_tier.c"] if rows else []
     for path in sources + extra:
         data = (subprocess.check_output(["git", "show", revision + ":c/" + path], cwd=C)

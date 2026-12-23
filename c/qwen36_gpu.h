@@ -205,6 +205,9 @@ uint64_t q36_gq_row_bytes(int type, int n);
  * matrix-vector kernels spread them, the scales applied to the integer sums (a row's bits do
  * not depend on the batch); more rows on the matrix units, each lane decoding its own weights.
  * 0, with nothing encoded, for a type or shape it does not take. */
+/* Offsets are in floats, from the start of each tensor. */
+int q36_dot_gq_at(q36_tensor *y, size_t yo, q36_tensor *x, size_t xo, q36_tensor *w, int type, float scale,
+                  int rows, int in, int out);
 int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scale, int rows, int in, int out);
 /* The decoded weights of `rows` rows, gq_dequant_row's bits (the decoders' test). */
 int q36_gq_dequant(q36_tensor *y, q36_tensor *w, int type, int rows, int in);
