@@ -20,7 +20,7 @@ CASES = ("lookup", "copy", "add", "mixed")
 PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
 
 
-def build(folder, label, revision, rows, crossover=False):
+def build(folder, label, revision, rows, crossover=False, transfers=False):
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
@@ -35,6 +35,8 @@ def build(folder, label, revision, rows, crossover=False):
     subprocess.run(["clang", *flags, "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
                     root / "qwen36_metal.m", "-o", obj], cwd=C, check=True)
     driver = "tests/bench_metal_rows.c" if rows else "tests/bench_metal_runtime.c"
+    if transfers:
+        driver = "tests/bench_metal_transfers.c"
     subprocess.run(["clang", *flags, "-O3", "-std=gnu2x", "-I.", "-DCOLI_VULKAN", "-DCOLI_METAL",
                     driver, obj, *(root / path for path in extra), "-framework", "Metal",
                     "-framework", "Foundation", "-o", exe], cwd=C, check=True)
@@ -68,13 +70,16 @@ def equal_outputs(files):
                 first = next(i for i, (x, y) in enumerate(zip(data, other)) if x != y)
                 raise RuntimeError(f"outputs differ at float {(pos + first) // 4}")
             pos += len(data)
-    print(f"Identical output across both builds ({sizes[0] // 4} floats).")
+    print(f"Identical output across both builds ({sizes[0]} bytes).")
 
 
 def compare(exes, args):
     cases = CASES
     extra = []
-    if args.decode or args.crossover:
+    if args.transfers:
+        cases = tuple(f"kv{bits}-{n}" for bits in (32, 16) for n in (1, 8, 64, 256))
+        cases += ("single-8192", "burst-128", "burst-4096", "single-262144")
+    elif args.decode or args.crossover:
         cases = ("top1", "top2", "top4", "top8")
         extra = ["--decode"]
     elif args.experts:
@@ -85,8 +90,8 @@ def compare(exes, args):
         extra = ["--gguf"]
     elif args.rows:
         cases = PROJECTIONS
-    matrix = bool(args.rows or extra)
-    stages = ("gpu", "total") if matrix else ("record", "total")
+    matrix = bool(args.rows or args.transfers or extra)
+    stages = ("gpu", "total") if matrix and not args.transfers else ("record", "total")
     files = [exe.with_suffix(".bin") for exe in exes]
 
     @contextlib.contextmanager
@@ -154,6 +159,7 @@ def main():
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
+    mode.add_argument("--transfers", action="store_true", help="compare KV copies and host writes")
     mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
     mode.add_argument("--decode", action="store_true", help="compare 1 to 8 expert slots for one token")
     mode.add_argument("--experts", action="store_true", help="compare routed experts with small, large and mixed tiles")
@@ -178,8 +184,9 @@ def main():
         if args.crossover:
             exes = [build(folder, "candidate", None, True, crossover=True)]
         else:
-            matrix = args.rows or args.gguf or args.experts or args.decode
-            exes = [build(folder, "base", rev, matrix), build(folder, "candidate", None, matrix)]
+            matrix = args.rows or args.gguf or args.experts or args.decode or args.transfers
+            exes = [build(folder, name, ref, matrix, transfers=args.transfers)
+                    for name, ref in (("base", rev), ("candidate", None))]
         if args.build_only:
             return
         rows = compare(exes, args)
