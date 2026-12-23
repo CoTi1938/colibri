@@ -206,6 +206,7 @@ int main(void) {
     test_copy_regions_h();
     test_ew(); test_ew_gate();
     test_norm(VKC_NORM_ADD1, 0); test_norm(0, 0); test_norm(VKC_NORM_ADD1, 1);
+    test_norm(VKC_NORM_NOW, 1); test_norm(VKC_NORM_L2 | VKC_NORM_NOW, 0);
     test_rope();
     printf("element-wise, norms, rope done (%d failed)\n", fails);
     test_attn(1, 0, 16, 0); test_attn(1, 140, 32, 0); test_attn(5, 200, 64, 0); test_attn(6, 9, 256, 1); test_attn(130, 3, 24, 0);

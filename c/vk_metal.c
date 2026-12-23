@@ -421,6 +421,16 @@ int vkc_norm(VkcBuf *x, VkcBuf *w, VkcBuf *y, const VkcNorm *p) {
     if (!vkc_ready() || !x || !y || p->nseg < 1) return p->nseg == 0 && vkc_ready();
     q36_tensor *bufs[3] = {x->t, w ? w->t : NULL, y->t};
     g_st.ops++;
+    int small = p->D > 0 && p->D <= 256 && (p->D <= 128 || p->nseg >= 8);
+#ifdef COLI_BENCH_NORM
+    extern int vkm_bench_original_norm;
+    if (vkm_bench_original_norm) small = 0;
+#endif
+    if (small) {
+        const char *name = p->D <= 32 ? "vkc_norm32" : p->D <= 64 ? "vkc_norm64" :
+                           p->D <= 128 ? "vkc_norm128" : "vkc_norm256";
+        if (q36_chain_run(name, bufs, 3, p, sizeof *p, (uint32_t)p->nseg, 1, 1, 32, 1, 1)) return 1;
+    }
     return q36_chain_run("vkc_norm", bufs, 3, p, sizeof *p, (uint32_t)p->nseg, 1, 1, 256, 1, 1);
 }
 int vkc_rope(VkcBuf *x, VkcBuf *cs, const VkcRope *p) {

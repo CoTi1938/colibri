@@ -2,9 +2,9 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Use --rows, --gguf, --experts, --decode, --router or --transfers to compare
+Use --rows, --gguf, --experts, --decode, --norm, --router or --transfers to compare
 output bytes. Both builds use the current driver and headers, each with
-its own Metal source. --router checks the baseline, then times both paths
+its own Metal source. --router and --norm check the baseline, then time both paths
 in the same process. Use --crossover without --base for adjacent decode
 timings on the same buffers. Results measure time per operation, not tokens/s.
 """
@@ -21,7 +21,7 @@ CASES = ("lookup", "copy", "add", "mixed")
 PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
 
 
-def build(folder, label, revision, rows, crossover=False, transfers=False, router=False):
+def build(folder, label, revision, rows, crossover=False, transfers=False, router=False, norm=False):
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
@@ -33,12 +33,16 @@ def build(folder, label, revision, rows, crossover=False, transfers=False, route
     flags = ["-DQ36_BENCH_EXPERT_VECTORS"] if crossover else []
     if router and not revision:
         flags.append("-DQ36_BENCH_ROUTER")
+    if norm and not revision:
+        flags.append("-DCOLI_BENCH_NORM")
     obj = root / "runtime.o"
     exe = root / "bench"
     subprocess.run(["clang", *flags, "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
                     root / "qwen36_metal.m", "-o", obj], cwd=C, check=True)
     driver = "tests/bench_metal_rows.c" if rows else "tests/bench_metal_runtime.c"
-    if router:
+    if norm:
+        driver = "tests/bench_metal_norm.c"
+    elif router:
         driver = "tests/bench_metal_router.c"
     elif transfers:
         driver = "tests/bench_metal_transfers.c"
@@ -81,7 +85,9 @@ def equal_outputs(files):
 def compare(exes, args):
     cases = CASES
     extra = []
-    if args.router:
+    if args.norm:
+        cases = tuple(f"n{n}-d{d}" for n in (1, 8, 32, 128) for d in (32, 64, 128, 256, 512, 2048, 4096, 7168))
+    elif args.router:
         cases = tuple(f"r{r}-e{e}" for e in (16, 32, 64, 128, 256) for r in (1, 8, 9, 32, 128, 512, 1024, 2048))
         cases += ("d8-i256-o32", "d9-i259-o35", "d64-i256-o32", "d65-i259-o129", "d128-i512-o64")
         cases += tuple(f"d{r}-i2048-o256" for r in (8, 9, 32, 128, 512))
@@ -99,17 +105,19 @@ def compare(exes, args):
         extra = ["--gguf"]
     elif args.rows:
         cases = PROJECTIONS
-    matrix = bool(args.rows or args.transfers or args.router or extra)
+    matrix = bool(args.rows or args.transfers or args.router or args.norm or extra)
     stages = ("gpu", "total") if matrix and not args.transfers else ("record", "total")
     files = [exe.with_suffix(".bin") for exe in exes]
+
+    paired = args.router or args.norm
 
     @contextlib.contextmanager
     def worker(j):
         cmd = [exes[j], files[j], *extra] if matrix else [exes[j]]
         with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-            if args.router:
+            if paired:
                 if proc.stdout.readline().strip() != "ok":
-                    raise RuntimeError(f"router self-check failed in {proc.args}")
+                    raise RuntimeError(f"snapshot failed in {proc.args}")
             elif not args.crossover:
                 sample(proc, cases)
                 sample(proc, cases)
@@ -119,19 +127,19 @@ def compare(exes, args):
                 raise RuntimeError(f"failed to shut down {proc.args}")
 
     runs = [[], []]
-    if args.crossover or args.router:
-        if args.router:
+    if args.crossover or paired:
+        if paired:
             with worker(0):
-                pass  # The baseline writes its CPU-checked snapshot on startup.
-            print("Single process. A = original router, B = optimized router.")
+                pass  # The baseline writes its snapshot on startup.
+            print("Single process. A = original kernel, B = optimized kernel.")
         else:
             print("Single process. A = generic, B = specialized GGUF expert vectors.")
-        with worker(1 if args.router else 0) as proc:
-            if args.router:
+        with worker(1 if paired else 0) as proc:
+            if paired:
                 equal_outputs(files)
             runs = [[{} for _ in range(args.rounds)] for _ in range(2)]
             for index, case in enumerate(cases):
-                commands = ((f"{index} 0\n", f"{index} 1\n") if args.router
+                commands = ((f"{index} 0\n", f"{index} 1\n") if paired
                             else "ABCDEFGH"[2 * index:2 * index + 2])
                 for i in range(-4, args.rounds):
                     for j in (i % 2, 1 - i % 2):
@@ -179,6 +187,7 @@ def main():
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
+    mode.add_argument("--norm", action="store_true", help="compare shared chain normalization kernels")
     mode.add_argument("--router", action="store_true", help="compare float router projections and ungrouped expert selection")
     mode.add_argument("--transfers", action="store_true", help="compare KV copies and host writes")
     mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
@@ -205,8 +214,8 @@ def main():
         if args.crossover:
             exes = [build(folder, "candidate", None, True, crossover=True)]
         else:
-            matrix = args.rows or args.gguf or args.experts or args.decode or args.transfers
-            exes = [build(folder, name, ref, matrix, transfers=args.transfers, router=args.router)
+            matrix = args.rows or args.gguf or args.experts or args.decode or args.transfers or args.norm
+            exes = [build(folder, name, ref, matrix, transfers=args.transfers, router=args.router, norm=args.norm)
                     for name, ref in (("base", rev), ("candidate", None))]
         if args.build_only:
             return

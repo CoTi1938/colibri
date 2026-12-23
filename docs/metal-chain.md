@@ -24,6 +24,19 @@ and `make -C c tests/test_qwen36_kernels METAL=1` checks the GGUF block kernels.
 The builds need OpenMP (`brew install libomp`). Without it the Makefile says so
 and the CPU side runs on one thread.
 
+### Comparing normalization kernels
+
+The chain normalizes segments of up to 128 values in a single SIMD group.
+Segments of 129 to 256 values take that path when there are at least eight
+segments. The kernel keeps the same summation tree as the 256-thread version
+and reuses its inputs for the output, including in-place normalization.
+
+From the repository root, `python3 c/tools/bench_metal_runtime.py --base
+59cf8b5a --norm --rounds 16` compares the output bytes with the earlier
+runtime. It then alternates the original and selected kernels on the same
+buffers in one process. Timings are per dispatch, averaged over repeated
+operations within a command buffer.
+
 ## What runs where
 
 - **Prompt**: the chain runs the dense layers (attention, DeltaNet, the shared

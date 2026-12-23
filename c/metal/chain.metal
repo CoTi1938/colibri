@@ -133,6 +133,50 @@ kernel void vkc_norm(device const float *x [[buffer(0)]], device const float *w 
     }
 }
 
+// One SIMD group per short segment. Split the original 256-lane tree
+// across registers first (128, 64, 32 apart), then shuffle across lanes.
+// A lane also retains the scaled inputs for the output, including in-place.
+template <int R>
+kernel void vkc_norm_small(device const float *x [[buffer(0)]], device const float *w [[buffer(1)]],
+                           device float *y [[buffer(2)]], constant vkc_norm_args &p [[buffer(15)]],
+                           uint group [[threadgroup_position_in_grid]], ushort lane [[thread_index_in_simdgroup]]) {
+    int g = int(group);
+    if (g >= p.nseg) return;
+    int row = g / p.per_row, j = g - row * p.per_row;
+    int xb = p.x_off + row * p.x_row + j * p.x_seg;
+    int yb = p.y_off + row * p.y_row + j * p.y_seg;
+    int wb = p.w_off + (p.w_mod > 0 ? (j % p.w_mod) * p.D : 0);
+    float terms[R], values[R];
+#pragma unroll
+    for (int k = 0; k < R; k++) {
+        int i = lane + 32 * k;
+        float v = i < p.D ? x[xb + i] : 0.0f;
+        bool pre = (p.flags & 8) != 0;
+        float scale = i >= p.D || (!pre && (p.flags & 2)) ? 1.f : w[wb + i];
+        if (!pre && !(p.flags & 2) && (p.flags & 1)) scale += 1.f;
+        values[k] = v * scale;
+        if (pre) v = values[k];
+        terms[k] = v * v;
+    }
+#pragma unroll
+    for (int h = R / 2; h > 0; h >>= 1)
+        for (int k = 0; k < h; k++) terms[k] += terms[k + h];
+    float sum = terms[0];
+    for (ushort h = 16; h > 0; h >>= 1) sum += simd_shuffle_down(sum, h);
+    sum = simd_broadcast_first(sum);
+    float r = (p.flags & 4) != 0 ? 1.f / sqrt(sum + p.eps) : 1.f / sqrt(sum / float(p.D) + p.eps);
+#pragma unroll
+    for (int k = 0; k < R; k++) {
+        int i = lane + 32 * k;
+        if (i < p.D) y[yb + i] = values[k] * r * p.post;
+    }
+}
+typedef decltype(vkc_norm_small<1>) vkc_norm_small_t;
+template [[host_name("vkc_norm32")]] kernel vkc_norm_small_t vkc_norm_small<1>;
+template [[host_name("vkc_norm64")]] kernel vkc_norm_small_t vkc_norm_small<2>;
+template [[host_name("vkc_norm128")]] kernel vkc_norm_small_t vkc_norm_small<4>;
+template [[host_name("vkc_norm256")]] kernel vkc_norm_small_t vkc_norm_small<8>;
+
 // ---- chain_rope.comp: rotate-half RoPE in place, the host's cosines and sines ---------------------------------
 struct vkc_rope_args {
     int nseg, per_row;
