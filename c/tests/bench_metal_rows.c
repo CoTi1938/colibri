@@ -293,6 +293,17 @@ int main(int argc, char **argv) {
             run(c, f);
             release(c);
         }
+    if (!gguf) {
+        /* Four-channel tiles with short, partial and odd-length input rows.
+         * Output 132 leaves only one SIMD group active in the final group. */
+        const int floats[] = {10, 11, 14};
+        for (size_t i = 0; i < sizeof floats / sizeof *floats; i++)
+            for (size_t j = 0; j < sizeof rows / sizeof *rows; j++) {
+                Case c = prepare(floats[i], rows[j], 137, 132);
+                run(c, f);
+                release(c);
+            }
+    }
     if (gguf) {
         /* Narrow generic kernels, both row cutovers, partial tiles and exact mode. */
         const int boundary[] = {2, 8, 9, 33};
@@ -307,7 +318,8 @@ int main(int argc, char **argv) {
             }
         }
     }
-    const int native[][2] = {{4,1}, {4,4}, {4,8}, {4,32}, {1,32}, {7,32}, {10,32}, {11,32}, {12,32}};
+    const int native[][2] = {{4,1}, {4,4}, {4,8}, {4,32}, {1,32}, {7,32}, {10,32}, {11,32}, {12,32},
+                              {10,1}, {10,4}, {11,1}, {11,4}, {14,1}, {14,4}, {14,32}};
     const int compressed[][2] = {{108,1}, {108,4}, {108,32}, {112,1}, {112,4}, {112,32},
                                   {113,1}, {113,4}, {113,32}, {114,1}, {114,4}, {114,32}};
     const int (*shapes)[2] = gguf ? compressed : native;

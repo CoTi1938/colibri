@@ -18,7 +18,8 @@ import tempfile
 
 C = pathlib.Path(__file__).resolve().parents[1]
 CASES = ("lookup", "copy", "add", "mixed")
-PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
+PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32",
+               "f10-s1", "f10-s4", "f11-s1", "f11-s4", "f14-s1", "f14-s4", "f14-s32")
 
 
 def build(folder, label, revision, rows, crossover=False, transfers=False, router=False, norm=False, attention=False):

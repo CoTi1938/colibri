@@ -836,6 +836,52 @@ template [[host_name("vkc_qmv_g64")]] kernel vkc_qmv_t vkc_qmv_rows<1, true>;
 template [[host_name("vkc_qmv4_g64")]] kernel vkc_qmv_t vkc_qmv_rows<4, true>;
 template [[host_name("vkc_qmv8_g64")]] kernel vkc_qmv_t vkc_qmv_rows<8, true>;
 
+// Each SIMD group computes R prompt rows by C output channels.
+// The host requires whole output tiles. Tail rows repeat the last valid
+// input and skip the store. Lanes still take i = lane + 32*k and reduce in the original order.
+template <int R, int C, int F>
+kernel void vkc_float_tile(device const float *x [[buffer(0)]], device const uchar *w [[buffer(1)]],
+                           device const float *sc [[buffer(2)]], device float *y [[buffer(3)]],
+                           constant vkc_qmv_args &p [[buffer(15)]], uint2 wg [[threadgroup_position_in_grid]],
+                           uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]],
+                           uint nsg [[simdgroups_per_threadgroup]]) {
+    int o = int(wg.x * nsg + sg) * C, s = int(wg.y) * R;
+    if (o >= p.O || s >= p.S) return;
+    device const float *xr = x + p.x_off + ulong(s) * ulong(p.I);
+    device const uchar *row = w + ulong(o) * ulong(p.rb);
+    ulong xs[R];
+    for (int r = 0; r < R; r++) xs[r] = ulong(min(r, p.S - s - 1)) * ulong(p.I);
+    float acc[R][C] = {};
+    for (int i = int(lane); i < p.I; i += 32) {
+        float a[C];
+        for (int c = 0; c < C; c++) {
+            device const uchar *wr = row + c * ulong(p.rb);
+            if (F == 10) a[c] = ((device const float *)wr)[i];
+            else if (F == 11) a[c] = as_type<float>(uint(((device const ushort *)wr)[i]) << 16);
+            else a[c] = float(((device const half *)wr)[i]);
+        }
+        for (int r = 0; r < R; r++) {
+            float v = xr[xs[r] + i];
+            for (int c = 0; c < C; c++) acc[r][c] += v * a[c];
+        }
+    }
+    for (int r = 0; r < R; r++)
+        for (int c = 0; c < C; c++) {
+            float tot = simd_sum(acc[r][c]);
+            if (lane == 0 && s + r < p.S) y[p.y_off + ulong(s + r) * ulong(p.O) + o + c] = tot;
+        }
+}
+typedef decltype(vkc_float_tile<4, 4, 10>) vkc_float_t;
+template [[host_name("vkc_f10_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 10>;
+template [[host_name("vkc_f10_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 10>;
+template [[host_name("vkc_f10_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 10>;
+template [[host_name("vkc_f11_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 11>;
+template [[host_name("vkc_f11_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 11>;
+template [[host_name("vkc_f11_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 11>;
+template [[host_name("vkc_f14_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 14>;
+template [[host_name("vkc_f14_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 14>;
+template [[host_name("vkc_f14_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 14>;
+
 // ---- chain_sconv.comp: Inkling's depthwise causal short convolution, residual inside, in place, its ring carried
 // (mode 0, a thread a channel; with n > 0 the ring after each row s also at ring_off + (s+1)*n), x *= fc (mode 1),
 // x /= fc (mode 2) over n floats
