@@ -312,7 +312,8 @@ q36_tensor *q36_tensor_new(size_t bytes) {
     @autoreleasepool {
         id<MTLBuffer> buffer = [g_device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
         if (!buffer) return NULL;
-        memset(buffer.contents, 0, bytes);
+        /* MTLDevice's newBufferWithLength:options: returns zeroed storage.
+         * Touching each page here would also clear every upload before memcpy. */
         return q36_tensor_make(buffer, 0, bytes);
     }
 }
@@ -427,8 +428,8 @@ void q36_map_free(q36_map *m) {
 
 /* ---- the command batch -------------------------------------------------- */
 
-/* One serial encoder per batch: each dispatch sees the results of the ones
- * encoded before it, so no explicit barriers are needed. */
+/* By default the compute encoder is serial: each dispatch sees the
+ * results of the ones encoded before it. */
 static int g_concurrent;                        /* q36_gpu_concurrent */
 
 /* Only one encoder can be open. A run of copies and fills, e.g. the regions
