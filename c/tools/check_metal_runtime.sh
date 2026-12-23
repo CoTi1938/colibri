@@ -28,6 +28,7 @@ if [[ $suite == all || $suite == bench ]]; then
     python3 tools/bench_metal_runtime.py --base "$baseline" \
         --transfers --csv "$out/transfers.csv" 2>&1 | tee "$out/transfers.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" --norm --csv "$out/norm.csv" 2>&1 | tee "$out/norm.log"
+    python3 tools/bench_metal_runtime.py --base "$baseline" --attention --csv "$out/attention.csv" 2>&1 | tee "$out/attention.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" --router --csv "$out/router.csv" 2>&1 | tee "$out/router.log"
     python3 tools/bench_metal_runtime.py --crossover --rounds 24 \
         --csv "$out/crossover.csv" 2>&1 | tee "$out/crossover.log"
