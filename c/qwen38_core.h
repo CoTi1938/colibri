@@ -311,6 +311,11 @@ typedef struct {
      * filling (the device's pooled keys and ring, as the card keeps them) */
     float **IKP; int *ikp_n, *ik_rel; int ikp_on;
     int kv_len, kv_cap, max_t;
+    int mx_gguf;         /* MXFP4 experts need the general CUDA chain */
+    void *flash_chain;   /* qwen38_flash_cuda.h, exclusive with cchain */
+#ifdef COLI_CUDA
+    int cuda_prompt;     /* prompt input, including a one-row suffix after prefix reuse */
+#endif
     kv_prefix kvp; /* token identity of the live attention rows, not a snapshot */
     st_tensor *ple_parts[Q38_MAX_PLE_PARTS];
     char ple_part_names[Q38_MAX_PLE_PARTS][320];
@@ -3249,6 +3254,24 @@ static void q38_gg_expert_tensors(Model *m,int layer,const gguf_tensor *t[3]) {
     }
 }
 
+#ifdef COLI_CUDA
+/* Both CUDA schedules use equal gate/up spans. Read each matrix at its
+ * own GGUF stride, then pad only the end of the shorter up projection. */
+static void q38_gg_pool_read(const gguf_tensor *const t[3], char *dst, int e, int64_t gb, int64_t db) {
+    const int64_t ub = t[1]->type == t[0]->type ? gb : t[1]->nbytes / t[1]->ne[2];
+    const size_t pitch = ((size_t)gb + 255) & ~(size_t)255;
+    q38_gg_read(t[0], dst, (int64_t)e * gb, gb);
+    q38_gg_read(t[1], dst + pitch, (int64_t)e * ub, ub);
+    if (ub < gb) memset(dst + pitch + ub, 0, (size_t)(gb - ub));
+    q38_gg_read(t[2], dst + 2 * pitch, (int64_t)e * db, db);
+}
+static void q38_gg_moe_formats(int layer, CcMoe *p) {
+    if (qt_chain_layer_format(layer, &p->fmt, &p->fmt_d)) {
+        const int up = 100 + qt_chain_up_type(layer, p->fmt - 100);
+        cc_moe_set_up(p, up);
+    }
+}
+#endif
 /* Expert eid's rows of tensor k (0 gate, 1 up, 2 down) into the slot: a pread, safe in parallel. */
 static void q38_gg_read_expert_k(Model *m,const gguf_tensor *const t[3],int eid,Slot *s,int k) {
     const Cfg *c=&m->c; const int H=c->hidden,I=c->inter;
@@ -5285,13 +5308,20 @@ static void q38_tier_start(Model *m,int cap) {
         const int L=c->layers;
         int *tg=(int*)malloc((size_t)L*sizeof(int)),*td=(int*)malloc((size_t)L*sizeof(int));
         size_t *bg=(size_t*)malloc((size_t)L*sizeof(size_t)),*bd=(size_t*)malloc((size_t)L*sizeof(size_t));
-        int ok=tg&&td&&bg&&bd;
+        int *tu=malloc((size_t)L*sizeof(int)); size_t *bu=malloc((size_t)L*sizeof(size_t));
+        int ok=L>0&&tg&&td&&bg&&bd&&tu&&bu;
         for(int l=0;ok&&l<L;l++){
             const gguf_tensor *t[3]; q38_gg_expert_tensors(m,l,t);
             int eg=coli_cuda_block_elems(100+t[0]->type),ed=coli_cuda_block_elems(100+t[2]->type);
-            ok=t[0]->type==t[1]->type&&cc_moe_block_type(t[0]->type)&&cc_moe_block_type(t[2]->type)&&
+            const ColiCudaChainOps *ops = cc_ops();
+            const int pair = t[0]->type==t[1]->type ||
+                (ops && ops->size >= offsetof(ColiCudaChainOps, moe_gu_supported)+sizeof ops->moe_gu_supported &&
+                 ops->moe_gu_supported && ops->moe_gu_supported(100+t[0]->type,100+t[1]->type));
+            ok=pair&&cc_moe_block_type(t[0]->type)&&
+               cc_moe_block_type(t[1]->type)&&cc_moe_block_type(t[2]->type)&&
                eg>0&&ed>0&&c->hidden%eg==0&&c->inter%ed==0;
-            if(ok){ tg[l]=t[0]->type; td[l]=t[2]->type; bg[l]=(size_t)(t[0]->nbytes/c->experts); bd[l]=(size_t)(t[2]->nbytes/c->experts); }
+            if(t[0]->type==39||t[2]->type==39)m->mx_gguf=1;
+            if(ok){ tu[l]=t[1]->type; bu[l]=(size_t)(t[1]->nbytes/c->experts); tg[l]=t[0]->type; td[l]=t[2]->type; bg[l]=(size_t)(t[0]->nbytes/c->experts); bd[l]=(size_t)(t[2]->nbytes/c->experts); }
         }
         if(!ok)fprintf(stderr,"[qtier] qwen38: the GGUF's expert types are not all ones the CUDA tier computes; the experts stay on the CPU\n");
         q38_trunk_offer_all(m);
@@ -5305,12 +5335,12 @@ static void q38_tier_start(Model *m,int cap) {
          * against 8.9-10.0 tok/s) with 11424 experts on the card against 9029.
          * COLI_CUDA_EXACT_SLOTS=1: there too, =0: the largest's for all */
         { const char *xs=getenv("COLI_CUDA_EXACT_SLOTS"); qt_gguf_exact_slots(xs&&*xs ? *xs!='0' : q38cc_env_on()); }
-        if(ok&&qt_init_gguf(L,c->experts,c->hidden,c->inter,cap,c->topk,tg,td,bg,bd,1)){
+        if(ok&&qt_init_gguf_mixed(L,c->experts,c->hidden,c->inter,cap,c->topk,tg,td,bg,bd,1,tu,bu)){
             atexit(qt_shutdown); g_q38_gguf_tier=1;
             fprintf(stderr,"[qtier] qwen38: the GGUF's experts on the CUDA tier as the file has them (RAM LRU %d/layer; experts go to VRAM as they get hot)\n",cap);
             q38_trunk_place_all(m);   /* the warm start (q38_tier_warm) once the history is loaded */
         }
-        free(tg); free(td); free(bg); free(bd);
+        free(tg); free(tu); free(td); free(bg); free(bu); free(bd);
 #else
         (void)cap;
 #endif

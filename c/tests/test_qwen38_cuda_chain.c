@@ -803,16 +803,16 @@ int main(void) {
     printf(" a prompt chunk's pooled slots on the CPU, by expert\n");
     unsetenv("COLI_CUDA_CHAIN_POOL_CPU_ROWS");
     tk(q38cc_pc_rows() == Q38CC_PC_ROWS, "unset: a prompt of up to Q38CC_PC_ROWS rows computes its pooled experts on the CPU");
-    {   /* five experts as the host pool holds them (gate, up, down at 0, PAD(gate), twice that),
+    for (int mixed = 0; mixed <= 1; ++mixed) {   /* five experts as the host pool holds them (gate, up, down at 0, PAD(gate), twice that),
          * IQ2_S's eight-row kernel for gate and up, Q2_0's row kernel for down; 23 slots, expert 0
          * with 9 of them (past GQ_FUSED_ROWS: one unpack for all its rows) */
         enum { H = 512, I = 256, NE = 5, NS = 23 };
-        const int tg = GQ_IQ2_S, td = GQ_Q2_0;
+        const int tg = GQ_IQ2_S, tu = mixed ? GQ_IQ2_XXS : tg, td = GQ_Q2_0;
         const int64_t rg = gq_row_bytes(tg, H), rd = gq_row_bytes(td, I);
         const size_t pg = Q38CC_PAD(rg * I), st = 2 * pg + Q38CC_PAD(rd * H);
         uint8_t *pool = (uint8_t *)calloc(NE, st);
         for (int e = 0; e < NE && pool; e++) {
-            t_fill(tg, pool + e * st, I, H); t_fill(tg, pool + e * st + pg, I, H); t_fill(td, pool + e * st + 2 * pg, H, I);
+            t_fill(tg, pool + e * st, I, H); t_fill(tu, pool + e * st + pg, I, H); t_fill(td, pool + e * st + 2 * pg, H, I);
         }
         int ex[NS], cnt[NE + 1] = {0}, o[NE + 1], pos[NS], ng = 0;
         for (int q = 0; q < NS; q++) ex[q] = q < 9 ? 0 : q == 9 ? 1 : 2 + q % 3;
@@ -821,12 +821,12 @@ int main(void) {
         for (int k = 0; k < NS * H; k++) x[k] = (float)(t_rnd() % 2001) / 1000.f - 1.f;
         const uint8_t *gp[NS], *gg[NE]; const float *xp[NS];
         for (int q = 0; q < NS; q++) { gp[q] = pool + ex[q] * st; xp[q] = x + (size_t)q * H; cnt[ex[q] + 1]++; }
-        int ok1 = pool && q38cc_pool_pairs(gp, xp, NS, H, I, tg, td, gu, hh, dn1);
+        int ok1 = pool && q38cc_pool_pairs(gp, xp, NS, H, I, tg, tu, td, gu, hh, dn1);
         for (int e = 0; e < NE; e++) { if (cnt[e + 1]) { o[ng] = cnt[e]; gg[ng++] = pool + e * st; } cnt[e + 1] += cnt[e]; }
         o[ng] = NS;
         for (int q = 0; q < NS; q++) { pos[q] = cnt[ex[q]]++; memcpy(xg + (size_t)pos[q] * H, xp[q], H * sizeof(float)); }
         gq_act ax[NE], ah[NE]; memset(ax, 0, sizeof ax); memset(ah, 0, sizeof ah);
-        int ok2 = pool && q38cc_pool_groups(gg, o, ng, xg, H, I, tg, td, gu, hh, dn2, ax, ah);
+        int ok2 = pool && q38cc_pool_groups(gg, o, ng, xg, H, I, tg, tu, td, gu, hh, dn2, ax, ah);
         int same = 1; double worst = 0;
         for (int q = 0; q < NS; q++) {
             double n2 = 0, d2 = 0;
@@ -885,7 +885,7 @@ int main(void) {
                 }
                 float *gu = falloc(R * K * 2 * I), *hh = falloc(R * K * I), *dn = falloc(R * K * H);
                 memset(want, 0, (size_t)R * H * sizeof(float));
-                if (!np || q38cc_pool_pairs(gp, xp, np, H, I, tg, td, gu, hh, dn))
+                if (!np || q38cc_pool_pairs(gp, xp, np, H, I, tg, tg, td, gu, hh, dn))
                     for (int p = 0; p < np; p++) {
                         float *ys = want + (size_t)(pa[p] / K) * H; const float *o = dn + (size_t)p * H, wv = w[i][pa[p]];
                         for (int d = 0; d < H; d++) ys[d] += wv * o[d];
