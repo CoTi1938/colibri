@@ -3447,14 +3447,15 @@ inline void q36_gqe_down_store(device float *y, device const uint *pc, constant 
 
 #define Q36_GU_GQ_WROW(cb, t) \
     ((cb) ? wu + p.up + ulong(min(o0 + sn + (t), p.I - 1)) * p.rbu : w + ulong(min(o0 + sn + (t), p.I - 1)) * p.rbg)
-#define Q36_GU_GQ_WT(cb) ((cb) ? p.tu : p.tg)
+#define Q36_GU_GQ_WT(cb) (T ? T : ((cb) ? p.tu : p.tg))
 #define Q36_GU_GQ_XROW(r) (x + ulong((pc[r] & 0x0fffffffu) / p.K) * p.H)
 #define Q36_DN_GQ_WROW(cb, t) (w + p.down + ulong(min(o0 + 8 * (cb) + sn + (t), p.H - 1)) * p.rbd)
-#define Q36_DN_GQ_WT(cb) p.td
+#define Q36_DN_GQ_WT(cb) (T ? T : p.td)
 #define Q36_DN_GQ_XROW(r) (hin + ulong(pc[r] & 0x0fffffffu) * p.I)
 
 // Tiles of 5 to 8 row blocks. Grid (choices / 64, I / 32, 8).
-kernel void q36_expert_gate_up_gq_mm(device const float *x [[buffer(0)]],
+template <uint T>
+kernel void q36_gq_gu_staged(device const float *x [[buffer(0)]],
                                      device const uint *pairs [[buffer(1)]],
                                      device float *h [[buffer(2)]],
                                      constant q36_expert_gq_args &p [[buffer(3)]],
@@ -3485,9 +3486,13 @@ kernel void q36_expert_gate_up_gq_mm(device const float *x [[buffer(0)]],
     Q36_GQE_MM_SWITCH(p.H / 32, Q36_GU_GQ_WROW, Q36_GU_GQ_WT)
     q36_gqe_swiglu(h, pc, p, j0, nc, o0, sn, sm, acc, nrb);
 }
+typedef decltype(q36_gq_gu_staged<0>) q36_gq_gu_staged_t;
+template [[host_name("q36_expert_gate_up_gq_mm")]] kernel q36_gq_gu_staged_t q36_gq_gu_staged<0>;
+template [[host_name("q36_gq_gu_staged_12")]] kernel q36_gq_gu_staged_t q36_gq_gu_staged<12>;
 
 // The last tile of each slot with 1 to 4 row blocks. Grid (1, I / 32, 8).
-kernel void q36_expert_gate_up_gq_mm4(device const float *x [[buffer(0)]],
+template <uint T>
+kernel void q36_gq_gu_direct(device const float *x [[buffer(0)]],
                                       device const uint *pairs [[buffer(1)]],
                                       device float *h [[buffer(2)]],
                                       constant q36_expert_gq_args &p [[buffer(3)]],
@@ -3514,9 +3519,13 @@ kernel void q36_expert_gate_up_gq_mm4(device const float *x [[buffer(0)]],
     Q36_GQE_MM_DIRECT_SWITCH(p.H / 32, Q36_GU_GQ_WROW, Q36_GU_GQ_WT, Q36_GU_GQ_XROW)
     q36_gqe_swiglu(h, pc, p, j0, nc, o0, sn, sm, acc, nrb);
 }
+typedef decltype(q36_gq_gu_direct<0>) q36_gq_gu_direct_t;
+template [[host_name("q36_expert_gate_up_gq_mm4")]] kernel q36_gq_gu_direct_t q36_gq_gu_direct<0>;
+template [[host_name("q36_gq_gu_direct_12")]] kernel q36_gq_gu_direct_t q36_gq_gu_direct<12>;
 
 // The down projection: the slot's down rows, the inputs the choices' h rows. Grid (choices / 64, H / 64, 8).
-kernel void q36_expert_down_gq_mm(device const float *hin [[buffer(0)]],
+template <uint T>
+kernel void q36_gq_down_staged(device const float *hin [[buffer(0)]],
                                   device const uint *pairs [[buffer(1)]],
                                   device float *y [[buffer(2)]],
                                   constant q36_expert_gq_args &p [[buffer(3)]],
@@ -3544,9 +3553,15 @@ kernel void q36_expert_down_gq_mm(device const float *hin [[buffer(0)]],
     Q36_GQE_MM_SWITCH(p.I / 32, Q36_DN_GQ_WROW, Q36_DN_GQ_WT)
     q36_gqe_down_store(y, pc, p, j0, nc, o0, sn, sm, acc, nrb);
 }
+typedef decltype(q36_gq_down_staged<0>) q36_gq_down_staged_t;
+template [[host_name("q36_expert_down_gq_mm")]] kernel q36_gq_down_staged_t q36_gq_down_staged<0>;
+template [[host_name("q36_gq_down_staged_12")]] kernel q36_gq_down_staged_t q36_gq_down_staged<12>;
+template [[host_name("q36_gq_down_staged_13")]] kernel q36_gq_down_staged_t q36_gq_down_staged<13>;
+template [[host_name("q36_gq_down_staged_14")]] kernel q36_gq_down_staged_t q36_gq_down_staged<14>;
 
 // The last tile of each slot with 1 to 4 row blocks. Grid (1, H / 64, 8).
-kernel void q36_expert_down_gq_mm4(device const float *hin [[buffer(0)]],
+template <uint T>
+kernel void q36_gq_down_direct(device const float *hin [[buffer(0)]],
                                    device const uint *pairs [[buffer(1)]],
                                    device float *y [[buffer(2)]],
                                    constant q36_expert_gq_args &p [[buffer(3)]],
@@ -3570,6 +3585,11 @@ kernel void q36_expert_down_gq_mm4(device const float *hin [[buffer(0)]],
     Q36_GQE_MM_DIRECT_SWITCH(p.I / 32, Q36_DN_GQ_WROW, Q36_DN_GQ_WT, Q36_DN_GQ_XROW)
     q36_gqe_down_store(y, pc, p, j0, nc, o0, sn, sm, acc, nrb);
 }
+typedef decltype(q36_gq_down_direct<0>) q36_gq_down_direct_t;
+template [[host_name("q36_expert_down_gq_mm4")]] kernel q36_gq_down_direct_t q36_gq_down_direct<0>;
+template [[host_name("q36_gq_down_direct_12")]] kernel q36_gq_down_direct_t q36_gq_down_direct<12>;
+template [[host_name("q36_gq_down_direct_13")]] kernel q36_gq_down_direct_t q36_gq_down_direct<13>;
+template [[host_name("q36_gq_down_direct_14")]] kernel q36_gq_down_direct_t q36_gq_down_direct<14>;
 #undef Q36_GU_GQ_WROW
 #undef Q36_GU_GQ_WT
 #undef Q36_GU_GQ_XROW

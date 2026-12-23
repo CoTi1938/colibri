@@ -106,8 +106,11 @@ static id<MTLBuffer> g_gq_table;               /* the GGUF decoders' values (q36
 static id<MTLCommandQueue> g_queue;
 static id<MTLComputePipelineState> g_pipe[K_COUNT];
 static id<MTLLibrary> g_gq_library;
-static id<MTLComputePipelineState> g_gq_pipe[2][4];  /* wide and tiled, Q8_0 and Q4_K through Q6_K */
-static int g_gq_tried[2][4];
+typedef enum {
+    GQ_WIDE, GQ_TILE, GQ_GU_DIRECT, GQ_GU_STAGED, GQ_DOWN_DIRECT, GQ_DOWN_STAGED, GQ_PIPE_COUNT
+} Q36GqOp;
+static id<MTLComputePipelineState> g_gq_pipe[GQ_PIPE_COUNT][4];  /* Q8_0 and Q4_K through Q6_K */
+static int g_gq_tried[GQ_PIPE_COUNT][4];
 static id<MTLCommandBuffer> g_batch;           /* open, not committed yet */
 static id<MTLComputeCommandEncoder> g_encoder;
 static id<MTLBlitCommandEncoder> g_blit;
@@ -282,7 +285,7 @@ void q36_gpu_cleanup(void) {
     q36_keepalive_stop();
     @autoreleasepool {
         for (int i = 0; i < K_COUNT; i++) g_pipe[i] = nil;
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < GQ_PIPE_COUNT; ++i)
             for (int j = 0; j < 4; ++j) g_gq_pipe[i][j] = nil;
         memset(g_gq_tried, 0, sizeof g_gq_tried);
         g_gq_library = nil;
@@ -1518,11 +1521,11 @@ static int q36_expert_ranges(q36_tensor *pairs, int first, int n, uint32_t off[8
 /* Both kernels read the same bindings. If all tiles are staged, bind
  * directly to that pipeline and skip the otherwise empty direct dispatch. */
 static void q36_expert_dispatch(id<MTLComputeCommandEncoder> e, Q36ExpertGrid grid,
-                                NSUInteger cols, int staged_kernel) {
+                                NSUInteger cols, id<MTLComputePipelineState> staged) {
     if (grid.direct_slots) {
         [e dispatchThreadgroups:MTLSizeMake(1, cols, grid.direct_slots) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
         if (!grid.staged_slots) return;
-        e = q36_encoder(staged_kernel);
+        e = q36_compute(staged);
     }
     [e setThreadgroupMemoryLength:64 * 32 * F4 atIndex:0];
     [e dispatchThreadgroups:MTLSizeMake(grid.staged_tiles, cols, grid.staged_slots)
@@ -1556,7 +1559,7 @@ static int q36_experts(int kernel, q36_tensor *out, uint64_t out_bytes, q36_tens
             [e setBytes:&a length:sizeof(a) atIndex:3];
             for (int k = 0; k < 8; k++) q36_bind(e, slots[k] ? slots[k] : pairs, (NSUInteger)(4 + k));
             [e setBytes:&rg length:sizeof(rg) atIndex:12];
-            q36_expert_dispatch(e, grid, cols, mm);
+            q36_expert_dispatch(e, grid, cols, g_pipe[mm]);
             return 1;
         }
         id<MTLComputeCommandEncoder> e = q36_encoder(kernel);
@@ -1656,18 +1659,21 @@ int q36_gq_dequant(q36_tensor *y, q36_tensor *w, int type, int rows, int in) {
 
 /* Build only the specializations a model actually uses. A refused pipeline
  * falls back to the generic decoder without disabling the rest of Metal. */
-static id<MTLComputePipelineState> q36_gq_pipe(int type, int tiled) {
+static id<MTLComputePipelineState> q36_gq_pipe(int type, Q36GqOp op) {
+    static const char *const names[GQ_PIPE_COUNT] = {
+        "wide", "tile", "gu_direct", "gu_staged", "down_direct", "down_staged"
+    };
     int i = type == 8 ? 0 : type >= 12 && type <= 14 ? type - 11 : -1;
     if (i < 0) return nil;
-    if (!g_gq_tried[tiled][i]) {
-        g_gq_tried[tiled][i] = 1;
-        NSString *name = [NSString stringWithFormat:@"q36_gq_%s_%d", tiled ? "tile" : "wide", type];
+    if (!g_gq_tried[op][i]) {
+        g_gq_tried[op][i] = 1;
+        NSString *name = [NSString stringWithFormat:@"q36_gq_%s_%d", names[op], type];
         id<MTLFunction> fn = [g_gq_library newFunctionWithName:name];
         id<MTLComputePipelineState> p = fn ? [g_device newComputePipelineStateWithFunction:fn error:NULL] : nil;
         if (p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= 128)
-            g_gq_pipe[tiled][i] = p;
+            g_gq_pipe[op][i] = p;
     }
-    return g_gq_pipe[tiled][i];
+    return g_gq_pipe[op][i];
 }
 
 int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scale, int rows, int in, int out) {
@@ -1682,8 +1688,8 @@ int q36_dot_gq(q36_tensor *y, q36_tensor *x, q36_tensor *w, int type, float scal
                 : g_pipe[K_DOT_GQ_MM].maxTotalThreadsPerThreadgroup >= 128 ? K_DOT_GQ_MM : K_DOT_GQ_EXACT;
         /* Leave the one-row decode on its existing pipeline. For 2..8 rows
          * a wide product can run the rows independently on the second axis. */
-        id<MTLComputePipelineState> fast = k == K_DOT_GQ_MM ? q36_gq_pipe(type, 1)
-            : k == K_DOT_GQ_VEC && a.lpr == 32 ? q36_gq_pipe(type, 0) : nil;
+        id<MTLComputePipelineState> fast = k == K_DOT_GQ_MM ? q36_gq_pipe(type, GQ_TILE)
+            : k == K_DOT_GQ_VEC && a.lpr == 32 ? q36_gq_pipe(type, GQ_WIDE) : nil;
         id<MTLComputeCommandEncoder> e = fast ? q36_compute(fast) : q36_encoder(k);
         if (!e) return 0;
         q36_bind(e, w, 0); [e setBuffer:g_gq_table offset:0 atIndex:1]; q36_bind(e, x, 2); q36_bind(e, y, 3);
@@ -1762,14 +1768,23 @@ static int q36_experts_gq(int kernel, q36_tensor *out, uint64_t out_bytes, q36_t
              * blocks of 8 in q36_expert_*_gq_mm4 */
             NSUInteger cols = gate_up ? ((NSUInteger)inter + 31) / 32 : ((NSUInteger)hidden + 63) / 64;
             Q36ExpertGrid grid = q36_expert_grid(rg.cnt);
-            id<MTLComputeCommandEncoder> e = q36_encoder(grid.direct_slots ? mm4 : mm);
+            /* The gate and up may have different GGUF types. Only specialize
+             * their common Q4_K layout. The down format is independent. */
+            int type = gate_up ? (t->gate == 12 && t->up == 12 ? 12 : 0)
+                               : (t->down >= 12 && t->down <= 14 ? t->down : 0);
+            id<MTLComputePipelineState> direct = g_pipe[mm4], staged = g_pipe[mm];
+            if (type && grid.direct_slots)
+                direct = q36_gq_pipe(type, gate_up ? GQ_GU_DIRECT : GQ_DOWN_DIRECT) ?: direct;
+            if (type && grid.staged_slots)
+                staged = q36_gq_pipe(type, gate_up ? GQ_GU_STAGED : GQ_DOWN_STAGED) ?: staged;
+            id<MTLComputeCommandEncoder> e = q36_compute(grid.direct_slots ? direct : staged);
             q36_bind(e, in, 0); q36_bind(e, pairs, 1); q36_bind(e, out, 2);
             [e setBytes:&a length:sizeof(a) atIndex:3];
             for (int k = 0; k < 8; k++) q36_bind(e, w4[k], (NSUInteger)(4 + k));
             for (int k = 0; k < 8; k++) q36_bind(e, w14[k], (NSUInteger)(14 + k));
             [e setBuffer:g_gq_table offset:0 atIndex:12];
             [e setBytes:&rg length:sizeof(rg) atIndex:13];
-            q36_expert_dispatch(e, grid, cols, mm);
+            q36_expert_dispatch(e, grid, cols, staged);
             return 1;
         }
         if (!g_exact)
