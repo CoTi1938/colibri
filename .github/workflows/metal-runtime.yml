@@ -25,6 +25,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Identify the macOS and compiler versions
+        run: |
+          sw_vers
+          clang --version
       - run: brew install libomp
       - name: Compare GPU kernels and chain operations with CPU references
         if: matrix.suite == 'chain'
