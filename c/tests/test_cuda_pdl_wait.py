@@ -22,6 +22,7 @@ COVERED_FILES = (
     "cuda_inkc.cuh",
     "cuda_k3c.cuh",
     "q38_attn_prompt.cuh",
+    "q38_chain_ops.cuh",
     "q38_gemv.cuh",
     "q38_lt.cuh",
     "q38_panel.cuh",

@@ -518,6 +518,9 @@ See [docs/vulkan.md](vulkan.md). On multi-core boxes also set `COLI_NO_OMP_TUNE=
 | `COLI_CUDA_ATTN_SHARD` | off | `=1` splits KV-b heads across devices during attention load (multi-GPU). |
 | `COLI_CUDA_PROFILE` | off | Emit CUDA timing. |
 | `COLI_CUDA_BD_WAVE` | on | Wave-aligned grid sizing and dynamic warp-count blocks (`64`/`128`/`256` threads) in block-format `bd_gemv_i8_k` decode GEMVs (`0-bit` identical). Set `0` to keep fixed `256`-thread / `256`-block caps. |
+| `COLI_CUDA_EW_F4` | on | Vectorized `float4` `cc_ew_f4_k` elementwise path on aligned CUDA chain buffers (`0-bit` identical). Set `0` to keep scalar `cc_ew_k`. |
+| `COLI_CUDA_PICK_MULTI` | on | Multi-CTA parallel argmax/prob `cc_pick` for single-row vocabularies `>= 16384` on the CUDA chain. Set `0` to keep single-CTA `cc_pick_k`. |
+| `COLI_CUDA_PLE_2D` | on | 2D parallel causal depthwise convolution `cc_ple_conv2d_k` + `cc_ple_ring_upd_k` for multi-row PLE prefills (`0-bit` identical). Set `0` to keep sequential `cc_ple_k`. |
 | `COLI_CUDA_QSA_FAST` | on | Enables `0-bit`-exact SMEM-coalesced `cc_qsa_score_dec_k`, warp-aggregated `cc_qsa_fast_k` radix selection, and GQA-grouped `cc_attn_decg_exact_k` decode attention with selection lists. Set `0` for baseline kernels. |
 | `COLI_CUDA_QSA_HEADS` | unset | Flash prefill uses the shared QSA scorer by default. Set `1` to score four 128-dimensional heads together on supported SM80+ devices, or `0` for the alternative 64 × 64 score tile. Both choices require tiled prefill. The shared tensor-core scorer can round differently. |
 | `LEDGER_OUT` | unset | A directory: the CUDA backends write their memory map there for [Ledger](cuda.md#per-launch-accounting-with-ledger-ledger_out). Unset: nothing is recorded. |
@@ -663,7 +666,7 @@ These backend settings are for kernel testing and tuning. A profile default foll
 | `COLI_CUDA_NORM_SKIP_Y` | on when eligible | Allow normalization to omit its FP32 output when the caller requests packed INT8 output only. |
 | `COLI_CUDA_PR13_FLASH_DEV` | unset | A value beginning with 1 selects direct Flash attention for eligible long prefixes. Any value also bypasses the separate one-pass specialization. |
 | `COLI_CUDA_QX_CACHE` | profile | Reuse packed INT8 activations across eligible projections. Zero disables reuse. |
-| `COLI_CUDA_ROUTE_FAST` | profile | Select the specialized unbiased softmax router for 256 experts and at most 32 selected experts per token. Zero selects the general router. |
+| `COLI_CUDA_ROUTE_FAST` | profile for 256 experts, on for 512 | Use the specialized router in `cc_route` for eligible rows with up to 32 picks. Set `0` for the general router. Qwen3.8 can still use the fused 512-expert route and copy operation. Set `COLI_CUDA_DEC_FUSE_MOE=0` to separate those operations. |
 
 ## GLM-5.3-Flash engine (`glm53`)
 
@@ -1061,6 +1064,7 @@ and the CPU/GPU execution split.
 | `COLI_CUDA_ROWS_STAGE_LOWPRI` | auto | The bandwidth-sized prompt grid uses the high-priority stream so the down copy can begin during the resident gate/up projection. Other prompts use the low-priority stream. Set `1` to force low priority or `0` for high priority. Decode is unchanged. |
 | `COLI_CUDA_HC_DOWN_INJ` | `1` (on) | Fuses decode `S=1` `Q8_0` HC down (`8` rows/CTA + `HC_LOW` epilogue) and `FP32` HC inject (`4` CTAs) into one `256`-thread kernel launch (`0`: separate launches). |
 | `COLI_CUDA_STAGE_PASS_ON_STG` | `1` (on) | Launch decode staged MoE pass (`hmode=2`) on `st_stage` right before `ev_staged` to overlap with resident MoE and shared expert on the main stream (`0`: wait then run on main stream). |
+| `COLI_CUDA_PICK_MULTI_CTA` | `1` (on) | Use 216-CTA parallel argmax (`cc_pick_s1/s2/z1/z2`) in `cc_pick_rows` for large vocabularies (`n >= 16384`, `rows <= 8`; `0`: single-CTA `cc_pick_k`). |
 | `COLI_CUDA_QSA_PAR_SCAN` | `1` (on) | Replace the 256-bin serial histogram scan in `cc_qsa_fast_k` with a `0-bit`-exact 8-warp parallel reverse prefix scan (`0`: serial `tid==0` scan). |
 | `COLI_CUDA_QSA_REG` | auto | On SM80 and newer, keep four 256-dimensional queries in registers during grouped decode attention with selection lists and a float16 KV cache. Requires the join that skips empty blocks. Set `0` to keep queries in shared memory. |
 | `COLI_CUDA_HCM_MIX_UNR4` | `1` (on) | Unroll the `hcm_mix_k` hyper-connection mix epilogue 4 rows at a time with `__ldg` + `__restrict__` (`0`: scalar 1-row epilogue). |
@@ -1073,6 +1077,7 @@ and the CPU/GPU execution split.
 | `COLI_CUDA_HCM_MIX_BM128` | `1` (on) | Uses `BM=128` (`2 CTA/SM`, `<=128` registers, `0` spills) for `hcm_mix_k` hyper-connection up-projection+mix at `S > 128` (`0`: legacy `BM=256`, `1 CTA/SM`). |
 | `COLI_CUDA_QSA_SHFL_BANKFREE` | `1` (on) | Uses warp-shuffle key broadcast (`__shfl_sync`/`__ballot_sync`, removing `skey` barriers) and bank-free `sm_sc[4][8][32]` in `cc_attn_f2_sel_pipe_bf_k` (`0`: legacy `cc_attn_f2_sel_pipe_k`). |
 | `COLI_CUDA_QSA_SINGLE` | auto | With `COLI_CUDA_QSA_SHFL_BANKFREE=1`, keep V fragments in registers and reuse one shared K/V tile (20 KiB per block). The default requires automatic CUDA choices and at least four resident blocks per SM, twice the occupancy of the 36 KiB kernel or better. Set `0` for two tiles or `1` for one on compatible sparse FP16 prefill. |
+| `COLI_CUDA_ATTN_PREP_WARP` | `1` (on) | Collapses prefill (`n > 6`) Q/K/IP RMSNorm + RoPE + FP16 round + KV/IK scatter into one warp-per-head `cc_attn_prep_warp_k` launch when lazy KV is active on qwen38 (`0`: 11 separate ops). |
 | `COLI_CUDA_QSA_SMEM_KEYS` | `1` (on) | Caches radix keys in dynamic shared memory (`<= 8192` blocks / `32 KiB`) during `cc_qsa_fast_k` to cut global score reads from `5x` to `1x` (`0`: direct global reads). |
 | `COLI_CUDA_HCMIX_DUAL_F16` | `1` (on) | Emits the FP16 `hcm_xh` cache directly from `hcm_mix_k` using disjoint prefill scratch for input `x` and reorders `g->inject` before `hcm_mix_k` so the next matmul reuses `hcm_xh` without `hcm_half_k` (`0`: separate `hcm_half_k`). |
 | `COLI_CUDA_MOE_SORT_SCAN` | `1` (on) | Uses the 256-thread warp-shuffle prefix scan (`moe_sort_scan_coop_k<256>`) for routed-expert sorting and staging map generation. `0`: legacy single-thread scan. |

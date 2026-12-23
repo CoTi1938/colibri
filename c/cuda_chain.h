@@ -962,6 +962,113 @@ typedef struct ColiCudaChainOps {
      * H*128. Both: 1 done, 0 failed, -1 not taken (nothing queued). */
     int  (*qi_qkvpost)(CcBuf *qkv3, size_t qo, CcBuf *pk, CcBuf *pv, CcBuf *prm, int w_off, CcBuf *cs, CcBuf *qkvh, int N, int L, int H, float eps);
     int  (*qi_attn)(CcBuf *qkvh, CcBuf *xh, int N, int L, int H);
+    /* a 256-byte-aligned sub-range of a CC_DEV buffer: cc_free releases only the view descriptor */
+    CcBuf *(*slice)(CcBuf *parent, size_t off_bytes, size_t bytes);
+    /* A non-null buffer retains the decode stage. Its last tail_bytes
+     * form a ring. The kernel tags each layer and frame log with the
+     * epoch and binding so old entries can be discarded. */
+    int  (*moe_stage_retain)(CcBuf *buf, size_t total_bytes, size_t tail_bytes, CcBuf *layer_log, CcBuf *end_log,
+                             uint64_t epoch, uint32_t binding);
+    /* one batch of device-to-device region copies, in order on the chain stream; *ticket an event to wait on */
+    int  (*promo_scatter)(const CcByteBatch *batch, unsigned *ticket);
+    /* forget the retained stage's logs (a hard reset): the next frame starts a fresh binding */
+    int  (*stage_reset)(void);
+    /* Gate/up and down can wait for and signal different copy banks.
+     * A bank of -1 skips that event. Window markers protect host buffers
+     * from reuse while the device is still reading them. */
+    int  (*fetch_stage)(CcBuf *dst, const CcFetch *r, int n, int wait_free_bank, int mark_fetched_bank);
+    int  (*win_mark)(int slot);
+    int  (*win_wait)(int slot);
+    int  (*moe_stage_vbank)(CcBuf *vtags, CcBuf *voff, CcBuf *vbase, int nbanks, int par);
+    int  (*pf_prewarm)(size_t bytes);
+    /* Fused operations and replay of a decode or verification step. */
+    int  (*matmul_epi)(ColiCudaTensor *w, CcBuf *x, size_t xo, CcBuf *y, size_t yo, int S, int epi, float fc);
+    int  (*matmul_pair)(ColiCudaTensor *w0, ColiCudaTensor *w1, CcBuf *x, size_t xo,
+                        CcBuf *y0, size_t y0o, CcBuf *y1, size_t y1o, int S);
+    int  (*hc_apply_norm)(int mode, CcBuf *hyper, size_t hoff, CcBuf *inj, CcBuf *blk,
+                          CcBuf *routed, CcBuf *shared, CcBuf *sg_gate,
+                          CcBuf *prm, size_t w_off, CcBuf *hn, int n, int H, int C, float eps, int write_blk);
+    int  (*attn_prep)(CcBuf *q, CcBuf *k, CcBuf *v, CcBuf *ip, CcBuf *prm, CcBuf *cs,
+                      CcBuf *kc, CcBuf *vc, CcBuf *ik, CcBuf *step, const CcAttnPrep *p);
+    int  (*route2)(CcBuf *l, CcBuf *ids, CcBuf *w, CcBuf *ids2, size_t i2_off, CcBuf *w2, size_t w2_off, const CcRoute *p);
+    int  (*s1_qsa_pool)(CcBuf *src, CcBuf *w, CcBuf *pk, CcBuf *cs, CcBuf *step, const CcQsa *p, int max_pool);
+    int  (*s1_qsa_sel)(CcBuf *src, CcBuf *pk, CcBuf *sc, CcBuf *sel, CcBuf *step, const CcQsa *p,
+                       int score_grid_x, int qsa3_tiles);
+    int  (*s1_attn)(CcBuf *q, CcBuf *kc, CcBuf *vc, CcBuf *o, CcBuf *gate, CcBuf *sel, CcBuf *step,
+                    const CcAttn *p, int kvh, int attn_mode, int attn_nb);
+    int  (*moe_stage_step_meta)(CcBuf *step);
+    int  (*s1_prewarm)(int max_S, int H, int hd, int max_nb, size_t pf_bytes, size_t xq_bytes);
+    uint64_t (*s1_scratch_hash)(void);
+    /* Pair the Q8_0 down projection with FP32 injection for one row. */
+    int  (*matmul_hc_down_inj)(ColiCudaTensor *wd, ColiCudaTensor *wi, CcBuf *x, size_t xo,
+                               CcBuf *yd, size_t ydo, CcBuf *yi, size_t yio, int S, float fc);
+    /* Shared expert stream. 0 starts the fork, 1 ends it, 2 joins the main stream. */
+    int  (*sh_fork)(int mode);
+    /* A view borrows the device allocation. Freeing the view leaves its storage alone. */
+    CcBuf *(*wrap_dev)(int dev, void *d, size_t bytes);
+    /* Combine the experts and update the streams at the supplied offsets. */
+    int  (*moe_hc_apply)(CcBuf *hyper, size_t hoff_f, CcBuf *inj, size_t inj_off_f, CcBuf *routed, size_t rt_off_f,
+                         CcBuf *ds, CcBuf *sgd, CcBuf *blk_opt, int n, int H, int C);
+    /* Borrow a device buffer for the repeated dense products of one layer. NULL ends the loan. */
+    int (*dense_cache)(CcBuf *workspace);
+    /* Arm just the next asynchronous prompt staging on the current device. */
+    int (*down_rows)(CcDownFn fn, int threads, int row_us);
+    int (*hc_prompt)(const CcHcPrompt *p);
+    /* 10 * major + minor for an initialized CUDA device, zero otherwise. */
+    int (*device_capability)(int device);
+    /* Like down_rows, with a callback that also accepts gate/up work.
+     * For fmt 116, 118 and 122, weights[2*r:2*r+2] address the pair,
+     * output[r] starts with 2,560 packed halves, followed at word 1,280
+     * by 640 gate and 640 up binary32 results, in that order. */
+    int (*down_gate)(CcDownFn fn, int threads, int row_us, int gate_us);
+    /* Q5_0 down, with the same input/output and optional gate pair as
+     * down_gate. Older callbacks understand only IQ4_NL and Q2_0. */
+    int (*down_q5)(CcDownFn fn, int threads, int row_us, int gate_us);
+    /* As moe_stage, with a copy-grid hint for asynchronous prompt staging.
+     * The next binding, including a decode binding, replaces the hint. */
+    int (*moe_stage_prompt)(CcBuf *b, size_t slot_bytes, int slots, int copy_ctas);
+    /* Sum ten ordered down rows per token from a complete device table.
+     * hid has n*10 rows of 640 followed by n*10 rows of 2560.
+     * IDs and weights share the same element offset. A negative ID
+     * denotes an empty slot. No host term or separate expert scale. */
+    int (*moe_sum_full)(CcBuf *ids, CcBuf *w, size_t offset, CcBuf *hid, CcBuf *y, int n);
+    /* Like dnrec, also project Z from the dense cache on a separate
+     * stream. Input must be the unchanged activation of the preceding
+     * QKV, B and A projections. A return of -1 leaves state untouched. */
+    int (*dnrec_z)(int KD, CcBuf *cv, CcBuf *ab, CcBuf *z, CcBuf *st, CcBuf *prm, CcBuf *y, CcBuf *snap, const CcDnRec *p,
+                   ColiCudaTensor *gate, CcBuf *input);
+    /* Run the prompt convolution, recurrence and normalization together.
+     * cv is scratch. The gate is optional as in dnrec_z. A return of
+     * -1 leaves the state, ring and prefix snapshots untouched. */
+    int (*dn_prompt)(const CcDnPrompt *prompt);
+    /* Optional single-row expert prefetch during the attention projections.
+     * The stage stream joins at the layer's ordinary split MoE operation. */
+    int (*early_expert)(ColiCudaTensor *router, CcBuf *tab, CcBuf *x, CcBuf *tmp, CcBuf *log,
+                        int capacity, int layer, size_t gu, size_t stride);
+    /* Copy a single row's selected FP16 K/V into a window with identical
+     * strides. A negative return leaves the mapped planes in use. */
+    int (*kv_select)(CcBuf *wk, CcBuf *wv, CcBuf *k, CcBuf *v, CcBuf *sel, const CcAttn *p);
+    /* Before tier placement, report the only visible CUDA device's
+     * capability. Zero if unknown or more than one device is visible. */
+    int (*sole_device_capability)(void);
+    /* As kv_select, but gather in selector order and rewrite each selector
+     * entry to its compact window offset. Metadata is scoped to one layer
+     * and must be cleared at the start of a contiguous decode run. */
+    int (*kv_cache)(CcBuf *wk, CcBuf *wv, CcBuf *k, CcBuf *v, CcBuf *sel, const CcAttn *p,
+                    CcBuf *tags, int layer, int span);
+    /* Select the Flash-Next schedule before recording any frame on the engine thread. */
+    void (*flash_schedule)(int enabled);
+    /* Both the grouped tier and the chain can compute this pair. */
+    int (*moe_gu_supported)(int gate, int up);
+    /* Return idle prefill storage after all its users have completed. */
+    int (*pf_release)(void);
+    /* Dense S=1 selection uses the replayed position, not a row list. */
+    int (*kv_dense)(CcBuf *wk, CcBuf *wv, CcBuf *k, CcBuf *v, CcBuf *step, const CcAttn *p,
+                    CcBuf *tags, int layer, int span);
+    /* Exchange disjoint arena and mapped pool regions, in float words.
+     * Each region uses dst in the arena and src in its pool buffer.
+     * Return -1 before any modification for an unsupported layout. */
+    int (*exchange_regions)(CcBuf *arena, CcBuf *const *pool, const CcRegion *r, int n);
 } ColiCudaChainOps;
 #define CC_INK2_MOE      1   /* cc_moe's act 1, esc_off, planar 2 entries and NVFP4 (fmt 140) in a decode step's rows */
 #define CC_INK2_LOOPGATE 2   /* cc_ew's CC_EW_LOOPGATE */
@@ -1126,6 +1233,10 @@ static inline int cc_norm(CcBuf *x, CcBuf *w, CcBuf *y, const CcNorm *p) { const
 static inline int cc_rope(CcBuf *x, CcBuf *cs, const CcRope *p) { const ColiCudaChainOps *t = cc_ops(); return t ? t->rope(x, cs, p) : 0; }
 static inline int cc_attn(CcBuf *q, CcBuf *kc, CcBuf *vc, CcBuf *o, CcBuf *gate, CcBuf *sel, const CcAttn *p) { const ColiCudaChainOps *t = cc_ops(); return t ? t->attn(q, kc, vc, o, gate, sel, p) : 0; }
 static inline int cc_dnconv(CcBuf *in, CcBuf *w, CcBuf *ring, CcBuf *out, CcBuf *snap, const CcDnConv *p) { const ColiCudaChainOps *t = cc_ops(); return t ? t->dnconv(in, w, ring, out, snap, p) : 0; }
+static inline int cc_dnrec_z_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, dnrec_z) + sizeof t->dnrec_z && t->dnrec_z;
+}
 static inline int cc_dnrec(int KD, CcBuf *cv, CcBuf *ab, CcBuf *z, CcBuf *st, CcBuf *prm, CcBuf *y, CcBuf *snap, const CcDnRec *p) { const ColiCudaChainOps *t = cc_ops(); return t ? t->dnrec(KD, cv, ab, z, st, prm, y, snap, p) : 0; }
 static inline int cc_ew(CcBuf *y, CcBuf *a, CcBuf *b, CcBuf *c, CcBuf *e, const CcEw *p) { const ColiCudaChainOps *t = cc_ops(); return t ? t->ew(y, a, b, c, e, p) : 0; }
 static inline void cc_stats(CcStats *st) { const ColiCudaChainOps *t = cc_ops(); if (t) t->stats(st); else memset(st, 0, sizeof *st); }
@@ -1178,7 +1289,7 @@ static inline int cc_fetch_wait(void) { return cc_fetch_ready() ? cc_ops()->fetc
 static inline int cc_fetch_done(void) { return cc_fetch_ready() ? cc_ops()->fetch_done() : 0; }
 static inline const void *cc_dev_addr(const CcBuf *b) { return cc_fetch_ready() && cc_ops()->dev_addr ? cc_ops()->dev_addr(b) : NULL; }
 static inline int cc_dev_addr_ready(void) { return cc_fetch_ready() && cc_ops()->dev_addr != NULL; }
-static inline int cc_host_up_ready(void) { const ColiCudaChainOps *t = cc_ops(); return t && t->size >= offsetof(ColiCudaChainOps, host_up_done) + sizeof t->host_up_done; }
+static inline int cc_host_up_ready(void) { const ColiCudaChainOps *t = cc_ops(); return t && t->size >= offsetof(ColiCudaChainOps, host_up_done) + sizeof t->host_up_done && t->host_up && t->host_up_done; }
 static inline int cc_host_up(void *dst, const void *src, size_t bytes, unsigned *ticket) { return cc_host_up_ready() ? cc_ops()->host_up(dst, src, bytes, ticket) : 0; }
 static inline int cc_host_up_done(unsigned ticket) { return cc_host_up_ready() ? cc_ops()->host_up_done(ticket) : 0; }
 /* n host_up copies, one ticket for them all: host_up_n where the backend has it, else one host_up a
@@ -1442,6 +1553,19 @@ static inline int cc_wait_host_if(CcBuf *flag, size_t word, unsigned v, CcBuf *t
 }
 static inline int cc_moe_stage_ready(void) { const ColiCudaChainOps *t = cc_ops(); return t && t->size >= offsetof(ColiCudaChainOps, moe_stage) + sizeof t->moe_stage; }
 static inline int cc_moe_stage(CcBuf *b, size_t slot_bytes, int slots) { return cc_moe_stage_ready() ? cc_ops()->moe_stage(b, slot_bytes, slots) : 0; }
+static inline int cc_moe_sum_full(CcBuf *ids, CcBuf *w, size_t offset, CcBuf *hid, CcBuf *y, int n) {
+    const ColiCudaChainOps *t = cc_ops();
+    if (!t || t->size < offsetof(ColiCudaChainOps, moe_sum_full) + sizeof t->moe_sum_full || !t->moe_sum_full)
+        return -1;
+    return t->moe_sum_full(ids, w, offset, hid, y, n);
+}
+static inline int cc_moe_stage_prompt(CcBuf *b, size_t slot_bytes, int slots, int copy_ctas) {
+    const ColiCudaChainOps *t = cc_ops();
+    if (copy_ctas > 0 && t && t->size >= offsetof(ColiCudaChainOps, moe_stage_prompt) + sizeof t->moe_stage_prompt &&
+        t->moe_stage_prompt)
+        return t->moe_stage_prompt(b, slot_bytes, slots, copy_ctas);
+    return cc_moe_stage(b, slot_bytes, slots);
+}
 static inline int cc_attn_w_ready(void) { const ColiCudaChainOps *t = cc_ops(); return t && t->size >= offsetof(ColiCudaChainOps, attn_w) + sizeof t->attn_w; }
 static inline int cc_attn_w(CcBuf *q, CcBuf *kc, CcBuf *vc, CcBuf *o, CcBuf *gate, CcBuf *snk, const CcAttnW *p) {
     return cc_attn_w_ready() ? cc_ops()->attn_w(q, kc, vc, o, gate, snk, p) : 0;
@@ -1728,6 +1852,181 @@ static inline int cc_vae_ready(void) {
     return t && t->size >= offsetof(ColiCudaChainOps, vae) + sizeof t->vae && t->vae;
 }
 static inline int cc_vae(CcBuf *x, CcBuf *o, CcBuf *tab, const CcVae *p) { return cc_vae_ready() ? cc_ops()->vae(x, o, tab, p) : 0; }
+static inline int cc_slice_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, slice) + sizeof t->slice && t->slice;
+}
+static inline CcBuf *cc_slice(CcBuf *parent, size_t off_bytes, size_t bytes) {
+    return cc_slice_ready() ? cc_ops()->slice(parent, off_bytes, bytes) : NULL;
+}
+/* Retained stage and promotion. Older modules return 0 here. */
+static inline int cc_moe_stage_retain_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, moe_stage_retain) + sizeof t->moe_stage_retain && t->moe_stage_retain;
+}
+static inline int cc_moe_stage_retain(CcBuf *buf, size_t total_bytes, size_t tail_bytes, CcBuf *layer_log, CcBuf *end_log,
+                                      uint64_t epoch, uint32_t binding) {
+    return cc_moe_stage_retain_ready() ?
+        cc_ops()->moe_stage_retain(buf, total_bytes, tail_bytes, layer_log, end_log, epoch, binding) : 0;
+}
+static inline int cc_promo_scatter_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, promo_scatter) + sizeof t->promo_scatter && t->promo_scatter;
+}
+static inline int cc_promo_scatter(const CcByteBatch *batch, unsigned *ticket) {
+    return cc_promo_scatter_ready() ? cc_ops()->promo_scatter(batch, ticket) : 0;
+}
+static inline int cc_stage_reset_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, stage_reset) + sizeof t->stage_reset && t->stage_reset;
+}
+static inline int cc_stage_reset(void) { return cc_stage_reset_ready() ? cc_ops()->stage_reset() : 0; }
+/* Staged copies, host windows, verification banks and prefill scratch. */
+static inline int cc_fetch_stage_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, fetch_stage) + sizeof t->fetch_stage && t->fetch_stage &&
+           cc_fetch_at_ready();
+}
+static inline int cc_fetch_stage(CcBuf *dst, const CcFetch *r, int n, int wait_free_bank, int mark_fetched_bank) {
+    return cc_fetch_stage_ready() ? cc_ops()->fetch_stage(dst, r, n, wait_free_bank, mark_fetched_bank) : 0;
+}
+static inline int cc_win_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, win_wait) + sizeof t->win_wait && t->win_mark && t->win_wait;
+}
+static inline int cc_win_mark(int slot) { return cc_win_ready() ? cc_ops()->win_mark(slot) : 0; }
+static inline int cc_win_wait(int slot) { return cc_win_ready() ? cc_ops()->win_wait(slot) : 0; }
+static inline int cc_moe_stage_vbank_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, moe_stage_vbank) + sizeof t->moe_stage_vbank && t->moe_stage_vbank;
+}
+static inline int cc_moe_stage_vbank(CcBuf *vtags, CcBuf *voff, CcBuf *vbase, int nbanks, int par) {
+    return cc_moe_stage_vbank_ready() ? cc_ops()->moe_stage_vbank(vtags, voff, vbase, nbanks, par) : 0;
+}
+static inline int cc_pf_prewarm_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, pf_prewarm) + sizeof t->pf_prewarm && t->pf_prewarm;
+}
+static inline int cc_pf_prewarm(size_t bytes) { return cc_pf_prewarm_ready() ? cc_ops()->pf_prewarm(bytes) : 0; }
+static inline int cc_pf_release_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, pf_release) + sizeof t->pf_release && t->pf_release;
+}
+static inline int cc_s1_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, s1_scratch_hash) + sizeof t->s1_scratch_hash && t->s1_scratch_hash;
+}
+static inline int cc_matmul_epi(ColiCudaTensor *w, CcBuf *x, size_t xo, CcBuf *y, size_t yo, int S, int epi, float fc) {
+    return cc_s1_ready() ? cc_ops()->matmul_epi(w, x, xo, y, yo, S, epi, fc) : -1;
+}
+static inline int cc_matmul_pair(ColiCudaTensor *w0, ColiCudaTensor *w1, CcBuf *x, size_t xo,
+                                 CcBuf *y0, size_t y0o, CcBuf *y1, size_t y1o, int S) {
+    return cc_s1_ready() ? cc_ops()->matmul_pair(w0, w1, x, xo, y0, y0o, y1, y1o, S) : -1;
+}
+static inline int cc_hc_apply_norm(int mode, CcBuf *hyper, size_t hoff, CcBuf *inj, CcBuf *blk,
+                                   CcBuf *routed, CcBuf *shared, CcBuf *sg_gate,
+                                   CcBuf *prm, size_t w_off, CcBuf *hn, int n, int H, int C, float eps, int write_blk) {
+    return cc_s1_ready() ? cc_ops()->hc_apply_norm(mode, hyper, hoff, inj, blk, routed, shared, sg_gate,
+                                                   prm, w_off, hn, n, H, C, eps, write_blk) : 0;
+}
+static inline int cc_attn_prep(CcBuf *q, CcBuf *k, CcBuf *v, CcBuf *ip, CcBuf *prm, CcBuf *cs,
+                               CcBuf *kc, CcBuf *vc, CcBuf *ik, CcBuf *step, const CcAttnPrep *p) {
+    return cc_s1_ready() ? cc_ops()->attn_prep(q, k, v, ip, prm, cs, kc, vc, ik, step, p) : 0;
+}
+static inline int cc_route2(CcBuf *l, CcBuf *ids, CcBuf *w, CcBuf *ids2, size_t i2_off,
+                            CcBuf *w2, size_t w2_off, const CcRoute *p) {
+    return cc_s1_ready() ? cc_ops()->route2(l, ids, w, ids2, i2_off, w2, w2_off, p) : 0;
+}
+static inline int cc_s1_qsa_pool(CcBuf *src, CcBuf *w, CcBuf *pk, CcBuf *cs, CcBuf *step,
+                                 const CcQsa *p, int max_pool) {
+    return cc_s1_ready() ? cc_ops()->s1_qsa_pool(src, w, pk, cs, step, p, max_pool) : 0;
+}
+static inline int cc_s1_qsa_sel(CcBuf *src, CcBuf *pk, CcBuf *sc, CcBuf *sel, CcBuf *step,
+                                const CcQsa *p, int score_grid_x, int qsa3_tiles) {
+    return cc_s1_ready() ? cc_ops()->s1_qsa_sel(src, pk, sc, sel, step, p, score_grid_x, qsa3_tiles) : 0;
+}
+static inline int cc_s1_attn(CcBuf *q, CcBuf *kc, CcBuf *vc, CcBuf *o, CcBuf *gate, CcBuf *sel, CcBuf *step,
+                             const CcAttn *p, int kvh, int attn_mode, int attn_nb) {
+    return cc_s1_ready() ? cc_ops()->s1_attn(q, kc, vc, o, gate, sel, step, p, kvh, attn_mode, attn_nb) : 0;
+}
+static inline int cc_moe_stage_step_meta(CcBuf *step) {
+    return cc_s1_ready() ? cc_ops()->moe_stage_step_meta(step) : 0;
+}
+static inline int cc_s1_prewarm(int max_S, int H, int hd, int max_nb, size_t pf_bytes, size_t xq_bytes) {
+    return cc_s1_ready() ? cc_ops()->s1_prewarm(max_S, H, hd, max_nb, pf_bytes, xq_bytes) : 0;
+}
+static inline uint64_t cc_s1_scratch_hash(void) {
+    return cc_s1_ready() ? cc_ops()->s1_scratch_hash() : 0ull;
+}
+static inline int cc_matmul_hc_down_inj_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, matmul_hc_down_inj) + sizeof t->matmul_hc_down_inj && t->matmul_hc_down_inj;
+}
+static inline int cc_matmul_hc_down_inj(ColiCudaTensor *wd, ColiCudaTensor *wi, CcBuf *x, size_t xo,
+                                        CcBuf *yd, size_t ydo, CcBuf *yi, size_t yio, int S, float fc) {
+    return cc_matmul_hc_down_inj_ready() ? cc_ops()->matmul_hc_down_inj(wd, wi, x, xo, yd, ydo, yi, yio, S, fc) : -1;
+}
+static inline int cc_sh_fork_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, sh_fork) + sizeof t->sh_fork && t->sh_fork;
+}
+static inline int cc_sh_fork(int mode) {
+    return cc_sh_fork_ready() ? cc_ops()->sh_fork(mode) : -1;
+}
+static inline int cc_wrap_dev_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, wrap_dev) + sizeof t->wrap_dev && t->wrap_dev;
+}
+static inline CcBuf *cc_wrap_dev(int dev, void *d, size_t bytes) {
+    return cc_wrap_dev_ready() ? cc_ops()->wrap_dev(dev, d, bytes) : NULL;
+}
+static inline int cc_moe_hc_apply_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, moe_hc_apply) + sizeof t->moe_hc_apply && t->moe_hc_apply;
+}
+static inline int cc_exchange_ready(void) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, exchange_regions) + sizeof t->exchange_regions && t->exchange_regions;
+}
+static inline int cc_exchange_regions(CcBuf *arena, CcBuf *const *pool, const CcRegion *r, int n) {
+    return cc_exchange_ready() ? cc_ops()->exchange_regions(arena, pool, r, n) : -1;
+}
+static inline int cc_device_capability(int device) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, device_capability) + sizeof t->device_capability &&
+           t->device_capability ? t->device_capability(device) : 0;
+}
+static inline int cc_dense_cache(CcBuf *workspace) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, dense_cache) + sizeof t->dense_cache &&
+           t->dense_cache && t->dense_cache(workspace);
+}
+static inline int cc_down_rows(CcDownFn fn, int threads, int row_us) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, down_rows) + sizeof t->down_rows &&
+           t->down_rows && t->down_rows(fn, threads, row_us);
+}
+static inline int cc_down_q5(CcDownFn fn, int threads, int row_us, int gate_us) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, down_q5) + sizeof t->down_q5 &&
+           t->down_q5 && t->down_q5(fn, threads, row_us, gate_us);
+}
+static inline int cc_down_gate(CcDownFn fn, int threads, int row_us, int gate_us) {
+    const ColiCudaChainOps *t = cc_ops();
+    if (gate_us > 0 && t && t->size >= offsetof(ColiCudaChainOps, down_gate) + sizeof t->down_gate &&
+        t->down_gate) return t->down_gate(fn, threads, row_us, gate_us);
+    return cc_down_rows(fn, threads, row_us);
+}
+static inline int cc_hc_prompt(const CcHcPrompt *p) {
+    const ColiCudaChainOps *t = cc_ops();
+    return t && t->size >= offsetof(ColiCudaChainOps, hc_prompt) + sizeof t->hc_prompt &&
+           t->hc_prompt ? t->hc_prompt(p) : -1;
+}
+static inline int cc_moe_hc_apply(CcBuf *hyper, size_t hoff_f, CcBuf *inj, size_t inj_off_f, CcBuf *routed, size_t rt_off_f,
+                                  CcBuf *ds, CcBuf *sgd, CcBuf *blk_opt, int n, int H, int C) {
+    return cc_moe_hc_apply_ready() ? cc_ops()->moe_hc_apply(hyper, hoff_f, inj, inj_off_f, routed, rt_off_f,
+                                                            ds, sgd, blk_opt, n, H, C) : 0;
+}
 #endif
 
 #ifdef __cplusplus

@@ -28,6 +28,7 @@
 #include <time.h>
 
 #include "../backend_cuda.h"
+#include "../kv16.h"
 
 struct ColiCudaTensor { int fmt, I, O, device, gs; const void *w; const float *sc; };
 
@@ -330,7 +331,7 @@ int coli_cuda_dn_step(ColiCudaDn *d, ColiCudaTensor *proj, ColiCudaTensor *projz
  * device); fake_chain_frames counts the submits. */
 #include "../cuda_chain.h"
 #include "../qwen36_cuda_profile.h"
-struct CcBuf { int kind; size_t bytes; float *d; };
+struct CcBuf { int kind, view; size_t bytes; float *d; };
 static int fake_chain_up, fake_chain_lost, fake_chain_dev = -1, fake_chain_frames, fake_chain_fail_at, fake_chain_ops, fake_chain_down_copies;
 static int fake_active_profile;
 static int fake_device_profile = Q36_GPU_L4;
@@ -362,7 +363,26 @@ static CcBuf *fcc_buf(size_t bytes, int kind) {
     if (kind == CC_DEV) fake_chain_dev_bytes += bytes;
     return b;
 }
-static void fcc_free(CcBuf *b) { if (!b) return; if (b->kind == CC_DEV) fake_chain_dev_bytes -= b->bytes; free(b->d); free(b); }
+static CcBuf *fcc_slice(CcBuf *parent, size_t off_bytes, size_t bytes) {
+    if (!parent || parent->kind != CC_DEV || !parent->d || (off_bytes & 255u) != 0) return NULL;
+    if (!bytes) bytes = 4;
+    if (off_bytes > parent->bytes || bytes > parent->bytes - off_bytes) return NULL;
+    CcBuf *b = (CcBuf *)calloc(1, sizeof *b);
+    if (!b) return NULL;
+    b->kind = CC_DEV; b->view = 1; b->bytes = bytes;
+    b->d = (float *)((char *)parent->d + off_bytes);
+    return b;
+}
+static CcBuf *fcc_wrap_dev(int dev, void *d, size_t bytes) {
+    (void)dev;
+    if (!d || !bytes || ((uintptr_t)d & 255u) != 0) return NULL;
+    CcBuf *b = (CcBuf *)calloc(1, sizeof *b);
+    if (!b) return NULL;
+    b->kind = CC_DEV; b->view = 1; b->bytes = bytes;
+    b->d = (float *)d;
+    return b;
+}
+static void fcc_free(CcBuf *b) { if (!b) return; if (b->view) { free(b); return; } if (b->kind == CC_DEV) fake_chain_dev_bytes -= b->bytes; free(b->d); free(b); }
 static int fcc_reserve(CcBuf **b, size_t bytes, int kind) {
     if (*b && (*b)->bytes >= bytes && (*b)->kind == kind) return 1;
     CcBuf *n = fcc_buf(bytes, kind);
@@ -654,6 +674,22 @@ static int fcc_ple(CcBuf *keys, CcBuf *hyp, CcBuf *val, CcBuf *prm, CcBuf *gated
         }
         return 1;
     }
+    if (p->mode == 2) {
+        static const int8_t kv_nl[16] = {-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113};
+        if (!keys || !gated || p->H % 32 != 0) return 0;
+        const uint8_t *raw = (const uint8_t *)keys->d;
+        long long nblocks = (long long)p->S * (p->H / 32);
+        for (long long blk = 0; blk < nblocks; blk++) {
+            const uint8_t *b = raw + blk * 18;
+            uint16_t dh = (uint16_t)b[0] | ((uint16_t)b[1] << 8);
+            float d = kv16_to(dh);
+            for (int j = 0; j < 16; j++) {
+                gated->d[blk * 32 + j]      = d * (float)kv_nl[b[2 + j] & 0x0F];
+                gated->d[blk * 32 + j + 16] = d * (float)kv_nl[b[2 + j] >> 4];
+            }
+        }
+        return 1;
+    }
     if (p->mode != 1 || !conv || !ring || (p->CK - 1) * p->NG > 32) return 0;
     int SL = (p->CK - 1) * p->NG;
     for (int d = 0; d < W; d++) {
@@ -705,14 +741,16 @@ static int fcc_route(CcBuf *logits, CcBuf *bias, CcBuf *ids, CcBuf *w, const CcR
     return 1;
 }
 static int fcc_moe(CcBuf *tab, CcBuf *x, CcBuf *ids, CcBuf *w, CcBuf *hid, CcBuf *y, CcBuf *hy, const CcMoe *p) {
-    if (!fcc_ready() || !tab || !ids || !w || !hid || !y || !p || p->fmt != 1) return 0;
+    if (!fcc_ready() || !tab || !ids || !hid || !p || p->fmt != 1) return 0;
+    if (p->parts == 5 || p->parts == 6) return 1;
+    if (p->parts != 4 && (p->parts & 2) && (!w || !y)) return 0;
     fake_chain_ops++;
     const CcExpert *tb = (const CcExpert *)tab->d + p->t_off;
     const int *id = (const int *)ids->d;
     const int LS = p->lay_S > 0 ? p->lay_S : p->S;   /* hid's layout's rows (CcMoe.lay_S) */
-    if (p->lay_s0 < 0 || p->lay_s0 > LS - p->S || ((p->parts & 1) && (LS != p->S || p->lay_s0))) return 0;
+    if (p->lay_s0 < 0 || p->lay_s0 > LS - p->S || (((p->parts & 1) || p->parts == 4) && (LS != p->S || p->lay_s0))) return 0;
     float *hd = hid->d + (size_t)LS * p->K * p->I;
-    if (p->parts & 1) {
+    if ((p->parts & 1) || p->parts == 4) {
         if (!x) return 0;
         for (int s = 0; s < p->S; s++) {
             const float *xr = x->d + p->x_off + s * p->x_row;
@@ -861,6 +899,14 @@ static int fcc_matmul_swiglu(ColiCudaTensor *tg, ColiCudaTensor *tu, CcBuf *x, s
     }
     return 1;
 }
+static unsigned fake_host_up_ticket;
+static int fcc_host_up(void *dst, const void *src, size_t bytes, unsigned *ticket) {
+    if (!fcc_ready() || !dst || !src || !ticket) return 0;
+    if (bytes) memcpy(dst, src, bytes);
+    *ticket = ++fake_host_up_ticket;
+    return 1;
+}
+static int fcc_host_up_done(unsigned ticket) { return fcc_ready() && ticket <= fake_host_up_ticket; }
 static const void *fcc_dev_addr(const CcBuf *b) { return b ? b->d : NULL; }   /* the host's: the fake's ops read it */
 static void fcc_stats(CcStats *st) { memset(st, 0, sizeof *st); st->frames = (unsigned long long)fake_chain_frames; st->ops = (unsigned long long)fake_chain_ops; st->dev_bytes = fake_chain_dev_bytes; }
 static ColiCudaChainOps fake_chain_table = {
@@ -870,7 +916,7 @@ static ColiCudaChainOps fake_chain_table = {
     fcc_matmul, fcc_norm, fcc_rope, fcc_attn, fcc_dnconv, fcc_dnrec, fcc_ew, fcc_stats,
     fcc_qsa, fcc_ple,
     fcc_route, fcc_moe, fcc_signal, fcc_wait_host, fcc_tensor_dev,   /* past CC_OPS_BASE_SIZE unless a test raises size */
-    NULL, NULL, NULL, fcc_dev_addr, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,   /* fetch .. rope_f16 */
+    NULL, NULL, NULL, fcc_dev_addr, NULL, fcc_host_up, fcc_host_up_done, NULL, NULL, NULL, NULL, NULL,   /* fetch .. rope_f16 */
     fcc_pick, fcc_matmul_rows,
     NULL, NULL, NULL, NULL,                          /* kvh .. copy_regions_h */
     NULL, NULL, NULL, NULL, NULL, NULL, NULL,        /* the encoders' */
@@ -879,6 +925,8 @@ static ColiCudaChainOps fake_chain_table = {
     .ew_norm = fcc_ew_norm, .matmul_swiglu = fcc_matmul_swiglu, .select_qwen36_profile = fcc_select_qwen36_profile,
     .set_kernel_mask = fcc_set_kernel_mask,
     .probe_qwen36_profile = fcc_probe_qwen36_profile,
+    .slice = fcc_slice,
+    .wrap_dev = fcc_wrap_dev,
 };
 static int fake_chain_absent;   /* 1: a backend without the chain (an older DLL) */
 const ColiCudaChainOps *coli_cuda_chain_ops(void) { return fake_chain_absent ? NULL : &fake_chain_table; }

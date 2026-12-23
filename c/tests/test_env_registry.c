@@ -22,6 +22,10 @@ int main(void) {
     assert(coli_env_find("COLI_VK_CHAIN_MUX")->engines == (CE_COLIBRI | CE_QWEN | CE_GLM53));   /* glm_chain.h's */
     assert(coli_env_find("CTX")->engines & CE_GLM53);   /* glm_chain.h sizes its scratch from it */
     assert(coli_env_find("COLI_PLACE")->engines == (CE_QWEN | CE_QWEN38));
+    assert((coli_env_find("COLI_CUDA_ROUTE_FAST")->engines & (CE_QWEN | CE_QWEN38)) == (CE_QWEN | CE_QWEN38));
+    /* coli_omp_hot_team sets both before it re-executes the CPU engine. */
+    assert(coli_env_find("OMP_PLACES")->engines & CE_QWEN38);
+    assert(coli_env_find("OMP_PROC_BIND")->engines & CE_QWEN38);
     assert(coli_env_find("COLI_CUDA_EXACT_SLOTS")->engines == (CE_QWEN | CE_QWEN38));
     assert(coli_env_find("CACHE_ROUTE")->engines & CE_QWEN);
     assert(coli_env_find("COLI_MODEL")->engines == (CE_COLIBRI | CE_QWEN | CE_QWEN38));   /* both Qwens fall back to it for SNAP */

@@ -17,6 +17,7 @@
 #include "../backend_gpu_compat.h"   /* the runtime's names under HIP too (the planar blocks' host memory) */
 #define COLI_CUDA_CHAIN_NO_WRAPPERS
 #include "../cuda_chain.h"
+#include "../q38_cuda_policy.h"
 #define KV16_INTEGER   /* kv16.h's integer rounding: the reference of ew's CC_EW_F16 */
 #include "../kv16.h"
 #include <cstdio>
@@ -679,21 +680,1124 @@ static void test_two_banks(StageCase &c) {
         ck(broken.ok && broken.b_landed && broken.c_over_a && broken.err[0] >= 2e-3, what);
     }
     CcFetch one = {c.hw[0][0], 0, c.mb};
-    ck(!T->fetch_at(c.banks, &one, 1, 2) && !T->fetch_wait_at(2) && !T->fetch_done_at(-1), "a third bank refused");
+    ck(T->fetch_at(c.banks, &one, 1, 2) && T->fetch_wait_at(2) && T->fetch_done_at(2) &&
+       T->fetch_at(c.banks, &one, 1, 3) && T->fetch_wait_at(3) && T->fetch_done_at(3) &&
+       !T->fetch_at(c.banks, &one, 1, 4) && !T->fetch_wait_at(4) && !T->fetch_done_at(-1), "four banks accepted and fifth bank refused");
 }
+/* A group larger than the short-prompt tiles uses a packed intermediate.
+ * The last tile of each expert crosses a different 32-row boundary. */
+static void test_iq_packed(const char *name, int type, CcMoe m, CcBuf *table) {
+    constexpr int S = 4097, D = 2560, I = 640, K = 10, E = 512, cols = 512;
+    const char *tile = "COLI_CUDA_Q38_DOWN_TILE", *before = getenv(tile);
+    std::vector<char> saved;
+    if (before) saved.assign(before, before + strlen(before) + 1);
+    const int count[K] = {1, 31, 32, 33, 63, 64, 65, 96, 97, 128};
+    std::vector<int> ids(S * K);
+    for (int r = 0; r < S; ++r)
+        for (int j = 0; j < K; ++j) ids[r * K + j] = r < count[j] ? j : K + j;
+    const size_t h = cc_moe_hid_floats(S, K, cols, I, E);
+    CcBuf *x = up(rnd(S * D, 181)), *ib = upi(ids), *w = up(rnd(S * K, 333, 0.1f));
+    CcBuf *hb = T->buf(h * 4, CC_DEV), *y = T->buf(S * D * 4, CC_DEV);
+    m.S = S;
+    bool ok = x && ib && w && hb && y && T->moe_cols;
+    std::vector<float> ref;
+    for (int i = 0; ok && i < 3; ++i) {
+        ok = !setenv(name, i ? "1" : "0", 1) && !setenv(tile, i == 2 ? "1" : "0", 1) &&
+             T->begin() && T->zero(hb, 0, h) && T->zero(y, 0, S * D) &&
+             T->moe_cols(table, x, ib, w, hb, y, &m, cols) == 1 && T->submit(1);
+        if (!ok) break;
+        auto got = down(y, S * D);
+        if (!i) ref = got;
+        else ok = !memcmp(ref.data(), got.data(), S * D * sizeof(float));
+    }
+    bool nonzero = false;
+    for (float v : ref) { ok &= std::isfinite(v); nonzero |= v != 0; }
+    char what[96];
+    snprintf(what, sizeof what, "IQ type %d packed and full expert tiles match the original output bit for bit", type);
+    ck(ok && nonzero, what);
+    if (saved.empty()) unsetenv(tile);
+    else setenv(tile, saved.data(), 1);
+    for (CcBuf *b : {x, ib, w, hb, y}) T->free(b);
+}
+
+/* The same 65 rows give the IQ gate/up tiles full and partial groups,
+ * including both sides of the 32-row boundary. Compare after the down
+ * projection and rank-ordered sum because sort order within a group can vary. */
+static void test_iq_gu(void) {
+#if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int S = 65, D = 2560, I = 640, K = 10, E = 512;
+    const char *name = "COLI_CUDA_Q38_IQ_GU", *prev = getenv(name);
+    std::vector<char> saved;
+    if (prev) saved.assign(prev, prev + strlen(prev) + 1);
+    std::vector<int> ids(S * K);
+    for (int r = 0; r < S; ++r) {
+        for (int k = 0; k < K - 2; ++k) ids[r * K + k] = k;
+        ids[r * K + 8] = (r & 1) ? 8 : 9;
+        ids[r * K + 9] = r ? 10 : 11;
+    }
+    const size_t h = cc_moe_hid_floats(S, K, D, I, E);
+    CcBuf *x = up(rnd(S * D, 897)), *ib = upi(ids), *w = up(rnd(S * K, 333, 0.1f));
+    CcBuf *tb = T->buf(E * sizeof(CcExpert), CC_DEV), *hb = T->buf(h * 4, CC_DEV), *y = T->buf(S * D * 4, CC_DEV);
+    const int blocks[] = {66, 74, 98, 0, 0, 110, 82};
+    for (int type : {16, 17, 18, 21, 22}) {
+        const size_t stride = blocks[type - 16], gu = D * I / 256 * stride;
+        std::vector<unsigned char> data(2 * gu + D * I / 32 * 34);
+        unsigned seed = 12 + type;
+        for (size_t j = 0; j < data.size();) {
+            const size_t len = j < 2 * gu ? stride : 34;
+            const uint16_t scale = (uint16_t)(0x0C00 + ((j * 17) & 2047));
+            memcpy(data.data() + j, &scale, 2);
+            for (size_t k = 2; k < len; ++k) data[j + k] = (unsigned char)((seed = seed * 1664525u + 1013904223u) >> 24);
+            j += len;
+        }
+        CcBuf *weights = T->buf(data.size(), CC_DEV);
+        int ok = x && ib && w && tb && hb && y && weights;
+        const auto *p = ok ? (const unsigned char *)T->dev_addr(weights) : nullptr;
+        std::vector<CcExpert> experts(E);
+        if (p) for (int i = 0; i < 2 * K; ++i) {
+            experts[i].g = p + (i & 1) * gu;
+            experts[i].u = p + (1 - (i & 1)) * gu;
+            experts[i].d = p + 2 * gu;
+        }
+        CcMoe m = {S, K, D, I, 100 + type, 0, 0, 3, 0, 0, D, 0, K, 0, K, 0, D, -1, E, 0, 108, 0, 0, 0, 0.f, 0.f};
+        ok = ok && p && T->begin() && T->write(weights, 0, data.data(), data.size()) &&
+             T->write(tb, 0, experts.data(), E * sizeof(CcExpert)) && T->submit(1);
+        std::vector<float> ref;
+        for (int i = 0; ok && i < 2; ++i) {
+            ok = !setenv(name, i ? "1" : "0", 1) && T->begin() && T->zero(hb, 0, h) && T->zero(y, 0, S * D) &&
+                 T->moe(tb, x, ib, w, hb, y, nullptr, &m) && T->submit(1);
+            if (!ok) break;
+            auto got = down(y, S * D);
+            if (!i) ref = got;
+            else ok = !memcmp(ref.data(), got.data(), S * D * 4);
+        }
+        int nonzero = 0;
+        for (float v : ref) { ok &= std::isfinite(v); nonzero |= v != 0; }
+        char what[96];
+        snprintf(what, sizeof what, "IQ type %d sparse gate/up matches the original CUDA output bit for bit", type);
+        ck(ok && nonzero, what);
+        if (ok) test_iq_packed(name, type, m, tb);
+        if (type == 18 || type == 22) {
+            const char *opt = "COLI_CUDA_Q38_GU_COMPACT", *before = getenv(opt);
+            std::vector<char> prior;
+            if (before) prior.assign(before, before + strlen(before) + 1);
+            m.S = 1;
+            for (int i = 0; ok && i < 2; ++i) {
+                ok = !setenv(opt, i ? "1" : "0", 1) && T->begin() && T->zero(hb, 0, h) && T->zero(y, 0, D) &&
+                     T->moe(tb, x, ib, w, hb, y, nullptr, &m) && T->submit(1);
+                if (!ok) break;
+                auto got = down(y, D);
+                if (!i) ref = got;
+                else ok = !memcmp(ref.data(), got.data(), D * sizeof(float));
+            }
+            if (prior.empty()) unsetenv(opt);
+            else setenv(opt, prior.data(), 1);
+            nonzero = 0;
+            for (float v : ref) { ok &= std::isfinite(v); nonzero |= v != 0; }
+            snprintf(what, sizeof what, "IQ type %d compact decode matches the original FP32 output bit for bit", type);
+            ck(ok && nonzero, what);
+        }
+        if (type == 22) {
+            const char *opt = "COLI_CUDA_Q38_DOWN_PACK", *before = getenv(opt);
+            std::vector<char> prior;
+            if (before) prior.assign(before, before + strlen(before) + 1);
+            // Reuse the Q8_0 storage and keep the gate/up weights and routes fixed.
+            for (int td : {20, 42}) {
+                const size_t bytes = D * I / (td == 20 ? 32 : 64) * 18;
+                for (size_t j = 0; j < bytes; j += 18) {
+                    const uint16_t scale = (uint16_t)(0x1000 + ((j * 23) & 4095));
+                    memcpy(data.data() + 2 * gu + j, &scale, sizeof scale);
+                }
+                ok = ok && T->begin() && T->write(weights, 2 * gu / 4, data.data() + 2 * gu, bytes) && T->submit(1);
+                m.fmt_d = 100 + td;
+                for (int n : {1, 3, CC_MOE_FRAME_ROWS}) {
+                    m.S = n;
+                    for (int i = 0; ok && i < 2; ++i) {
+                        ok = !setenv(opt, i ? "1" : "0", 1) && T->begin() && T->zero(hb, 0, h) && T->zero(y, 0, n * D) &&
+                             T->moe(tb, x, ib, w, hb, y, nullptr, &m) && T->submit(1);
+                        if (!ok) break;
+                        auto got = down(y, n * D);
+                        if (!i) ref = got;
+                        else ok = !memcmp(ref.data(), got.data(), n * D * sizeof(float));
+                    }
+                    nonzero = 0;
+                    for (float v : ref) { ok &= std::isfinite(v); nonzero |= v != 0; }
+                    snprintf(what, sizeof what, "type %d packed down matches the original for %d rows bit for bit", td, n);
+                    ck(ok && nonzero, what);
+                }
+            }
+            if (prior.empty()) unsetenv(opt);
+            else setenv(opt, prior.data(), 1);
+        }
+        if (type == 22) {
+            /* Same up weights represented in two encodings. Grid entries zero
+             * and one coincide. Sign code one expands to the mask 0x81.
+             * A power-of-two scale is exact both before and after the
+             * integer dot (IQ2_XXS and IQ2_S combine the scales differently).
+             * Poison the unused tail to expose an accidental gate stride. */
+            std::vector<unsigned char> up_s(gu), up_xxs(gu, 0xff);
+            for (size_t j = 0; j < D * I / 256; ++j) {
+                unsigned char *a = up_s.data() + 82 * j, *b = up_xxs.data() + 66 * j;
+                const uint16_t scale = (uint16_t)(0x1000 + (j % 4) * 1024);
+                memcpy(a, &scale, 2); memcpy(b, &scale, 2);
+                for (int q = 0; q < 8; ++q) {
+                    uint32_t signs = 0;
+                    for (int r = 0; r < 4; ++r) {
+                        unsigned neg = (unsigned)((j + q * 3 + r) >> 1) & 1;
+                        a[2 + 4*q + r] = b[2 + 8*q + r] = (unsigned char)((j + r + q) & 1);
+                        a[34 + 4*q + r] = neg ? 0x81 : 0;
+                        signs |= neg << (7*r);
+                    }
+                    memcpy(b + 6 + 8*q, &signs, 4);
+                }
+            }
+            for (int e = 0; e < 2 * K; ++e) { experts[e].g = p; experts[e].u = p + gu; }
+            for (int flash : {0, 1}) for (int rows : {1, S}) {
+                T->flash_schedule(flash);
+                m.S = rows;
+                bool same = ok;
+                for (int mixed = 0; same && mixed < 2; ++mixed) {
+                    cc_moe_set_up(&m, mixed ? 116 : m.fmt);
+                    same = T->begin() && T->write(weights, gu / 4, mixed ? up_xxs.data() : up_s.data(), gu) &&
+                           T->write(tb, 0, experts.data(), E * sizeof(CcExpert)) &&
+                           T->zero(hb, 0, h) && T->zero(y, 0, rows * D) &&
+                           T->moe(tb, x, ib, w, hb, y, nullptr, &m) && T->submit(1);
+                    if (!same) break;
+                    auto got = down(y, rows * D);
+                    if (!mixed) ref = got;
+                    else same = !memcmp(ref.data(), got.data(), rows * D * sizeof(float));
+                }
+                bool nz = false;
+                for (float v : ref) { same &= std::isfinite(v); nz |= v != 0; }
+                snprintf(what, sizeof what, "mixed IQ2_S/IQ2_XXS, Flash %d, %d rows, bitwise equivalent", flash, rows);
+                ck(same && nz, what);
+            }
+            /* Long prompts can unpack popular experts ahead of the ordinary
+             * tiles. Exercise both paths on the same mixed layer, including
+             * an expert that misses the panel cutoff. */
+            if (ok && T->moe_cols) {
+                constexpr int n = 8192, cols = 128;
+                const char *opt = "COLI_CUDA_Q38_PANELS", *before = getenv(opt);
+                std::vector<char> prior;
+                if (before) prior.assign(before, before + strlen(before) + 1);
+                std::vector<int> routes(n * K);
+                for (int j = 0; j < n * K; ++j) routes[j] = j % K;
+                const size_t size = cc_moe_hid_floats(n, K, cols, I, E);
+                CcBuf *xi = up(rnd(n * D, 897)), *ri = upi(routes), *wi = up(rnd(n * K, 333, 0.1f));
+                CcBuf *hi = T->buf(size * 4, CC_DEV), *yi = T->buf(n * D * 4, CC_DEV);
+                bool same = xi && ri && wi && hi && yi;
+                m.S = n;
+                cc_moe_set_up(&m, 116);
+                for (int pass = 0; same && pass < 2; ++pass) {
+                    same = !setenv(opt, pass ? "3" : "0", 1) && T->begin() &&
+                           T->zero(hi, 0, size) && T->zero(yi, 0, n * D) &&
+                           T->moe_cols(tb, xi, ri, wi, hi, yi, &m, cols) == 1 && T->submit(1);
+                    if (!same) break;
+                    auto got = down(yi, n * D);
+                    if (!pass) ref.swap(got);
+                    else same = !memcmp(ref.data(), got.data(), n * D * sizeof(float));
+                }
+                bool nz = false;
+                for (float v : ref) { same &= std::isfinite(v); nz |= v != 0; }
+                ck(same && nz, "mixed IQ2_S/IQ2_XXS long prefill panels match native tiles bit for bit");
+                if (prior.empty()) unsetenv(opt);
+                else setenv(opt, prior.data(), 1);
+                for (CcBuf *b : {xi, ri, wi, hi, yi}) T->free(b);
+            }
+            /* Stage distinct gate and down weights across mixed host/device
+             * windows. Skip whole windows and leave a short final down slice. */
+            if (ok && T->moe_cols && T->moe_stage) {
+                constexpr int n = 2048, cols = 384, slots = 13, group = 8192;
+                const size_t dn = (size_t)I * D / 64 * 18, slot = 2 * gu + dn;
+                // Reuse the unused tail of the original Q8_0 buffer.
+                std::vector<unsigned char> alt(gu + dn);
+                memcpy(alt.data(), data.data(), gu);
+                memcpy(alt.data() + gu, data.data() + 2 * gu, dn);
+                for (size_t j = 1; j < gu; j += 82) alt[j] ^= 0x80;
+                for (size_t j = gu + 1; j < alt.size(); j += 18) alt[j] ^= 0x80;
+                std::vector<int> routes(group * K);
+                for (int j = 0; j < group * K; ++j) {
+                    int e = (j * 103 + 17) % (E - 128);
+                    routes[j] = e < 192 ? e : e + 128;
+                }
+                for (int e = 0; e < E; ++e) {
+                    experts[e].g = e & 1 ? p + slot : p;
+                    experts[e].u = p + gu;
+                    experts[e].d = e & 2 ? p + slot + gu : p + 2 * gu;
+                    experts[e].host = e % 3 != 0;
+                }
+                const size_t size = cc_moe_hid_floats(n, K, D, I, E);
+                CcBuf *xi = up(rnd(group * D, 897)), *ri = upi(routes), *wi = up(rnd(group * K, 333, 0.1f));
+                CcBuf *hi = T->buf(size * 4, CC_DEV), *yi = T->buf(group * D * 4, CC_DEV);
+                CcBuf *stage_buf = T->buf(CC_MOE_STAGE_MAP + slot * slots, CC_DEV);
+                bool same = xi && ri && wi && hi && yi && stage_buf && slot + alt.size() <= data.size() &&
+                            T->begin() && T->write(weights, slot / 4, alt.data(), alt.size()) &&
+                            T->write(tb, 0, experts.data(), E * sizeof(CcExpert)) && T->submit(1);
+                m.S = n;
+                cc_moe_set_up(&m, 116);
+                for (int flash : {0, 1}) {
+                    T->flash_schedule(flash);
+                    for (int pass = 0; same && pass < 2; ++pass) {
+                        same = T->moe_stage(pass ? stage_buf : nullptr, pass ? slot : 0, pass ? slots : 0) &&
+                               T->begin() && T->zero(hi, 0, size) && T->zero(yi, 0, n * D) &&
+                               T->moe_cols(tb, xi, ri, wi, hi, yi, &m, cols) == 1 && T->submit(1);
+                        if (!same) break;
+                        auto got = down(yi, n * D);
+                        if (!pass) ref.swap(got);
+                        else same = !memcmp(ref.data(), got.data(), n * D * sizeof(float));
+                    }
+                    bool nz = false;
+                    for (float v : ref) { same &= std::isfinite(v); nz |= v != 0; }
+                    ck(same && nz, flash ? "Flash batched mixed expert fetch preserves every prefill bit across windows" :
+                                   "paged batched mixed expert fetch preserves every prefill bit across windows");
+                    T->moe_stage(nullptr, 0, 0);
+                }
+                /* A short input or a final partial group uses the same
+                 * transfer storage with sliced or full down projections.
+                 * The split form also checks that the original sum kernel
+                 * can consume a sort made by the staged first pass. */
+                for (int flash : {0, 1}) for (int rows : {9, 174, 257, 511, 512, n}) {
+                    T->flash_schedule(flash);
+                    m.S = rows;
+                    bool exact = same && cc_moe_hid_floats(rows, K, D, I, E) <= size;
+                    for (int mode = 0; exact && mode < (flash ? 6 : 4); mode++) {
+                        CcMoe sub = m;
+                        exact = mode == 5 ? T->moe_stage_prompt(stage_buf, slot, slots, Q38_STAGE_KEEP_MAP | 4) :
+                                           T->moe_stage(mode ? stage_buf : nullptr, mode ? slot : 0, mode ? slots : 0);
+                        exact = exact && T->begin() && T->zero(hi, 0, size) && T->zero(yi, 0, rows * D);
+                        if (mode == 3) {
+                            exact = exact && T->moe_cols(tb, xi, ri, wi, hi, yi, &sub, cols) == 1;
+                        } else if (mode >= 4) {
+                            sub.parts = 4;
+                            exact = exact && T->moe(tb, xi, ri, nullptr, hi, nullptr, nullptr, &sub);
+                            sub.parts = 5;
+                            exact = exact && T->moe(tb, xi, ri, nullptr, hi, nullptr, nullptr, &sub);
+                            sub.parts = 2;
+                            exact = exact && T->moe(tb, nullptr, ri, wi, hi, yi, nullptr, &sub);
+                        } else {
+                            if (mode == 2) sub.parts = 1;
+                            exact = exact && T->moe(tb, xi, ri, wi, hi, yi, nullptr, &sub);
+                            if (mode == 2) {
+                                sub.parts = 2;
+                                exact = exact && T->moe(tb, nullptr, ri, wi, hi, yi, nullptr, &sub);
+                            }
+                        }
+                        if (flash && mode >= 3)
+                            exact = exact && T->fetch_stage(stage_buf, nullptr, 0, 0x1f, 2) && T->fetch_wait_at(2);
+                        exact = exact && T->submit(1);
+                        if (!exact) break;
+                        if (mode == 5) {
+                            const auto header = down(stage_buf, 1);
+                            int count = 0;
+                            memcpy(&count, header.data(), sizeof count);
+                            exact = count > 0 && count <= slots;
+                        }
+                        auto got = down(yi, rows * D);
+                        if (!mode) ref.swap(got);
+                        else exact = exact && !memcmp(ref.data(), got.data(), rows * D * sizeof(float));
+                    }
+                    bool nz = false;
+                    for (float v : ref) { exact &= std::isfinite(v); nz |= v != 0; }
+                    snprintf(what, sizeof what, "expert fetch, Flash %d, %d rows, full, split and sliced calls agree", flash, rows);
+                    ck(exact && nz, what);
+                    T->moe_stage(nullptr, 0, 0);
+                }
+                T->flash_schedule(1);
+                for (int rows : {63, 64, 128, 4095, 4096, 4097, 6144, 8191, group}) {
+                    m.S = rows;
+                    bool exact = same && cc_moe_hid_floats(rows, K, 128, I, E) <= size;
+                    for (int pass = 0; exact && pass < 2; ++pass) {
+                        exact = T->moe_stage(pass ? stage_buf : nullptr, pass ? slot : 0, pass ? slots : 0) &&
+                                T->begin() && T->zero(hi, 0, size) && T->zero(yi, 0, rows * D);
+                        /* Reuse both transfer banks and change the layout without
+                         * a host wait. The next sort must survive every down slice. */
+                        if (pass && rows == 4096) {
+                            CcMoe tail = m; tail.S = rows - 17;
+                            exact = exact && T->moe_cols(tb, xi, ri, wi, hi, yi, &tail, 128) == 1;
+                        }
+                        exact = exact && T->moe_cols(tb, xi, ri, wi, hi, yi, &m, 128) == 1 && T->submit(1);
+                        if (!exact) break;
+                        auto got = down(yi, rows * D);
+                        if (!pass) ref.swap(got);
+                        else exact = !memcmp(ref.data(), got.data(), rows * D * sizeof(float));
+                    }
+                    snprintf(what, sizeof what, "batched expert transfers preserve all %d rows with 128-column down", rows);
+                    ck(exact, what);
+                    T->moe_stage(nullptr, 0, 0);
+                }
+                /* A slice wider than all outputs has only D floats per slot.
+                 * The next bytes are the sort, also consumed by the sum. */
+                {
+                    m.S = n;
+                    bool exact = same;
+                    for (int pass = 0; exact && pass < 2; ++pass) {
+                        exact = T->moe_stage(pass ? stage_buf : nullptr, pass ? slot : 0, pass ? slots : 0) &&
+                                T->begin() && T->zero(hi, 0, size) && T->zero(yi, 0, n * D) &&
+                                T->moe_cols(tb, xi, ri, wi, hi, yi, &m, D + 128) == 1 && T->submit(1);
+                        if (!exact) break;
+                        auto got = down(yi, n * D);
+                        if (!pass) ref.swap(got);
+                        else exact = !memcmp(ref.data(), got.data(), n * D * sizeof(float));
+                    }
+                    ck(exact, "batched expert transfers keep the sort intact for an oversized slice");
+                    T->moe_stage(nullptr, 0, 0);
+                }
+                for (CcBuf *b : {xi, ri, wi, hi, yi, stage_buf}) T->free(b);
+            }
+        }
+        T->free(weights);
+    }
+    if (!saved.empty()) setenv(name, saved.data(), 1);
+    else unsetenv(name);
+    T->free(x); T->free(ib); T->free(w); T->free(tb); T->free(hb); T->free(y);
+#endif
+}
+
+static void test_moe_sum_full() {
+    constexpr int D = 2560, I = 640, E = 512, K = 10, offset = 13;
+    for (int n : {1, 3, CC_MOE_FRAME_ROWS}) {
+        const int slots = n * K;
+        std::vector<int> ids(offset + slots, -1);
+        auto h = rnd(slots * (D + I), 6149);
+        auto w = rnd(offset + slots, 961);
+        for (int s = 0; s < slots; ++s) {
+            if (n == 1 || (s % 5 && s >= K)) ids[offset + s] = (s * 457) % E;
+            else h[slots * I + s * D] = NAN;
+        }
+        CcBuf *ib = upi(ids), *wb = up(w), *hb = up(h);
+        CcBuf *y = T->buf(n * D * 4, CC_DEV), *ref = T->buf(n * D * 4, CC_DEV);
+        std::vector<CcExpert> tab(E);
+        for (auto &entry : tab) entry.g = T->dev_addr(hb);
+        CcBuf *tb = T->buf(tab.size() * sizeof(CcExpert), CC_DEV);
+        CcMoe m = {n, K, D, I, 122, 0, 0, 2, 0, 0, D, offset, K, offset, K, 0, D, -1, E, 0, 0, 0, 0, 0, 0, 0};
+        m.fmt_d = 120;
+        bool ok = ib && wb && hb && tb && y && ref && tab[0].g && T->moe_sum_full && T->begin() &&
+                  T->write(tb, 0, tab.data(), tab.size() * sizeof(CcExpert)) &&
+                  T->moe(tb, nullptr, ib, wb, hb, ref, nullptr, &m) &&
+                  !T->moe_sum_full(ib, wb, SIZE_MAX, hb, y, n) &&
+                  !T->moe_sum_full(ib, wb, offset + 1, hb, y, n) &&
+                  !T->moe_sum_full(ib, wb, offset, y, y, n) &&
+                  T->moe_sum_full(ib, wb, offset, hb, y, n) && T->submit(1);
+        if (ok) {
+            auto a = down(ref, n * D), b = down(y, n * D);
+            ok = !memcmp(a.data(), b.data(), a.size() * sizeof(float));
+            for (float v : b) ok &= std::isfinite(v);
+            ok &= b.back() != 0.f && (n == 1 || !b[0]);
+        }
+        ck(ok, "complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers");
+        T->free(ib); T->free(wb); T->free(hb); T->free(tb); T->free(y); T->free(ref);
+    }
+}
+
+/* Change the row count repeatedly, including both ends of a partial
+ * tile, then reuse the full projection. A spare row catches stray stores. */
+static int test_dense_rows() {
+    if (!T->dense_cache || !T->device_capability || T->device_capability(0) < 80) return 0;
+    CcBuf *workspace = T->buf(128u << 20, CC_DEV);
+    int matmuls = 0;
+    for (int type : {108, 114}) {
+        const int I = type == 108 ? 10240 : 2560, O = type == 108 ? 320 : 6144;
+        const int block = type == 108 ? 34 : 210;
+        std::vector<unsigned char> wt(I * O / (type == 108 ? 32 : 256) * block);
+        unsigned seed = 115;
+        for (auto &v : wt) { seed = seed * 1664525u + 1013904223u; v = seed >> 24; }
+        for (size_t j = type == 108 ? 0 : 208; j < wt.size(); j += block) {
+            wt[j] = 1; wt[j+1] = 0x10;
+        }
+        ColiCudaTensor *proj = nullptr;
+        CcBuf *x = up(rnd(2048 * I, 115)), *a = T->buf(2049 * O * 4, CC_DEV), *b = T->buf(2049 * O * 4, CC_DEV);
+        bool ok = x && a && b && workspace && coli_cuda_tensor_upload(&proj, wt.data(), nullptr, type, I, O, 0);
+        for (int rows : {129, 1913, 511, 2047, 2048}) {
+            const int n = rows * O;
+            ok = ok && T->begin() && T->zero(b, n, O) && T->matmul(proj, x, 0, a, 0, rows) &&
+                 T->dense_cache(workspace) && T->matmul(proj, x, 0, b, 0, rows) && T->submit(1);
+            T->dense_cache(nullptr);
+            if (!ok) break;
+            matmuls += 2;
+            auto ref = down(a, n), got = down(b, n + O);
+            ok = !memcmp(ref.data(), got.data(), n * sizeof(float)) && std::isfinite(got[n-1]) && got[n-1] != 0.f;
+            for (int j = n; j < n + O; ++j) ok &= got[j] == 0.f;
+        }
+        ck(ok, type == 108 ? "partial HC projection keeps all original split sums and row bounds"
+                           : "partial Q6_K projection preserves the full plan and row bounds");
+        if (proj) coli_cuda_tensor_free(proj);
+        T->free(x); T->free(a); T->free(b);
+    }
+    T->free(workspace);
+    return matmuls;
+}
+
+/* A repeated 2048-row projection may overlap the recurrence. The state,
+ * Z itself and the normalized output must all match the serial path. */
+static int test_dnrec_z(int type) {
+    if (!T->dnrec_z || !T->dense_cache || !T->device_capability || T->device_capability(0) < 80) return 0;
+    constexpr int S=2048, I=2560, KD=128, VH=48, KH=16, VD=128, KT=KH*KD, V=VH*VD, CD=KT*2+V;
+    constexpr size_t states = VH * KD * VD;
+    // Q6_K may have a checked library plan. Q8_0 at this shape always
+    // exercises the native cached product on an eligible device.
+    const int block = type == 108 ? 34 : 210;
+    std::vector<unsigned char> wt(I / (type == 108 ? 32 : 256) * block * V);
+    unsigned seed = 1938;
+    for (auto &v : wt) { seed = seed * 1664525u + 1013904223u; v = seed >> 24; }
+    for (size_t j = type == 108 ? 0 : 208; j < wt.size(); j += block) {
+        wt[j] = 1; wt[j+1] = 0x0c;
+    }
+    ColiCudaTensor *gate = nullptr;
+    ck(coli_cuda_tensor_upload(&gate, wt.data(), nullptr, type, I, V, 0), "upload DeltaNet Z weights");
+    auto params = rnd(2 * VH + VD, 141, 0.1f);
+    for (int i = 0; i < VH; ++i) params[i] = -0.1f;
+    auto initial = rnd(states, 142, 0.1f);
+    CcBuf *workspace = T->buf(96u << 20, CC_DEV), *xb = up(rnd(S*I,178));
+    CcBuf *ib = up(rnd(S*CD,143)), *ab = up(rnd(S*2*VH,144)), *pb = up(params);
+    CcBuf *cv = T->buf(S*CD*4, CC_DEV), *filter = up(rnd(CD*4,171)), *ring = up(rnd(CD*3,181));
+    CcBuf *r0 = up(initial), *r1 = up(initial), *z0 = T->buf(S*V*4,CC_DEV), *z1 = T->buf(S*V*4,CC_DEV);
+    CcBuf *y0 = T->buf(S*V*4, CC_DEV), *y1 = T->buf(S*V*4, CC_DEV);
+    CcDnConv cp = {S, CD, 4, 0, CD, 0, CD, -1, 1, 0, 0, 0, 0};
+    CcDnRec p = {S, VH, KH, VD, KT, 0, CD, 0, VH, S*VH, VH, 0, V, 0, V, -1, 7,
+                 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+    bool ok = gate && workspace && T->dense_cache(workspace) && T->begin() &&
+              T->matmul(gate, xb, 0, z0, 0, S) && T->dnconv(ib, filter, ring, cv, nullptr, &cp);
+    const int used = ok ? T->dnrec_z(KD, cv, ab, z1, r1, pb, y1, nullptr, &p, gate, xb) : 0;
+    ok = ok && used && T->dnrec(KD, cv, ab, z0, r0, pb, y0, nullptr, &p) && T->submit(1);
+    auto equal = [](CcBuf *a, CcBuf *b, size_t count) {
+        auto x = down(a,count), y = down(b,count);
+        for (float v : x) if (!std::isfinite(v)) return false;
+        return !memcmp(x.data(), y.data(), count * 4);
+    };
+    if (ok && used > 0) ok = equal(z0,z1,S*V) && equal(y0,y1,S*V) && equal(r0,r1,states);
+    if (ok && used < 0) ok = !memcmp(down(r1,states).data(),initial.data(),states*4);
+    ck(ok, used > 0 ? "parallel DeltaNet Z, recurrent state and Y bit for bit" : "serial fallback preserves recurrent state");
+    T->dense_cache(nullptr);
+    for (CcBuf *b : {workspace, xb, ib, ab, pb, cv, filter, ring, r0, r1, z0, z1, y0, y1}) T->free(b);
+    if (gate) coli_cuda_tensor_free(gate);
+    return 1 + (used > 0);
+}
+
+
+/* A fused DeltaNet prompt skips the intermediate convolved Q and K.
+ * Compare its causal history and the recurrent state independently. */
+static void test_dn_prompt() {
+    if (!T->dn_prompt || !T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int KH = 16, KD = 128, VH = 48, VD = 128, V = VH * VD, CD = V + 2 * KH * KD;
+    constexpr size_t states = VH * KD * VD;
+    auto prm = rnd(2 * VH + VD + CD * 4, 2301, 0.1f);
+    for (int j = 0; j < VH; ++j) prm[j] = -0.1f;
+    const auto init = rnd(states, 2302, 0.1f), history = rnd(CD * 3, 2303);
+    CcBuf *pb = up(prm);
+    for (int n : {129, 131, 2048}) {
+        CcBuf *x = up(rnd(n * CD, 2304)), *cv = T->buf(n * CD * 4, CC_DEV), *ab = up(rnd(n * 2 * VH, 2305));
+        CcBuf *z = up(rnd(n * V, 2306)), *a = up(init), *b = up(init), *ra = up(history), *rb = up(history);
+        CcBuf *u = T->buf(n * V * 4, CC_DEV), *v = T->buf(n * V * 4, CC_DEV);
+        CcDnConv cp = {n, CD, 4, 0, CD, 0, CD, -1, 1, 2 * VH + VD, 0, 0, 0};
+        CcDnRec rp = {n, VH, KH, VD, KH * KD, 0, CD, 0, VH, n * VH, VH, 0, V, 0, V, -1, 7,
+                      1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+        const int snap = n == 129 ? 1 : n == 131 ? n - 3 : -1;
+        cp.snap_row = rp.snap_row = snap;
+        CcBuf *ca = up(history), *cb = up(history), *sa = up(init), *sb = up(init);
+        CcDnPrompt part = {&cp, &rp, x, rb, cv, ab, z, b, pb, v, cb, sb, nullptr, nullptr};
+        CcDnPrompt bad = part;
+        CcDnConv other = cp;
+        other.order = 0;
+        bad.conv = &other;
+        bool ok = x && cv && ab && pb && z && a && b && ra && rb && u && v && T->begin() &&
+                  ca && cb && sa && sb && T->dn_prompt(&bad) < 0 &&
+                  T->dnconv(x, pb, ra, cv, ca, &cp) && T->dnrec(KD, cv, ab, z, a, pb, u, sa, &rp);
+        int used = ok ? T->dn_prompt(&part) : 0;
+        ok = ok && used && T->submit(1);
+        auto same = [](CcBuf *x, CcBuf *y, size_t count) {
+            auto a = down(x, count), b = down(y, count);
+            for (float v : a) if (!std::isfinite(v)) return false;
+            return !memcmp(a.data(), b.data(), count * 4);
+        };
+        if (ok && used > 0) ok = same(ra, rb, CD * 3) && same(a, b, states) && same(u, v, n * V) &&
+                                 same(ca, cb, CD * 3) && same(sa, sb, states);
+        if (ok && used < 0) ok = !memcmp(down(rb, CD * 3).data(), history.data(), CD * 3 * 4) &&
+                                  !memcmp(down(b, states).data(), init.data(), states * 4);
+        ck(ok, used > 0 ? "DeltaNet prompt, ring, state, snapshots and Y bit for bit" : "DeltaNet fallback preserves ring and state");
+        for (auto *buf : {x, cv, ab, z, a, b, ra, rb, u, v, ca, cb, sa, sb}) T->free(buf);
+    }
+    T->free(pb);
+}
+
+/* Compare cached panels with the original on-the-fly decoder. Use
+ * finite scales and exercise both ordering and capacity fallbacks. */
+static void test_q38_shared_glu(int fmt, int width, int bytes, int scale, int exponent) {
+#if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    if (!T->device_capability || T->device_capability(0) < 80 || !T->dense_cache || !T->matmul_glu) return;
+    constexpr int I = 2560, O = 640, S = 2048, N = O * S;
+    unsigned seed = 113;
+    std::vector<unsigned char> weights((size_t)I * O / width * bytes);
+    auto upload = [&](ColiCudaTensor **w) {
+        for (auto &v : weights) { seed = 1664525u * seed + 1013904223u; v = (unsigned char)(seed >> 24); }
+        for (size_t j = scale + 1; j < weights.size(); j += bytes) {
+            weights[j] = exponent;
+            if (fmt == 112 || fmt == 113) weights[j+2] = exponent;
+        }
+        return coli_cuda_tensor_upload(w, weights.data(), nullptr, fmt, I, O, 0);
+    };
+    ColiCudaTensor *g = nullptr, *u = nullptr;
+    CcBuf *x = up(rnd((size_t)I * S, 619, .1f)), *y = T->buf((N + 4) * 4, CC_DEV);
+    CcBuf *full = T->buf(64u << 20, CC_DEV), *small = T->buf(2u * I * O * 2, CC_DEV);
+    CcBuf *short_pair = T->buf(2u * I * O * 2 - 256, CC_DEV);
+    bool ok = x && y && full && small && short_pair && upload(&g) && upload(&u);
+    std::vector<float> prior[2];
+    T->dense_cache(nullptr);
+    for (int pass = 0; pass < 7 && ok; ++pass) {
+        if (pass == 2 || pass == 4) ok = T->dense_cache(pass == 2 ? full : small);
+        if (pass == 6) ok = T->dense_cache(short_pair);
+        const int reverse = pass & 1;
+        ok = ok && T->begin() && T->zero(y, 0, N + 4) &&
+             T->matmul_glu(reverse ? u : g, reverse ? g : u, x, y, S) > 0 && T->submit(1);
+        if (!ok) break;
+        auto out = down(y, N + 4);
+        if (pass < 2) prior[reverse] = out;
+        else ok = !memcmp(out.data(), prior[reverse].data(), out.size() * sizeof(float));
+        ok = ok && std::isfinite(out[N-1]) && out[N-1] != 0.f;
+        for (int j = N; j < N + 4; ++j) ok = ok && out[j] == 0.f;
+    }
+    T->dense_cache(nullptr);
+    char label[144];
+    snprintf(label, sizeof label, "shared SwiGLU type %d preserves all bits with adjacent, reversed and scratch-limited panels", fmt);
+    ck(ok, label);
+    if (g) coli_cuda_tensor_free(g);
+    if (u) coli_cuda_tensor_free(u);
+    T->free(x); T->free(y); T->free(full); T->free(small); T->free(short_pair);
+#endif
+}
+
+/* Compare both single-row gates with the generic projections in eager
+ * execution and after replaying a captured graph. */
+static void test_q38_gates(bool pair) {
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int I = 2560;
+    const int O = pair ? 96 : 512;
+    const char *opt = "COLI_CUDA_Q38_AUTO", *old = getenv(opt);
+    std::vector<char> saved;
+    if (old) saved.assign(old, old + strlen(old) + 1);
+    auto input = rnd(I, 31), scales = rnd(O, 67, .01f);
+    input[0] = 0.f; input[1] = -0.f; input[2] = 127.f; input[3] = -127.f;
+    CcBuf *x = up(input), *y = T->buf(O * sizeof(float), CC_DEV);
+    ColiCudaTensor *a = nullptr, *b = nullptr;
+    bool ok = x && y;
+    if (pair) {
+        auto w0 = rnd(I * 48, 113), w1 = rnd(I * 48, 117);
+        ok = ok && coli_cuda_tensor_upload(&a, w0.data(), scales.data(), 0, I, 48, 0) &&
+             coli_cuda_tensor_upload(&b, w1.data(), scales.data(), 0, I, 48, 0);
+    } else {
+        std::vector<unsigned char> wt(I * O);
+        unsigned seed = 113;
+        for (auto &v : wt) { seed = 1664525u * seed + 1013904223u; v = (unsigned char)(seed >> 24); }
+        // Exercise all signed byte codes, including -128.
+        for (int i = 0; i < 256; ++i) wt[I + 4 + i] = (unsigned char)i;
+        ok = ok && coli_cuda_tensor_upload(&a, wt.data(), scales.data(), 1, I, O, 0);
+    }
+    auto project = [&]() {
+        return pair ? T->matmul_pair(a, b, x, 0, y, 0, y, 48, 1) > 0 : T->matmul(a, x, 0, y, 0, 1) > 0;
+    };
+    setenv(opt, "0", 1);
+    ok = ok && T->begin() && project() && T->submit(1);
+    auto ref = ok ? down(y, O) : std::vector<float>();
+    auto match = [&]() { return !memcmp(ref.data(), down(y, O).data(), O * sizeof(float)); };
+    setenv(opt, "1", 1);
+    ok = ok && std::isfinite(ref[1]) && ref[1] != 0.f && T->begin() && T->zero(y, 0, O) &&
+         project() && T->submit(1) && match();
+    void *graph = nullptr;
+    int broke = 0;
+    ok = ok && T->begin() && T->graph_begin();
+    if (ok) {
+        ok = project();
+        graph = T->graph_end(&broke);
+    }
+    for (int j = 0; ok && j < 3; ++j) {
+        ok = graph && !broke && (!j || T->begin()) && T->zero(y, 0, O) &&
+             T->graph_launch(graph) && T->submit(1) && match();
+    }
+    ck(ok, pair ? "the DeltaNet gates preserve both single-row projections in eager and captured execution" :
+                  "the int8 router preserves the single-row projection bits in eager and captured execution");
+    if (graph) T->graph_free(graph);
+    if (a) coli_cuda_tensor_free(a);
+    if (b) coli_cuda_tensor_free(b);
+    T->free(x); T->free(y);
+    if (saved.empty()) unsetenv(opt); else setenv(opt, saved.data(), 1);
+}
+
+static void test_q38_gemv() {
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    const char *opt = "COLI_CUDA_Q38_AUTO", *pair = "COLI_CUDA_Q38_HC_PAIR";
+    const auto save = [](const char *name) {
+        const char *s = getenv(name);
+        return s ? std::vector<char>(s, s + strlen(s) + 1) : std::vector<char>();
+    };
+    const auto saved = save(opt), old_pair = save(pair);
+    for (int type : {108, 114, 0}) {
+        const bool hc = !type;
+        const int I = hc ? 10240 : 6144, O = hc ? 320 : 2560, block = type == 114 ? 210 : 34;
+        std::vector<unsigned char> wt(I * O / (type == 114 ? 256 : 32) * block);
+        unsigned seed = 59;
+        for (auto &x : wt) { seed = 1664525u * seed + 1013904223u; x = (unsigned char)(seed >> 24); }
+        for (size_t j = (type == 114 ? 208 : 0); j < wt.size(); j += block) wt[j + 1] = 0x14;
+        auto input = rnd(I, 24), wi = rnd(4 * I, 37, .1f);
+        for (int i = 0; i < 32; ++i) input[i] = 0.f;
+        input[32] = 127.f; input[33] = -127.f; input[34] = 2.5f; input[35] = -3.5f;
+        CcBuf *x = up(input), *y = T->buf((O + 4) * 4, CC_DEV);
+        ColiCudaTensor *a = nullptr, *b = nullptr, *mix = nullptr;
+        CcBuf *z = hc ? T->buf(2560 * 4, CC_DEV) : nullptr;
+        const float ones[] = {1, 1, 1, 1};
+        bool ok = x && y && coli_cuda_tensor_upload(&a, wt.data(), nullptr, hc ? 108 : type, I, O, 0) &&
+                  (!hc || (z && coli_cuda_tensor_upload(&b, wi.data(), ones, 0, I, 4, 0) &&
+                           coli_cuda_tensor_upload(&mix, wt.data(), nullptr, 108, O, I, 0)));
+        auto project = [&]() {
+            if (!hc) return T->matmul(a, x, 0, y, 0, 1) > 0;
+            return T->matmul_hc_down_inj(a, b, x, 0, y, 0, y, O, 1, 4.f) > 0 &&
+                   T->matmul_hcmix(mix, y, 0, x, z, 1, 2560, 4, 4.f) > 0;
+        };
+        auto outputs = [&]() {
+            auto out = down(y, O + (hc ? 4 : 0));
+            if (hc) {
+                auto v = down(z, 2560);
+                out.insert(out.end(), v.begin(), v.end());
+            }
+            return out;
+        };
+        std::vector<float> ref;
+        for (int enabled : {0, 1}) {
+            setenv(opt, enabled ? "1" : "0", 1);
+            if (enabled) unsetenv(pair); else setenv(pair, "1", 1);
+            ok = ok && T->begin() && T->zero(y, 0, O + 4) && project() && T->submit(1);
+            if (!ok) break;
+            auto got = outputs();
+            if (enabled) ok = !memcmp(ref.data(), got.data(), got.size() * sizeof(float));
+            else ref = got;
+            ok &= std::isfinite(got.back()) && got[hc ? O + 3 : O - 1] != 0.f;
+        }
+        if (ok && hc) {
+            void *graph = nullptr;
+            int broke = 0;
+            ok = T->begin() && T->graph_begin();
+            if (ok) {
+                ok = project();
+                graph = T->graph_end(&broke);
+            }
+            for (int j = 0; ok && j < 3; j++) {
+                ok = graph && !broke && (!j || T->begin()) && T->zero(y, 0, O + 4) && T->zero(z, 0, 2560) &&
+                     T->graph_launch(graph) && T->submit(1);
+                if (ok) ok = !memcmp(ref.data(), outputs().data(), ref.size() * sizeof(float));
+            }
+            T->graph_free(graph);
+        }
+        ck(ok, hc ? "HC down, injection and mixing preserve every bit in eager and captured execution" :
+               type == 108 ? "compact Q8_0 activation preserves the projection bits" :
+                             "four-row Q6_K tile preserves the projection bits");
+        if (a) coli_cuda_tensor_free(a);
+        if (b) coli_cuda_tensor_free(b);
+        if (mix) coli_cuda_tensor_free(mix);
+        if (z) T->free(z);
+        T->free(x); T->free(y);
+    }
+    if (saved.empty()) unsetenv(opt); else setenv(opt, saved.data(), 1);
+    if (old_pair.empty()) unsetenv(pair); else setenv(pair, old_pair.data(), 1);
+}
+
+static void test_qsa_prompt() {
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int S = 129, ID = 128, H = 4, B = 65536, W = 2052;
+    std::vector<float> q(S * H * ID), pk(B * ID);
+    for (int s = 0; s < S; ++s) q[s * H * ID + (s / 4) % 4] = 1.f;
+    for (int b = 0; b < B; ++b) {
+        pk[b * ID + 1] = (float)b;
+        pk[b * ID + 2] = (float)((b * 61) % 257);
+        // Concentrate the highest keys in eight lanes. Their local top
+        // four underestimate the cutoff and the compact list overflows.
+        pk[b * ID + 3] = ((b ^ (29 * (b >> 8))) & 31) == 0 ? 1.f : 0.f;
+    }
+    CcBuf *src = up(q), *keys = up(pk), *scores = T->buf((size_t)2 * S * B * 4, CC_DEV);
+    CcBuf *out = T->buf((S * W + 1) * 4, CC_DEV);
+    const char *name = "COLI_CUDA_QSA_PAR_SCAN", *old = getenv(name);
+    std::vector<char> saved;
+    if (old) saved.assign(old, old + strlen(old) + 1);
+    bool ok = src && keys && scores && out;
+    for (int blocks : {4096, 32769, B}) {
+        CcQsa p = {1, ID, 4, 0, 0, S, blocks * 4 - S, 2048, H, 0, H * ID, B, W, 1.e-6f, 0, 0, 0, 0, 0, 0};
+        std::vector<int> ref(S * W + 1), got(ref.size());
+        for (int active : {0, 1}) {
+            auto &dst = active ? got : ref;
+            ok = ok && !setenv(name, active ? "1" : "0", 1) && T->begin() &&
+                 T->zero(out, 0, dst.size()) && T->qsa(src, nullptr, keys, nullptr, scores, out, &p) &&
+                 T->submit(1) && T->read(out, 0, dst.data(), dst.size() * sizeof(int));
+        }
+        ok &= got == ref && got.back() == 0;
+        for (int s = 0; s < S && ok; ++s) {
+            const int vis = p.pos_base + s + 1, n = vis / 4;
+            const int *row = &got[s * W];
+            ok &= row[0] == 2048 + vis % 4;
+            if ((s / 4) % 4 <= 1) {
+                const int start = (s / 4) % 4 == 0 ? 0 : (n - 512) * 4;
+                for (int j = 0; j < 2048; ++j) ok &= row[1 + j] == start + j;
+            }
+            for (int j = 0; j < vis % 4; ++j) ok &= row[2049 + j] == 4 * n + j;
+        }
+    }
+    if (saved.empty()) unsetenv(name); else setenv(name, saved.data(), 1);
+    ck(ok, "prompt QSA keeps stable top-k ties, partial groups and the overflowing-list fallback");
+    // A logical tail may begin between 256-byte slice boundaries. The
+    // small-row selector must write there without touching adjacent rows.
+    CcQsa tail = {1, ID, 4, 0, 0, 4, 57340, 2048, H, 5 * H * ID, H * ID, B, W, 1.e-6f, 0, 0, 0, 0, 5 * W, 0};
+    std::vector<int> reference(S * W + 1), shifted(reference.size());
+    bool same = src && keys && scores && out;
+    for (int flash : {0, 1}) {
+        auto &v = flash ? shifted : reference;
+        T->flash_schedule(flash);
+        same = same && T->begin() && T->zero(out, 0, v.size()) &&
+               T->qsa(src, nullptr, keys, nullptr, scores, out, &tail) && T->submit(1) &&
+               T->read(out, 0, v.data(), v.size() * sizeof(int));
+    }
+    same = same && shifted == reference && shifted[tail.sel_out] == 2049;
+    for (int i = 0; i < (int)shifted.size(); i++)
+        if (i < tail.sel_out || i >= tail.sel_out + tail.S * W) same &= shifted[i] == 0;
+    ck(same, "a short prompt QSA tail respects the selection offset and both guards");
+    for (auto *b : {src, keys, scores, out}) T->free(b);
+}
+
+static void test_dn_scan() {
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int KD = 128, VH = 48, KH = 16, V = VH * KD, CD = V + 2 * KH * KD;
+    constexpr size_t states = V * KD;
+    // The guarded path also publishes its state after the last row.
+    // Compare every output and both state copies across the buffer swaps.
+    for (int n : {136, 2048}) {
+        auto init = rnd(states, 191, .1f);
+        auto x = up(rnd(n * CD, 192)), ab = up(rnd(n * 2 * VH, 193)), z = up(rnd(n * V, 194));
+        auto prm = up(rnd(2 * VH + KD, 195, .1f)), a = up(init), b = up(init);
+        auto y = T->buf(n * V * 4, CC_DEV), ref = T->buf(n * V * 4, CC_DEV), snap = T->buf(states * 4, CC_DEV);
+        CcDnRec p = {n, VH, KH, KD, KH * KD, 0, CD, 0, VH, n * VH, VH, 0, V, 0, V, -1, 7,
+                     1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+        CcDnRec q = p; q.snap_row = n - 1;
+        int ok = y && ref && snap && T->begin() && T->dnrec(KD, x, ab, z, a, prm, y, nullptr, &p) &&
+                 T->dnrec(KD, x, ab, z, b, prm, ref, snap, &q) && T->submit(1);
+        if (ok) {
+            auto s = down(a, states);
+            ok = !memcmp(s.data(), down(b, states).data(), states * 4) &&
+                 !memcmp(s.data(), down(snap, states).data(), states * 4) &&
+                 !memcmp(down(y, n * V).data(), down(ref, n * V).data(), n * V * 4);
+        }
+        ck(ok, "the narrow DeltaNet scan matches the guarded scan and snapshot bit for bit");
+        for (auto *v : {x, ab, z, prm, a, b, y, ref, snap}) T->free(v);
+    }
+}
+
+static void test_sm120_rounded_taps() {
+    if (!T->device_capability || T->device_capability(0) != 120) return;
+    constexpr int CD = 10240;
+    // The first product rounds to one. Contracting it with the history
+    // instead leaves a nonzero residual that survives SiLU.
+    constexpr float u = 1.f / 8388608.f;
+    std::vector<float> taps(4 * CD);
+    for (int j = 0; j < CD; ++j) {
+        taps[4*j] = -1.f; taps[4*j + 3] = 1.f + u;
+    }
+    CcBuf *in = up(std::vector<float>(CD, 1.f - u)), *w = up(taps), *ring = up(std::vector<float>(3 * CD, 1.f));
+    CcBuf *cv = T->buf(CD * 4, CC_DEV);
+    CcDnConv d = {1, CD, 4, 0, CD, 0, CD, -1, 1, 0, 0, 0, 0};
+    int ok = cv && T->begin() && T->dnconv(in, w, ring, cv, nullptr, &d) && T->submit(1);
+    if (ok) for (float v : down(cv, CD)) ok &= v == 0.f;
+    ck(ok, "the current DeltaNet tap rounds before the history products");
+    auto hyp = up(std::vector<float>(CD)), gated = up(std::vector<float>(CD));
+    auto ple_ring = up(std::vector<float>(9 * CD, 1.f));
+    CcPle ple = {1, 1, 4, CD / 4, 4, 3, 0, 0, 0, -1, 0, 1e-6f, 0, 0, 0};
+    ok = T->begin() && T->ple(nullptr, hyp, nullptr, nullptr, gated, in, w, ple_ring, &ple) && T->submit(1);
+    if (ok) for (float v : down(hyp, CD)) ok &= v == 0.f;
+    ck(ok, "the current PLE tap rounds before the history products");
+    for (auto *b : {in, w, ring, cv, hyp, gated, ple_ring}) T->free(b);
+}
+
+/* A Flash schedule may change placement but its default prompt must
+ * preserve the convolution, recurrence, state and normalization bits. */
+static void test_dn_schedules() {
+    constexpr int KD = 128, VH = 48, KH = 16, V = VH * KD, CD = V + 2 * KH * KD;
+    constexpr size_t states = V * KD;
+    for (int n : {16, 17, 64, 129}) {
+        auto x = up(rnd(n * CD, 421)), w = up(rnd(4 * CD, 422, 0.1f));
+        auto z = up(rnd(n * V, 423)), ab = up(rnd(2 * VH * n, 424));
+        auto prm = up(rnd(2 * VH + KD, 425, .1f));
+        auto history = rnd(CD * 3, 426, .1f), init = rnd(states, 427, .1f);
+        CcDnConv cp = {n, CD, 4, 0, CD, 0, CD, -1, 1, 0, 0, 0, 0};
+        CcDnRec rp = {n, VH, KH, KD, KH * KD, 0, CD, 0, VH, n * VH, VH, 0, V, 0, V, -1, 7,
+                      1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+        std::vector<float> prior[4];
+        bool ok = x && w && z && ab && prm;
+        for (int flash : {0, 1}) {
+            T->flash_schedule(flash);
+            auto ring = up(history), state = up(init);
+            auto cv = T->buf(n * CD * 4, CC_DEV), y = T->buf(n * V * 4, CC_DEV);
+            ok = ok && ring && state && cv && y && T->begin() &&
+                 T->dnconv(x, w, ring, cv, nullptr, &cp) &&
+                 T->dnrec(KD, cv, ab, z, state, prm, y, nullptr, &rp) && T->submit(1);
+            if (ok) {
+                std::vector<float> actual[] = {down(cv, n * CD), down(ring, CD * 3), down(state, states), down(y, n * V)};
+                for (int i = 0; i < 4; ++i) {
+                    if (!flash) prior[i].swap(actual[i]);
+                    else ok = ok && !memcmp(prior[i].data(), actual[i].data(), actual[i].size() * sizeof(float));
+                }
+            }
+            for (auto *b : {ring, state, cv, y}) T->free(b);
+        }
+        char name[96];
+        snprintf(name, sizeof name, "DeltaNet general and Flash defaults, %d rows, bit for bit", n);
+        ck(ok, name);
+        for (auto *b : {x, w, z, ab, prm}) T->free(b);
+    }
+}
+
+static void test_dn_single() {
+    if (!T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int KD = 128, VH = 48, KH = 16, V = VH * KD, CD = V + 2 * KH * KD;
+    constexpr size_t states = V * KD;
+    auto init = rnd(states, 161, .1f);
+    auto x = up(rnd(CD, 162)), ab = up(rnd(2 * VH, 163)), z = up(rnd(V, 164));
+    auto prm = up(rnd(2 * VH + KD, 165, .1f)), a = up(init), b = up(init);
+    auto y = T->buf(V * 4, CC_DEV), ref = T->buf(V * 4, CC_DEV), snap = T->buf(states * 4, CC_DEV);
+    CcDnRec p = {1, VH, KH, KD, KH * KD, 0, CD, 0, VH, VH, VH, 0, V, 0, V, -1, 7,
+                 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+    CcDnRec q = p; q.snap_row = 0;
+    int ok = y && ref && snap && T->begin() && T->dnrec(KD, x, ab, z, a, prm, y, nullptr, &p) &&
+         T->dnrec(KD, x, ab, z, b, prm, ref, snap, &q) && T->submit(1);
+    if (ok) {
+        auto s = down(a, states);
+        ok = !memcmp(s.data(), down(b, states).data(), states * 4) &&
+             !memcmp(s.data(), down(snap, states).data(), states * 4) &&
+             !memcmp(down(y, V).data(), down(ref, V).data(), V * 4);
+    }
+    ck(ok, "single-row DeltaNet preserves the general path's state and normalized output bits");
+    for (auto *v : {x, ab, z, prm, a, b, y, ref, snap}) T->free(v);
+}
+
+static void test_qsa_gather_pair() {
+#if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    if (!T->device_capability || T->device_capability(0) < 80 || !T->attn_h) return;
+    const int S = 257, H = 24, KV = 2, D = 256, SR = 80, cap = 512, pos = cap - S;
+    const int ns[] = {1, 15, 16, 17, 31, 32, 33, 47, 48, 49, 64, 77, -1};
+    std::vector<int> sel(S * SR, -1);
+    for (int i = 0; i < S; ++i) {
+        const int n = ns[i % (sizeof ns / sizeof *ns)];
+        int *a = sel.data() + i * SR;
+        a[0] = n;
+        for (int j = 0; j < n; ++j) a[j+1] = 3*j;
+        // A masked lane in either half must not change its partner.
+        if (n > 32 && (i & 1)) { a[5] = -1; a[30] = cap; }
+    }
+    const size_t count = (size_t)KV * cap * D, out = (size_t)S * H * D;
+    auto half_cache = [&](unsigned seed) {
+        std::vector<uint16_t> h(count);
+        kv16_pack(h.data(), rnd(count, seed).data(), (int64_t)count);
+        CcBuf *b = T->buf(count * 2, CC_DEV);
+        int ok = b && T->begin() && T->write(b, 0, h.data(), count * 2) && T->submit(1);
+        ck(ok, "upload the sparse attention cache");
+        return b;
+    };
+    CcBuf *q = up(rnd(2*out, 651)), *k = half_cache(652), *v = half_cache(653);
+    CcBuf *s = T->buf(sel.size() * 4, CC_DEV), *o = T->buf(out * 4, CC_DEV);
+    CcAttn p = {S,H,KV,D,pos,cap,0,2*H*D,2*D,D,2*H*D,2*D,1,0,H*D,0,SR,1.f/16,0,0};
+    const char *name = "COLI_CUDA_QSA_SINGLE", *old = getenv(name);
+    std::vector<char> saved;
+    if (old) saved.assign(old, old + strlen(old) + 1);
+    int ok = q && k && v && s && o && T->begin() && T->write(s, 0, sel.data(), sel.size()*4) && T->submit(1);
+    std::vector<float> prior;
+    for (int mode = 0; mode < 2 && ok; ++mode) {
+        ok = !setenv(name, mode ? "1" : "0", 1) && T->begin() && T->zero(o, 0, out) &&
+             T->attn_h(q, k, v, o, q, s, &p) && T->submit(1);
+        if (!ok) break;
+        auto y = down(o, out);
+        if (mode == 0) prior = y;
+        else ok = !memcmp(y.data(), prior.data(), out * sizeof(float));
+    }
+    if (saved.empty()) unsetenv(name); else setenv(name, saved.data(), 1);
+    ck(ok, "paired gathers preserve all attention bits across masked, dense and partial tiles");
+    T->free(q); T->free(k); T->free(v); T->free(s); T->free(o);
+#endif
+}
+
+static void test_kv_cache() {
+    if (!T->kv_cache || !T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int heads = 2, cap = 129, words = 128, plane = heads * cap * words;
+    constexpr int span = 16, lanes = 2, meta = span * lanes * 2, width = 9;
+    auto keys = rnd(plane, 221), values = rnd(plane, 222);
+    CcBuf *k = up(keys, CC_DOWN), *v = up(values, CC_DOWN);
+    CcBuf *wk = T->buf(plane * 4, CC_DEV), *wv = T->buf(plane * 4, CC_DEV);
+    CcBuf *tags = wk ? T->slice(wk, (plane - meta) * 4, meta * 4) : nullptr;
+    CcBuf *sel = T->buf(width * 4, CC_DEV);
+    CcAttn a = {};
+    a.S = 1; a.hd = 256; a.cap = cap; a.KVH = heads; a.sel_row = width;
+    int rows[] = {8, 1, 2, 17, 18, 33, 49, 7, 128};
+    int ok = wk && wv && tags && sel;
+    auto select = [&](int layer, bool reset) {
+        if (!T->begin() || !T->write(sel, 0, rows, sizeof rows) ||
+            (reset && !T->zero(tags, 0, meta)) ||
+            !T->kv_cache(wk, wv, k, v, sel, &a, tags, layer, span) || !T->submit(1)) return false;
+        int mapped[width];
+        if (!T->read(sel, 0, mapped, sizeof mapped) || mapped[0] != rows[0]) return false;
+        auto outk = down(wk, plane), outv = down(wv, plane);
+        for (int j = 0; j < rows[0]; ++j) {
+            if (mapped[1 + j] != j) return false;
+            for (int h = 0; h < heads; ++h) {
+                const int src = (h * cap + rows[1 + j]) * words, dst = (h * cap + j) * words;
+                if (memcmp(outk.data() + dst, keys.data() + src, words * 4) ||
+                    memcmp(outv.data() + dst, values.data() + src, words * 4)) return false;
+            }
+        }
+        return true;
+    };
+    unsigned map[meta] = {};
+    ok = ok && select(0, true) && T->read(tags, 0, map, sizeof map) &&
+         map[2] == 50 && !map[3] && map[4] == 19 && !map[5];
+    // Reuse two winners while their slots also receive new misses.
+    rows[0] = 5; rows[1] = 2; rows[2] = 18; rows[3] = 49; rows[4] = 65; rows[5] = 128;
+    ok = ok && select(0, false) && select(1, false) &&
+         T->read(tags, 0, map, sizeof map) && map[2] == 66 && map[2 * span + 2] == 66;
+    keys = rnd(plane, 223); values = rnd(plane, 224);
+    ok = ok && T->begin() && T->write(k, 0, keys.data(), plane * 4) &&
+         T->write(v, 0, values.data(), plane * 4) && T->submit(1) && select(0, true) &&
+         T->read(tags, 0, map, sizeof map) && !map[2 * span + 2];
+    ck(ok, "mapped KV keeps exact order across collisions, layer changes and invalidation");
+    /* Dense steps carry their position in the graph's step buffer.
+     * Check both heads, the last partial block that exceeds the slot
+     * count, and a transition to a noncontiguous selection. */
+    CcBuf *step = T->buf(sizeof(CcS1Step), CC_DEV);
+    auto dense = [&](int pos, int layer, bool clear, int slots) {
+        CcS1Step current = {};
+        current.pb = pos;
+        CcAttn dense_attn = a;
+        dense_attn.sel_row = span + 4;
+        if (!T->begin() || !T->write(step, 0, &current, sizeof current) ||
+            (clear && !T->zero(tags, 0, meta)) ||
+            !T->kv_dense(wk, wv, k, v, step, &dense_attn, slots ? tags : nullptr, layer, slots) ||
+            !T->submit(1)) return false;
+        auto outk = down(wk, plane), outv = down(wv, plane);
+        for (int h = 0; h < heads; ++h) {
+            const size_t j = h * cap * words, bytes = (pos + 1) * words * sizeof(float);
+            if (memcmp(outk.data() + j, keys.data() + j, bytes) ||
+                memcmp(outv.data() + j, values.data() + j, bytes)) return false;
+        }
+        return true;
+    };
+    bool direct = ok && step && T->kv_dense && dense(6, 0, true, 0) &&
+                  dense(12, 0, true, span) && dense(13, 0, false, span) &&
+                  dense(span + 2, 1, false, span) && T->read(tags, 0, map, sizeof map);
+    for (int j = 0; j < span; j++) direct &= map[2 * (span + j)] == (unsigned)j + 1;
+    // Keep the same cache and selector strides across the two paths.
+    CcBuf *prior = sel;
+    sel = T->buf((span + 4) * sizeof(int), CC_DEV);
+    a.sel_row = span + 4;
+    rows[0] = 4; rows[1] = 0; rows[2] = 11; rows[3] = 13; rows[4] = 16;
+    direct = direct && sel && select(1, false);
+    ck(direct, "mapped dense KV uses replayed positions and shares exact rows with selection");
+    T->free(step); T->free(sel); sel = prior;
+    for (auto *b : {tags, wk, wv, sel, k, v}) T->free(b);
+}
+
+/* A caller can supply the picks even for the 512-expert softmax.
+ * Uniform logits make each valid score exactly 1/512. Reranking the
+ * ties instead of using the picks would give experts 0 through 9. */
+static void test_route_given_512() {
+    const int E = 512, K = 10;
+    const int picks[K] = {511, 201, 0, -3, 73, 512, 291, 124, 96, 7};
+    CcRoute p = {1, E, K, 0, 0, E, 0, 0, 0, K, 0, K, -1, 0, 0, 1.f, 1.f, 0.f};
+    CcBuf *logits = up(std::vector<float>(E, 0.f));
+    CcBuf *given = T->buf(sizeof picks, CC_DEV), *ids = T->buf(sizeof picks, CC_DEV);
+    CcBuf *weights = T->buf(K * sizeof(float), CC_DEV);
+    int got[K];
+    float scores[K];
+    int ok = logits && given && ids && weights && T->begin() && T->write(given, 0, picks, sizeof picks);
+    if (ok) {
+        /* route2 has no argument for the picks. It must decline this row. */
+        if (T->route2)
+            ck(!T->route2(logits, ids, weights, NULL, 0, NULL, 0, &p), "route2 declines caller-supplied picks");
+        ok = T->route(logits, given, ids, weights, &p) && T->submit(1) &&
+             T->read(ids, 0, got, sizeof got) && T->read(weights, 0, scores, sizeof scores);
+    }
+    for (int j = 0; ok && j < K; j++) {
+        const int e = picks[j] >= 0 && picks[j] < E ? picks[j] : -1;
+        ok = got[j] == e && scores[j] == (e < 0 ? 0.f : 1.f / E);
+    }
+    ck(ok, "512 experts: keep caller-supplied picks and give invalid ones zero weight");
+    for (auto *b : {logits, given, ids, weights}) T->free(b);
+}
+
+static void test_kv_select() {
+    if (!T->kv_select || !T->device_capability || T->device_capability(0) < 80) return;
+    constexpr int heads = 2, cap = 11, words = 128, plane = heads * cap * words;
+    auto keys = rnd(plane, 211), values = rnd(plane, 212);
+    CcBuf *k = up(keys, CC_DOWN), *v = up(values, CC_DOWN);
+    CcBuf *wk = T->buf(plane * 4, CC_DEV), *wv = T->buf(plane * 4, CC_DEV);
+    int rows[] = {3, 0, 7, 10, 4, 5};
+    CcBuf *sel = T->buf(sizeof rows, CC_DEV);
+    CcAttn a = {};
+    a.S = 1; a.hd = 256; a.cap = cap; a.KVH = heads; a.sel_row = 6;
+    int ok = wk && wv && sel && T->begin() && T->write(sel, 0, rows, sizeof rows) &&
+             T->zero(wk, 0, plane) && T->zero(wv, 0, plane) &&
+             T->kv_select(wk, wv, k, v, sel, &a) > 0 && T->submit(1);
+    if (ok) {
+        auto x = down(wk, plane), y = down(wv, plane);
+        for (int j = 0; j < plane; j++) {
+            const int pos = (j / words) % cap;
+            bool active = pos == 0 || pos == 7 || pos == 10;
+            ok &= x[j] == (active ? keys[j] : 0.f) && y[j] == (active ? values[j] : 0.f);
+        }
+    }
+    ck(ok, "only listed mapped KV rows reach the matching device offsets in both heads");
+    for (auto *b : {wk, wv, k, v, sel}) T->free(b);
+}
+
 int main(void) {
     int dev = 0;
     if (!coli_cuda_init(&dev, 1)) { printf("no CUDA device: skipped\n"); return 0; }
     T = coli_cuda_chain_ops();
     ck(T != NULL && T->size == sizeof(ColiCudaChainOps), "the backend exports the chain's table");
-    if (!T) return 1;
+    if (!T || T->size != sizeof(ColiCudaChainOps)) return 1;
     ck(T->init(0), "a context on device 0");
     ck(T->ready() && !T->lost(), "ready, not lost");
     ck(T->preload && T->preload() && T->ready() && !T->lost(), "the chain's and the backend's kernels loaded before their first launch");
+    const char *prefill_async = getenv("COLI_CUDA_CHAIN_PREFILL_ASYNC");
+    if (T->pf_prewarm && T->pf_release && T->s1_scratch_hash && !(prefill_async && *prefill_async == '0')) {
+        bool ok = T->pf_release();
+        const uint64_t empty = T->s1_scratch_hash();
+        for (int i = 0; ok && i < 2; ++i)
+            ok = T->pf_prewarm(1 << 20) && T->s1_scratch_hash() != empty &&
+                 T->pf_release() && T->pf_release() && T->s1_scratch_hash() == empty;
+        ck(ok, "the owner can release and reacquire idle prefill storage");
+    }
     const char *be = getenv("COLI_CUDA_CHAIN_BENCH");
     if (be && !strcmp(be, "adec")) { bench_adec(); return 0; }
     if (be && !strcmp(be, "route")) { bench_route(); return 0; }
 
+    ck(T->flash_schedule != nullptr, "the Flash schedule is available");
+    if (!T->flash_schedule) return 1;
+    T->flash_schedule(1);
+    const char *dn_key = "COLI_CUDA_Q38_DN_FLOW", *dn_old = getenv(dn_key);
+    std::vector<char> dn_saved;
+    if (dn_old) dn_saved.assign(dn_old, dn_old + strlen(dn_old) + 1);
+    const char *rows_key = "COLI_CUDA_DNCONV_ROWS", *rows_old = getenv(rows_key);
+    std::vector<char> rows_saved;
+    if (rows_old) rows_saved.assign(rows_old, rows_old + strlen(rows_old) + 1);
+    unsetenv(dn_key);
+    unsetenv(rows_key);
+    test_dn_schedules();
+    setenv(dn_key, "1", 1);   /* exercise the opt-in fused implementation */
+    test_qsa_prompt();
+    test_sm120_rounded_taps();
+    test_dn_single();
+    test_dn_scan();
+    test_kv_select();
+    test_kv_cache();
+    test_qsa_gather_pair();
+    test_moe_sum_full();
+    const int dense_matmuls = test_dense_rows();
+    int z_matmuls = test_dnrec_z(114);
+    z_matmuls += test_dnrec_z(108);
+    test_dn_prompt();
+    if (dn_saved.empty()) unsetenv(dn_key); else setenv(dn_key, dn_saved.data(), 1);
+    if (rows_saved.empty()) unsetenv(rows_key); else setenv(rows_key, rows_saved.data(), 1);
+    T->flash_schedule(0);
     printf("buffers and frames\n");
     {
         std::vector<float> a = rnd(1000, 1);
@@ -712,6 +1816,57 @@ int main(void) {
         CcBuf *r = NULL;
         ck(T->reserve(&r, 64, CC_DEV) && T->bytes(r) >= 64 && T->reserve(&r, 32, CC_DEV) && T->bytes(r) >= 64 && T->reserve(&r, 4096, CC_DEV) && T->bytes(r) >= 4096, "reserve grows, never shrinks");
         T->free(d); T->free(u); T->free(dn); T->free(d2); T->free(r);
+    }
+    if (T->size >= offsetof(ColiCudaChainOps, exchange_regions) + sizeof T->exchange_regions && T->exchange_regions) {
+        const int N = 8192;
+        std::vector<float> a(N), b(N);
+        for (int k = 0; k < N; ++k) { a[k] = (float)(17 + k); b[k] = (float)(-3 - k); }
+        CcBuf *arena = up(a), *mapped = up(b, CC_DOWN);
+        CcBuf *host[] = {mapped, mapped, mapped};
+        CcRegion pairs[] = {{64, 4096, 2048}, {4096, 96, 1024}, {8000, 16, 16}};
+        bool ok = arena && mapped && T->ptr(mapped);
+        std::vector<float> x = a, y = b;
+        for (CcRegion r : pairs)
+            for (size_t j = 0; j < r.n; ++j) {
+                x[r.dst+j] = b[r.src+j];
+                y[r.src+j] = a[r.dst+j];
+            }
+        ok = ok && T->begin() && T->exchange_regions(arena, host, pairs, 3) == 1 && T->submit(1);
+        ck(ok && down(arena, N) == x && !memcmp(T->ptr(mapped), y.data(), N * sizeof(float)),
+           "exchange separate mapped spans with the device, preserving the gaps");
+        CcRegion bad[] = {pairs[0], {4096, 4092, 8}};
+        bool rejected = ok && T->begin() && T->exchange_regions(arena, host, bad, 2) == -1;
+        bad[1] = {128, 0, 64};
+        rejected = rejected && T->exchange_regions(arena, host, bad, 2) == -1;
+        bad[1] = {N-4, 0, 8};
+        rejected = rejected && T->exchange_regions(arena, host, bad, 2) == -1;
+        bad[1] = {4096, (size_t)-4, 4};
+        rejected = rejected && T->exchange_regions(arena, host, bad, 2) == -1;
+        bad[1] = {4097, 0, 16};
+        rejected = rejected && T->exchange_regions(arena, host, bad, 2) == -1 && T->submit(1);
+        ck(rejected && down(arena, N) == x && !memcmp(T->ptr(mapped), y.data(), N * sizeof(float)),
+           "overlap, out-of-bounds and misalignment reject the entire batch before any write");
+        ck(ok && T->begin() && T->exchange_regions(arena, host, pairs, 3) == 1 && T->submit(1) &&
+           down(arena, N) == a && !memcmp(T->ptr(mapped), b.data(), N * sizeof(float)),
+           "a second exchange restores both buffers exactly");
+        T->free(arena); T->free(mapped);
+    }
+    {   /* Unrelated offsets, a partial last vector stripe, two batches.
+         * Leave one 16-byte gap after every region to detect overruns. */
+        const size_t width = 16384 + 4, stride = width + 4, count = 129, n = stride * count;
+        std::vector<float> a = rnd(n, 284), want(n, 0.f);
+        std::vector<CcRegion> rg(count);
+        for (size_t j = 0; j < count; ++j) {
+            const size_t d = (7 * j % count) * stride, s = (11 * j % count) * stride;
+            rg[j] = CcRegion{d, s, width};
+            memcpy(want.data() + d, a.data() + s, width * sizeof(float));
+        }
+        CcBuf *src = up(a), *dst = T->buf(n * sizeof(float), CC_DEV);
+        int ok = src && dst && T->begin() && T->zero(dst, 0, n) &&
+                 T->copy_regions(dst, src, rg.data(), (int)count) && T->submit(1);
+        ck(ok && !memcmp(down(dst, n).data(), want.data(), n * sizeof(float)),
+           "large device regions preserve all bytes and gaps across batches");
+        T->free(src); T->free(dst);
     }
     {   /* copies of up to 1 MiB by a kernel (cc_copy_k: no copy engine), past it by the engine, at
          * offsets 16-byte aligned or not; scattered regions out of mapped memory by a kernel too */
@@ -904,7 +2059,7 @@ int main(void) {
                 same = T->begin() && T->matmul(t4, xb4, (size_t)s * I4, yb1, 0, 1) && T->submit(1) &&
                        !memcmp(T->ptr(yb1), (const float *)T->ptr(yb4) + (size_t)s * O4, (size_t)O4 * 4);
             ck(same, "and each of its three rows the one-row call's bits");
-            {   /* a prompt chunk's 100 rows of it (f32_few_k, a block a row): each row the one-row call's bits */
+            {   /* a prompt chunk's 100 rows of it (f32_few4_k, four rows a block): each row the one-row call's bits */
                 const int S8 = 100;
                 std::vector<float> x8 = rnd((size_t)S8 * I4, 16);
                 CcBuf *xb8 = T->buf((size_t)S8 * I4 * 4, CC_DEV), *yb8 = T->buf((size_t)S8 * O4 * 4, CC_DOWN);
@@ -1103,6 +2258,66 @@ int main(void) {
             T->free(o2);
         }
         ck(okd && worst < 1e-4, "a verify's rows with selection lists in blocks of positions, against the reference");
+        T->flash_schedule(1);
+        if (T->kvh && T->kvh() && T->device_capability && T->device_capability(0) >= 80) {
+            /* Row 3 uses its full prefix, row 5 a short selection list.
+             * Check the final gate and block join as well as the dots. */
+            const char *opt = "COLI_CUDA_QSA_REG", *before = getenv(opt);
+            std::vector<char> saved;
+            if (before) saved.assign(before, before + strlen(before) + 1);
+            std::vector<uint16_t> kh(kc.size()), vh(vc.size());
+            kv16_pack(kh.data(), kc.data(), (int64_t)kc.size());
+            kv16_pack(vh.data(), vc.data(), (int64_t)vc.size());
+            CcBuf *khb = T->buf(kh.size() * 2, CC_DEV), *vhb = T->buf(vh.size() * 2, CC_DEV);
+            int same16 = khb && vhb && T->begin() && T->write(khb, 0, kh.data(), kh.size() * 2) &&
+                         T->write(vhb, 0, vh.data(), vh.size() * 2) && T->submit(1);
+            CcAttn h = p;
+            h.pos_base += 3; h.q_off += 3 * h.q_row; h.g_off += 3 * h.g_row; h.sel_off += 3 * SR;
+            for (int rows : {1, 4}) {
+                h.S = rows;
+                std::vector<float> prior;
+                for (int mode = 0; same16 && mode < 2; mode++) {
+                    same16 = !setenv(opt, mode ? "1" : "0", 1) && T->begin() && T->zero(ob, 0, rows * H * hd) &&
+                             T->attn_h(qb, khb, vhb, ob, qb, sb, &h) && T->submit(1);
+                    if (!same16) break;
+                    auto got = down(ob, (size_t)rows * H * hd);
+                    if (!mode) prior = got;
+                    else same16 = !memcmp(got.data(), prior.data(), got.size() * sizeof(float));
+                }
+            }
+            if (saved.empty()) unsetenv(opt);
+            else setenv(opt, saved.data(), 1);
+            ck(same16, "grouped QSA decode from a float16 cache with register queries preserves every FP32 bit");
+            /* A graph recorded at 512 must read the live position on replay.
+             * Row three has the -1 sentinel, so every visible key contributes. */
+            CcS1Step step = {};
+            h.S = step.n = 1;
+            CcAttn recorded = h;
+            recorded.pos_base = 512;
+            step.attn_nb = 32;
+            CcBuf *meta = T->buf(sizeof step, CC_DEV);
+            int match = same16 && meta && T->s1_attn;
+            for (int pb : {512, 639, 640, 1023}) {
+                h.pos_base = step.pb = pb;
+                step.visible = pb + 1;
+                T->flash_schedule(0);
+                match = match && T->begin() && T->write(meta, 0, &step, sizeof step) &&
+                        T->attn_h(qb, khb, vhb, ob, qb, sb, &h) && T->submit(1);
+                if (!match) break;
+                auto eager = down(ob, H * hd);
+                T->flash_schedule(1);
+                match = T->begin() && T->zero(ob, 0, H * hd) &&
+                        T->s1_attn(qb, khb, vhb, ob, qb, sb, meta, &recorded, 1, 1, step.attn_nb) && T->submit(1);
+                if (match) {
+                    auto replay = down(ob, H * hd);
+                    match = !memcmp(eager.data(), replay.data(), eager.size() * sizeof(float));
+                }
+            }
+            ck(match, "Flash replay reads the live position and matches eager attention across the 32-block bucket");
+            T->free(meta);
+            T->free(khb); T->free(vhb);
+        }
+        T->flash_schedule(0);
         unsetenv("COLI_CUDA_ATTN_SEL_TC");
         T->free(qb); T->free(kb); T->free(vb); T->free(ob); T->free(sb); T->free(o1);
     }
@@ -1143,6 +2358,32 @@ int main(void) {
             const double dh = okh ? maxdiff(down(oh, ref.size()).data(), ref.data(), ref.size()) : 1;
             snprintf(what, sizeof what, "the same rows from float16 caches, against the reference (|d| %.1e)", dh);
             ck(okh && dh < 4e-3, what);
+            /* This fixture has valid, sorted lists which both implementations can read.
+             * Check each schedule's default against an explicit choice on the same buffers. */
+            if (okh && T->flash_schedule) {
+                const char *key = "COLI_CUDA_ATTN_SEL_GATHER";
+                const char *old = getenv(key);
+                std::vector<char> saved;
+                if (old) saved.assign(old, old + strlen(old) + 1);
+                for (int flash : {0, 1}) {
+                    T->flash_schedule(flash);
+                    std::vector<float> def;
+                    int match = 1;
+                    for (int forced : {0, 1}) {
+                        match = !(forced ? setenv(key, "0", 1) : unsetenv(key)) &&
+                                T->begin() && T->zero(oh, 0, ref.size()) &&
+                                T->attn_h(qb, khb, vhb, oh, qb, sb, &p) && T->submit(1);
+                        if (!match) break;
+                        auto result = down(oh, ref.size());
+                        if (!forced) def = result;
+                        else match = !memcmp(def.data(), result.data(), ref.size() * sizeof(float));
+                    }
+                    ck(match, flash ? "Flash attention keeps the scan order for selected keys"
+                                    : "general attention keeps the scan order for selected keys");
+                }
+                T->flash_schedule(0);
+                if (saved.empty()) unsetenv(key); else setenv(key, saved.data(), 1);
+            }
             T->free(khb); T->free(vhb); T->free(oh);
         }
         if (T->size >= offsetof(ColiCudaChainOps, attn_q) + sizeof T->attn_q && T->attn_q && T->kvq) {
@@ -1409,7 +2650,7 @@ int main(void) {
         const int CD = 200, CK = 4, S = 5, PD = CD + 16;
         std::vector<float> in = rnd((size_t)S * PD, 51), w = rnd((size_t)CD * CK, 52), ring = rnd((size_t)CD * (CK - 1), 53), out((size_t)S * CD), snap((size_t)CD * (CK - 1));
         std::vector<float> rr = ring, ro = out, rs = snap;
-        CcDnConv p = {S, CD, CK, 0, PD, 0, CD, 2, 0, 0, 0, 0};
+        CcDnConv p = {S, CD, CK, 0, PD, 0, CD, 2, 0, 0, 0, 0, 0};
         ref_dnconv(in.data(), w.data(), rr.data(), ro.data(), rs.data(), &p);
         CcBuf *ib = up(in), *wb = up(w), *rb = up(ring), *ob = T->buf(out.size() * 4, CC_DEV), *sb = T->buf(snap.size() * 4, CC_DEV);
         ck(T->begin() && T->dnconv(ib, wb, rb, ob, sb, &p) && T->submit(1), "the convolution over five rows");
@@ -1423,7 +2664,7 @@ int main(void) {
         const int CD = 512, CK = 4, S = 100, PD = CD + 16;
         std::vector<float> in = rnd((size_t)S * PD, 57 + order), w = rnd((size_t)CD * CK, 59), ring = rnd((size_t)CD * (CK - 1), 60), out((size_t)S * CD), snap(4);
         std::vector<float> rr = ring, ro = out, rs = snap;
-        CcDnConv p = {S, CD, CK, 0, PD, 0, CD, -1, order, 0, 0, 0};
+        CcDnConv p = {S, CD, CK, 0, PD, 0, CD, -1, order, 0, 0, 0, 0};
         ref_dnconv(in.data(), w.data(), rr.data(), ro.data(), rs.data(), &p);
         CcBuf *ib = up(in), *wb = up(w), *rb = up(ring), *ob = T->buf(out.size() * 4, CC_DEV);
         ck(T->begin() && T->dnconv(ib, wb, rb, ob, NULL, &p) && T->submit(1) && maxdiff(down(ob, out.size()).data(), ro.data(), out.size()) < 1e-5 &&
@@ -1434,7 +2675,7 @@ int main(void) {
         const int CD = 200, CK = 7, S = 5;
         std::vector<float> in = rnd((size_t)S * 3 * CD, 54), w = rnd((size_t)CD * CK, 55), ring = rnd((size_t)CD * (CK - 1), 56), out((size_t)S * CD), snap((size_t)CD * (CK - 1));
         std::vector<float> rr = ring, ro = out, rs = snap;
-        CcDnConv p = {S, CD, CK, 0, 3 * CD, 0, CD, 1, 2, 0, 0, 0};
+        CcDnConv p = {S, CD, CK, 0, 3 * CD, 0, CD, 1, 2, 0, 0, 0, 0};
         ref_dnconv(in.data(), w.data(), rr.data(), ro.data(), rs.data(), &p);
         CcBuf *ib = up(in), *wb = up(w), *rb = up(ring), *ob = T->buf(out.size() * 4, CC_DEV), *sb = T->buf(snap.size() * 4, CC_DEV);
         ck(T->begin() && T->dnconv(ib, wb, rb, ob, sb, &p) && T->submit(1) &&
@@ -1451,7 +2692,7 @@ int main(void) {
         std::vector<float> cv = rnd((size_t)S * CD, 61), ab = rnd((size_t)S * 2 * VH, 62), z = rnd((size_t)S * (CD + vd), 63), st = rnd((size_t)VH * KD * VD, 64, 0.1f);
         std::vector<float> prm(2 * VH + VD); unsigned s = 65; for (int h = 0; h < VH; h++) { prm[h] = -1.f + 0.5f * frand(&s); prm[VH + h] = 0.2f * frand(&s); } for (int v = 0; v < VD; v++) prm[2 * VH + v] = 1.f + 0.2f * frand(&s);
         std::vector<float> y((size_t)S * vd), snap((size_t)VH * KD * VD), rst = st, ry = y, rs = snap;
-        CcDnRec p = {S, VH, KH, VD, Ktot, 0, CD, 0, 2 * VH, VH, 2 * VH, CD, CD + vd, 0, vd, snap_at, 0, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0};
+        CcDnRec p = {S, VH, KH, VD, Ktot, 0, CD, 0, 2 * VH, VH, 2 * VH, CD, CD + vd, 0, vd, snap_at, 0, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
         ref_dnrec(KD, cv.data(), ab.data(), z.data(), rst.data(), prm.data(), ry.data(), rs.data(), &p);
         CcBuf *cb = up(cv), *bb = up(ab), *zb = up(z), *sb = up(st), *pb = up(prm), *yb = T->buf(y.size() * 4, CC_DEV), *nb = T->buf(snap.size() * 4, CC_DEV);
         char what[96];
@@ -1474,7 +2715,7 @@ int main(void) {
         for (int h = 0; h < VH; h++) { prm[h] = -1.f + 0.5f * frand(&s); prm[VH + h] = 0.2f * frand(&s); }
         for (int v = 0; v < VD; v++) prm[2 * VH + v] = 1.f + 0.2f * frand(&s);
         std::vector<float> y((size_t)S * vd), rst = st, ry = y;
-        CcDnRec p = {S, VH, KH, VD, Ktot, 0, CD, 0, 2 * VH, VH, 2 * VH, 0, vd, 0, vd, -1, flags, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0};
+        CcDnRec p = {S, VH, KH, VD, Ktot, 0, CD, 0, 2 * VH, VH, 2 * VH, 0, vd, 0, vd, -1, flags, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
         ref_dnrec(KD, cv.data(), ab.data(), z.data(), rst.data(), prm.data(), ry.data(), NULL, &p);
         CcBuf *cb = up(cv), *bb = up(ab), *zb = up(z), *sb = up(st), *pb = up(prm), *yb = T->buf(y.size() * 4, CC_DEV);
         char what[96];
@@ -1484,6 +2725,68 @@ int main(void) {
         if (dy >= 1e-4 || ds >= 1e-4 || getenv("COLI_TEST_DNTC_DIFF")) printf("  outputs %.3g, state %.3g apart\n", dy, ds);
         ck(ok && dy < 1e-4 && ds < 1e-4, what);
         T->free(cb); T->free(bb); T->free(zb); T->free(sb); T->free(pb); T->free(yb);
+    }
+    T->flash_schedule(1);
+    setenv(dn_key, "1", 1);
+    /* The Qwen3.8 shape. Compare the packed four-warp recurrence with
+     * the previous dispatch for full groups, a tail and a saved state. */
+    for (int S : {16, 24, 37}) for (int at : {-1, S - 2}) {
+        constexpr int KD = 128, VH = 48, KH = 16, VD = 128, KT = KH * KD, Y = VH * VD, CD = KT * 2 + Y;
+        const size_t states = VH * KD * VD;
+        auto params = rnd(2 * VH + VD, 141, 0.1f);
+        for (int h = 0; h < VH; ++h) params[h] -= 1.f;
+        auto initial = rnd(states, 142, 0.1f);
+        CcBuf *cb = up(rnd(S * CD, 143)), *ab = up(rnd(S * 2 * VH, 144)), *zb = up(rnd(S * Y, 145)), *pb = up(params);
+        std::vector<float> output[2], state[2], snapshot[2];
+        CcDnRec p = {S, VH, KH, VD, KT, 0, CD, 0, VH, S * VH, VH, 0, Y, 0, Y, at, 7,
+                     1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+        for (int i = 0; i < 2; ++i) {
+            setenv("COLI_CUDA_DNREC_NARROW", i ? "1" : "0", 1);
+            CcBuf *sb = up(initial), *yb = T->buf(S * Y * 4, CC_DEV), *nb = at >= 0 ? T->buf(states * 4, CC_DEV) : NULL;
+            ck(T->begin() && T->dnrec(KD, cb, ab, zb, sb, pb, yb, nb, &p) && T->submit(1), "packed recurrence");
+            output[i] = down(yb, S * Y);
+            state[i] = down(sb, states);
+            if (nb) { snapshot[i] = down(nb, states); T->free(nb); }
+            T->free(sb); T->free(yb);
+        }
+        unsetenv("COLI_CUDA_DNREC_NARROW");
+        ck(!memcmp(output[0].data(), output[1].data(), S * Y * 4) &&
+           !memcmp(state[0].data(), state[1].data(), states * 4) &&
+           (at < 0 || !memcmp(snapshot[0].data(), snapshot[1].data(), states * 4)),
+           "packed recurrence preserves every output, state and snapshot bit");
+        T->free(cb); T->free(ab); T->free(zb); T->free(pb);
+    }
+    if (dn_saved.empty()) unsetenv(dn_key); else setenv(dn_key, dn_saved.data(), 1);
+    T->flash_schedule(0);
+    /* The paged CUDA scheduler uses the split recurrence for a single
+     * token. A snapshot of that same token exercises the reference path. */
+    for (int flags : {1, 3, 5, 7}) {
+        constexpr int KD = 128, VH = 48, KH = 16, VD = 128, KT = KH * KD, Y = VH * VD, CD = KT * 2 + Y;
+        constexpr size_t states = VH * KD * VD;
+        auto params = rnd(2 * VH + VD, 141, 0.1f);
+        for (int h = 0; h < VH; ++h) params[h] -= 1.f;
+        auto initial = rnd(states, 142, 0.1f);
+        CcBuf *cb = up(rnd(CD, 143)), *ab = up(rnd(2 * VH, 144)), *zb = up(rnd(Y, 145)), *pb = up(params);
+        std::vector<float> output[2], state[2];
+        CcDnRec p = {1, VH, KH, VD, KT, 0, CD, 0, VH, VH, VH, 0, Y, 0, Y, -1, flags,
+                     1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
+        bool ok = cb && ab && zb && pb;
+        for (int i = 0; i < 2 && ok; ++i) {
+            CcBuf *sb = up(initial), *yb = T->buf(Y * 4, CC_DEV), *nb = i ? T->buf(states * 4, CC_DEV) : nullptr;
+            p.snap_row = i ? 0 : -1;
+            ok = sb && yb && (!i || nb) && T->begin() && T->dnrec(KD, cb, ab, zb, sb, pb, yb, nb, &p) && T->submit(1);
+            if (ok) {
+                output[i] = down(yb, Y);
+                state[i] = down(sb, states);
+                if (nb) ok = !memcmp(down(nb, states).data(), state[i].data(), states * sizeof(float));
+            }
+            if (nb) T->free(nb);
+            T->free(sb); T->free(yb);
+        }
+        ck(ok && !memcmp(output[0].data(), output[1].data(), Y * sizeof(float)) &&
+           !memcmp(state[0].data(), state[1].data(), states * sizeof(float)),
+           "paged single-row recurrence exactly matches the snapshot output and state");
+        T->free(cb); T->free(ab); T->free(zb); T->free(pb);
     }
     /* a verify's rows with a copy after each (snap_n, the copies' addresses in a mapped table): one
      * dispatch of the convolution and one of the recurrence give the bits of a dispatch a row (each
@@ -1509,8 +2812,8 @@ int main(void) {
             } else
                 for (int r = 0; r < NS && ok; r++) {   /* the engines' segments: a row each, the last the rest */
                     int s0 = r, len = r < NS - 1 ? 1 : S - s0;
-                    CcDnConv cp = {len, CD, CK, s0 * CD, CD, s0 * CD, CD, 0, 0, 0, 0, 0};
-                    CcDnRec rp = {len, VH, KH, VD, Ktot, s0 * CD, CD, s0 * 2 * VH, 2 * VH, VH + s0 * 2 * VH, 2 * VH, s0 * vd, vd, s0 * vd, vd, 0, 0, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0};
+                    CcDnConv cp = {len, CD, CK, s0 * CD, CD, s0 * CD, CD, 0, 0, 0, 0, 0, 0};
+                    CcDnRec rp = {len, VH, KH, VD, Ktot, s0 * CD, CD, s0 * 2 * VH, 2 * VH, VH + s0 * 2 * VH, 2 * VH, s0 * vd, vd, s0 * vd, vd, 0, 0, 1e-6f, 1.f / sqrtf((float)KD), 0, 0, 0, 0};
                     ok = T->dnconv(ib, wb, rb, ob, csb[r], &cp) && T->dnrec(KD, ob, bb, zb, sb, pb, yb, rsb[r], &rp);
                 }
             ck(ok && T->submit(1), one ? "one dispatch each, seven copies" : "a dispatch a copy");
@@ -1586,12 +2889,12 @@ int main(void) {
         const int ID = 32, R = 4, nb = 7, half = 8, IQ = 3, S = 3, pos_base = 25, budget = 12, nbmax = 16, selrow = 1 + budget + R - 1;
         std::vector<float> ik = rnd((size_t)(nb + 2) * R * ID, 91), w = rnd(ID, 92), cs((size_t)nb * 2 * half), pk((size_t)nbmax * ID), rpk = pk;
         for (int b = 0; b < nb; b++) for (int j = 0; j < half; j++) { float ang = (float)(b * R) / powf(10000.f, (float)(2 * j) / (2 * half)); cs[(b * half + j) * 2] = cosf(ang); cs[(b * half + j) * 2 + 1] = sinf(ang); }
-        CcQsa p0 = {0, ID, R, 0, half, 0, 0, 0, 0, 0, 0, 0, 0, 1e-6f, 0, 0, 0, nb};
+        CcQsa p0 = {0, ID, R, 0, half, 0, 0, 0, 0, 0, 0, 0, 0, 1e-6f, 0, 0, 0, nb, 0, 0};
         ref_qsa(ik.data(), w.data(), rpk.data(), cs.data(), NULL, NULL, &p0);
         CcBuf *ib = up(ik), *wb = up(w), *cb = up(cs, CC_UP), *pb = T->buf(pk.size() * 4, CC_DEV);
         ck(T->begin() && T->qsa(ib, wb, pb, cb, NULL, NULL, &p0) && T->submit(1) && maxdiff(down(pb, pk.size()).data(), rpk.data(), (size_t)nb * ID) < 1e-5, "seven pooled block keys, normalized and rotated");
         std::vector<float> iq = rnd((size_t)S * (IQ + 1) * ID, 93), sc((size_t)S * 2 * nbmax), rsc = sc; std::vector<int> sel((size_t)S * selrow), rsel = sel;
-        CcQsa p1 = {1, ID, R, 0, 0, S, pos_base, budget, IQ, 0, (IQ + 1) * ID, nbmax, selrow, 1e-6f, 0, 0, 0, 0};
+        CcQsa p1 = {1, ID, R, 0, 0, S, pos_base, budget, IQ, 0, (IQ + 1) * ID, nbmax, selrow, 1e-6f, 0, 0, 0, 0, 0, 0};
         ref_qsa(iq.data(), NULL, rpk.data(), NULL, rsc.data(), rsel.data(), &p1);
         CcBuf *qb = up(iq), *sb = T->buf(sc.size() * 4, CC_DEV), *lb = T->buf(sel.size() * 4, CC_DEV);
         int ok = T->begin() && T->qsa(qb, NULL, pb, NULL, sb, lb, &p1) && T->submit(1);
@@ -1609,7 +2912,7 @@ int main(void) {
             for (int b = 0; b < NB; b++) if (b % 11) for (int d = 0; d < ID; d++) pk3[(size_t)b * ID + d] = kk[(size_t)(b % 37) * ID + d];
             std::vector<float> iq3 = rnd((size_t)S3 * (IQ + 1) * ID, 95), sc3((size_t)S3 * 2 * nbm3), rsc3 = sc3;
             std::vector<int> sel3((size_t)S3 * sr3), rsel3 = sel3, got3(sel3.size());
-            CcQsa p3 = {1, ID, R, 0, 0, S3, NB * R + 1, B3, IQ, 0, (IQ + 1) * ID, nbm3, sr3, 1e-6f, 0, 0, 0, 0};
+            CcQsa p3 = {1, ID, R, 0, 0, S3, NB * R + 1, B3, IQ, 0, (IQ + 1) * ID, nbm3, sr3, 1e-6f, 0, 0, 0, 0, 0, 0};
             ref_qsa(iq3.data(), NULL, pk3.data(), NULL, rsc3.data(), rsel3.data(), &p3);
             CcBuf *pb3 = up(pk3), *qb3 = up(iq3), *sb3 = T->buf(sc3.size() * 4, CC_DEV), *lb3 = T->buf(sel3.size() * 4, CC_DEV);
             ok = T->begin() && T->qsa(qb3, NULL, pb3, NULL, sb3, lb3, &p3) && T->submit(1) && T->read(lb3, 0, got3.data(), got3.size() * 4);
@@ -1617,25 +2920,120 @@ int main(void) {
             ck(ok && same && rsel3[0] == B3 + 2 && rsel3[sr3] == B3 + 3, "1100 blocks of tied scores: the take-th key's blocks by index, then the tail, as the CPU ranks them");
             T->free(pb3); T->free(qb3); T->free(sb3); T->free(lb3);
         }
-        {   /* a prompt chunk's 70 rows (cc_qsa_score_t, tiles of 64 rows by 64 blocks), Qwen3.8's index heads (4 of 128):
+        {   /* a prompt chunk's 159 rows, Qwen3.8's index heads (4 of 128):
              * the same selections as a thread a (row, block) (COLI_CUDA_QSA_TILES=0) and as the CPU ranks them */
-            const int ID4 = 128, IQ4 = 4, S4 = 70, PB4 = 2000, B4 = 512, nbm4 = 600, sr4 = 1 + B4 + R - 1, NB4 = (PB4 + S4) / R;
+            const int ID4 = 128, IQ4 = 4, S4 = 159, PB4 = 2000, B4 = 512, nbm4 = 600, sr4 = 1 + B4 + R - 1, NB4 = (PB4 + S4) / R;
             std::vector<float> pk4 = rnd((size_t)nbm4 * ID4, 96), iq4 = rnd((size_t)S4 * (IQ4 + 1) * ID4, 97);
             for (int b = NB4; b < nbm4; b++) for (int d = 0; d < ID4; d++) pk4[(size_t)b * ID4 + d] = 0.f;
             std::vector<float> rsc4((size_t)S4 * 2 * nbm4);
             std::vector<int> rsel4((size_t)S4 * sr4), t4(rsel4.size()), k4(rsel4.size());
-            CcQsa p4 = {1, ID4, R, 0, 0, S4, PB4, B4, IQ4, 0, (IQ4 + 1) * ID4, nbm4, sr4, 1e-6f, 0, 0, 0, 0};
+            CcQsa p4 = {1, ID4, R, 0, 0, S4, PB4, B4, IQ4, 0, (IQ4 + 1) * ID4, nbm4, sr4, 1e-6f, 0, 0, 0, 0, 0, 0};
             ref_qsa(iq4.data(), NULL, pk4.data(), NULL, rsc4.data(), rsel4.data(), &p4);
             CcBuf *pb4 = up(pk4), *qb4 = up(iq4), *sb4 = T->buf(rsc4.size() * 4, CC_DEV), *lb4 = T->buf(rsel4.size() * 4, CC_DEV);
             ok = T->begin() && T->qsa(qb4, NULL, pb4, NULL, sb4, lb4, &p4) && T->submit(1) && T->read(lb4, 0, t4.data(), t4.size() * 4);
             setenv("COLI_CUDA_QSA_TILES", "0", 1);
             ok = ok && T->begin() && T->qsa(qb4, NULL, pb4, NULL, sb4, lb4, &p4) && T->submit(1) && T->read(lb4, 0, k4.data(), k4.size() * 4);
             unsetenv("COLI_CUDA_QSA_TILES");
-            ck(ok && !memcmp(t4.data(), k4.data(), t4.size() * 4), "70 rows' selections in tiles: those of a thread a (row, block), to the bit");
+            ck(ok && !memcmp(t4.data(), k4.data(), t4.size() * 4), "159 rows' selections in tiles: those of a thread a (row, block), to the bit");
             same = 1; for (size_t i = 0; i < t4.size(); i++) if (t4[i] != rsel4[i]) same = 0;
             ck(ok && same, "and as the CPU ranks them");
+            T->flash_schedule(1);
+#if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+            if (T->device_capability && T->device_capability(0) >= 80) {
+                /* Include partial tiles in both dimensions, a nonzero offset
+                 * and a tile straddling the first row that needs a score. */
+                const char *name = "COLI_CUDA_QSA_HEADS", *prev = getenv(name);
+                std::vector<char> saved;
+                if (prev) saved.assign(prev, prev + strlen(prev) + 1);
+                p4.q_off = p4.pk_off = 4;
+                for (int base : {PB4, B4 - 15}) {
+                    p4.pos_base = base;
+                    for (int i = 0; i < 2; i++) {
+                        auto &sel4 = i ? t4 : k4;
+                        ok = ok && !setenv(name, i ? "1" : "0", 1) && T->begin() &&
+                             T->zero(sb4, 0, rsc4.size()) && T->zero(lb4, 0, sel4.size()) &&
+                             T->qsa(qb4, NULL, pb4, NULL, sb4, lb4, &p4) && T->submit(1) &&
+                             T->read(lb4, 0, sel4.data(), sel4.size() * 4);
+                        if (!ok) break;
+                        auto scores = down(sb4, rsc4.size());
+                        if (!i) rsc4 = scores;
+                        else ok = !memcmp(scores.data(), rsc4.data(), rsc4.size() * 4) &&
+                                  !memcmp(t4.data(), k4.data(), t4.size() * 4);
+                    }
+                }
+                if (saved.empty()) unsetenv(name);
+                else setenv(name, saved.data(), 1);
+                ck(ok, "four QSA heads share a tile with identical FP32 scores and selected keys");
+            }
+#endif
+            T->flash_schedule(0);
             T->free(pb4); T->free(qb4); T->free(sb4); T->free(lb4);
         }
+        T->flash_schedule(1);
+#if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+        if (T->device_capability && T->device_capability(0) >= 80) {
+            const char *name = "COLI_CUDA_Q38_QSA_RADIX", *prev = getenv(name);
+            std::vector<char> saved;
+            if (prev) saved.assign(prev, prev + strlen(prev) + 1);
+            constexpr int cap = 65536, stride = 2052;
+            CcBuf *keys = up(rnd((size_t)cap*128 + 4, 117)), *query = up(rnd(4*128 + 4, 118));
+            CcBuf *score = T->buf(2*cap*4, CC_DEV), *out = T->buf(stride*4, CC_DEV);
+            CcBuf *step = T->buf(sizeof(CcS1Step), CC_DEV);
+            int good = keys && query && score && out && step;
+            for (int ties = 0; ties < 3 && good; ++ties) {
+                if (ties == 1) good = T->begin() && T->zero(query, 0, 4*128 + 4) && T->submit(1);
+                if (ties == 2) {
+                    // Higher scores spread over the full row. Fill the remaining
+                    // budget with the earliest occurrences of a repeated score.
+                    std::vector<float> q(4*128 + 4), k((size_t)cap*128 + 4);
+                    q[4] = 1.f;
+                    for (int i = 0; i < cap; ++i) k[4 + i*128] = i%257 == 0 ? 2.f : i%13 == 0 ? 1.f : 0.f;
+                    good = T->begin() && T->write(query, 0, q.data(), q.size()*4) &&
+                           T->write(keys, 0, k.data(), k.size()*4) && T->submit(1);
+                }
+                for (int blocks : {2048, 4095, 4096, 8192, 8233, 10240, 10241, 16384, 18432, 18433, 18945,
+                                   32768, 32801, 34816, 34817, 65535, 65536}) {
+                    if (ties == 2 && blocks < 18432) continue;
+                    if (blocks > cap) continue;
+                    CcS1Step s = {};
+                    s.visible = blocks*4 + (blocks & 3); s.pb = s.visible - 1; s.blocks = blocks; s.n = 1;
+                    CcQsa p = {1, 128, 4, 0, 0, 1, s.pb, 2048, 4, 4, 512, cap, stride, 1e-6f, 0, 0, 4, 0, 0, 0};
+                    std::vector<int> ref(stride), got(stride);
+                    std::vector<float> raw;
+                    for (int mode = 0; mode < 3 && good; ++mode) {
+                        good = !setenv(name, mode ? "1" : "0", 1) && T->begin() &&
+                            T->write(step, 0, &s, sizeof s) && T->zero(out, 0, stride) &&
+                            (mode || T->zero(score, 0, 2*cap)); // replay with the previous scratch contents
+                        if (good && mode == 2)
+                            good = T->s1_qsa_sel(query, keys, score, out, step, &p, (blocks / 1024 + 1) * 32, 0);
+                        else if (good) good = T->qsa(query, NULL, keys, NULL, score, out, &p);
+                        good = good && T->submit(1) && T->read(out, 0, got.data(), got.size()*4);
+                        if (!good) break;
+                        auto bits = down(score, blocks);
+                        if (!mode) { raw = bits; ref = got; }
+                        else good = got == ref && !memcmp(raw.data(), bits.data(), (size_t)blocks*4);
+                        if (ties == 1 && good)
+                            for (int j = 0; j < 2048; ++j) good = good && got[j+1] == j;
+                        if (ties == 2 && good) {
+                            int left = 512 - (blocks + 256) / 257, dst = 1;
+                            for (int i = 0; i < blocks && good; ++i) {
+                                if (i%257 && (i%13 || !left)) continue;
+                                if (i%257) --left;
+                                for (int j = 0; j < 4; ++j) good = good && got[dst++] == i*4 + j;
+                            }
+                            good = good && !left && dst == 2049;
+                        }
+                    }
+                    if (!good) break;
+                }
+            }
+            if (saved.empty()) unsetenv(name);
+            else setenv(name, saved.data(), 1);
+            ck(good, "single-row QSA radix selection keeps FP32 scores, stable ties and partial blocks");
+            T->free(keys); T->free(query); T->free(score); T->free(out); T->free(step);
+        }
+#endif
+        T->flash_schedule(0);
         T->free(ib); T->free(wb); T->free(cb); T->free(pb); T->free(qb); T->free(sb); T->free(lb);
     }
     printf("ple\n");
@@ -1722,6 +3120,10 @@ int main(void) {
             T->free(lb); T->free(gb); T->free(ib); T->free(wb);
         }
     }
+    test_route_given_512();
+    T->flash_schedule(1);
+    test_iq_gu();
+    T->flash_schedule(0);
     printf("moe\n");
     {
         { float lut[256]; for (int b = 0; b < 256; b++) lut[b] = e4m3(b); coli_cuda_fp8_set_lut(lut); }   /* fmt 8 uploads need it */
@@ -2325,8 +3727,10 @@ int main(void) {
         }
     }
     printf("hyper-connection mix\n");
+    int hc_matmuls = 0;
     {   /* a hyper-connection read's up projection and mix in one pass (matmul_hcmix): Q8_0 rows of 320 inputs, four
-         * streams of 256, 300 rows (tiles of 256 rows) and 100 (of 128); against matmul then CC_EW_HC_MIX, to the bit */
+         * streams of 256. Check the first row of the second 64-row pass, a full tile
+         * and the next tile against matmul then CC_EW_HC_MIX, to the bit. */
         const int I = 320, H = 256, C = 4, O = C * H;
         unsigned sd = 31;
         std::vector<uint8_t> q8((size_t)O * (I / 32) * 34);
@@ -2339,7 +3743,10 @@ int main(void) {
             }
         ColiCudaTensor *tq = NULL;
         ck(coli_cuda_tensor_upload(&tq, q8.data(), NULL, 108, I, O, 0), "a Q8_0 tensor of 320 inputs and 4 x 256 outputs resident");
-        for (int S : {300, 100}) {
+        for (int flash : {0, 1}) {
+          T->flash_schedule(flash);
+          for (int S : {65, 100, 128, 129, 300}) {
+            hc_matmuls += 2;  /* separate and fused projections */
             std::vector<float> x = rnd((size_t)S * I, 41), hn = rnd((size_t)S * O, 42);
             CcBuf *xb = up(x), *hb = up(hn), *mb = T->buf((size_t)S * O * 4, CC_DEV), *ya = T->buf((size_t)S * H * 4, CC_DEV), *yb = T->buf((size_t)S * H * 4, CC_DEV);
             CcEw mx = {CC_EW_HC_MIX, S * H, H, C, 0, 1, 0, 0, 0, 0, 0, (float)C};
@@ -2347,10 +3754,12 @@ int main(void) {
             int r = ok && T->matmul_hcmix ? T->matmul_hcmix(tq, xb, 0, hb, yb, S, H, C, (float)C) : 0;
             ok = ok && r == 1 && T->submit(1);
             std::vector<float> a = down(ya, (size_t)S * H), b = down(yb, (size_t)S * H);
-            char what[128]; snprintf(what, sizeof what, "%d rows: the up projection and the mix in one pass, those of the two ops to the bit", S);
+            char what[128]; snprintf(what, sizeof what, "%s, %d rows: fused up projection and mix match separate operations bit for bit", flash ? "Flash" : "general", S);
             ck(ok && !memcmp(a.data(), b.data(), a.size() * 4), what);
             T->free(xb); T->free(hb); T->free(mb); T->free(ya); T->free(yb);
+          }
         }
+        T->flash_schedule(0);
         /* hn never in floats (norm_r, matmul_pub, matmul_hcmix_r): the residual's rows (wider, from an offset) normed by
          * stream with 1 + w, a Q8_0 down of the four streams from the f16 copy and the mix from the residual, against
          * norm_half, matmul and matmul_hcmix, to the bit */
@@ -2372,6 +3781,7 @@ int main(void) {
                 CcBuf *la = T->buf((size_t)S * Od * 4, CC_DEV), *lb = T->buf((size_t)S * Od * 4, CC_DEV);
                 CcBuf *ya = T->buf((size_t)S * H * 4, CC_DEV), *yb = T->buf((size_t)S * H * 4, CC_DEV);
                 CcNorm np = {S * C, H, C, Ro, Wr, H, 0, O, H, 3, C, CC_NORM_ADD1, 1e-6f, 1.f};
+                hc_matmuls += 4;  /* two down and two up projections */
                 int ok = T->begin() && T->norm_half(rb, wb, ha, &np) == 1 && T->matmul(td, ha, 0, la, 0, S) &&
                          T->matmul_hcmix(tq, xb, 0, ha, ya, S, H, C, (float)C) == 1 && T->submit(1);
                 int r1 = ok && T->begin() ? T->norm_r(rb, wb, hb, &np) : 0, r2 = r1 == 1 ? T->matmul_pub(td, hb, lb, 0, S) : 0;
@@ -2382,6 +3792,24 @@ int main(void) {
                 snprintf(what, sizeof what, "%d rows, hn never in floats (%d %d %d): down from the norm's f16 copy and the mix from the residual, to the bit",
                          S, r1, r2, r3);
                 ck(ok && !memcmp(a.data(), b.data(), a.size() * 4) && !memcmp(c.data(), d.data(), c.size() * 4), what);
+                /* A new normalization can overwrite the same device address.
+                 * The next product must use the new values in either schedule. */
+                std::vector<float> other = rnd(R.size(), 46);
+                CcBuf *rb2 = up(other);
+                for (int flash : {0, 1}) {
+                    T->flash_schedule(flash);
+                    hc_matmuls += 3;   /* reference, first write, replacement */
+                    int fresh = T->begin() &&
+                        T->norm_half(rb2, wb, hb, &np) == 1 && T->matmul(td, hb, 0, lb, 0, S) &&
+                        T->norm_half(rb, wb, ha, &np) == 1 && T->matmul(td, ha, 0, la, 0, S) &&
+                        T->norm_half(rb2, wb, ha, &np) == 1 && T->matmul(td, ha, 0, la, 0, S) && T->submit(1);
+                    const auto ref = down(lb, (size_t)S * Od), actual = down(la, (size_t)S * Od);
+                    snprintf(what, sizeof what, "%d rows, fresh norm at the same address (flash %d)", S, flash);
+                    ck(fresh && memcmp(a.data(), ref.data(), a.size() * sizeof(float)) &&
+                       !memcmp(actual.data(), ref.data(), ref.size() * sizeof(float)), what);
+                }
+                T->flash_schedule(0);
+                T->free(rb2);
                 T->free(xb); T->free(rb); T->free(wb); T->free(ha); T->free(hb); T->free(la); T->free(lb); T->free(ya); T->free(yb);
             }
             coli_cuda_tensor_free(td);
@@ -2408,6 +3836,7 @@ int main(void) {
                    "Q8_0 up and down tensors of the streams resident");
                 for (int S : {300, 100})
                     for (int comb = 0; comb < 2; comb++) {
+                        hc_matmuls += 4;  /* two down and two up projections */
                         std::vector<float> x = rnd((size_t)S * I, 51 + S), R = rnd((size_t)Ro + (size_t)S * Os, 52 + comb), w = rnd((size_t)3 + Os, 53, 0.2f);
                         std::vector<float> a = rnd((size_t)S * C, 54), b = rnd((size_t)S * Hs, 55), cv = rnd((size_t)S * Hs, 56), e = rnd((size_t)S, 57);
                         CcBuf *xb = up(x), *ra = up(R), *rb2 = up(R), *wb = up(w), *ab = up(a), *bb = up(b), *cb = up(cv), *eb = up(e);
@@ -2490,7 +3919,24 @@ int main(void) {
     printf("lost\n");
     {
         CcStats st; T->stats(&st);
-        ck(st.frames > 10 && st.ops > 30 && st.matmuls == 90, "the counters saw the frames, ops and matmuls");   /* 8 of them the checks of hn never in floats, 32 of the apply and norm in one pass */
+        const auto expected = 46ULL + hc_matmuls + z_matmuls + dense_matmuls;
+        if (st.matmuls != expected)
+            printf("  matmuls expected %llu, observed %llu\n", (unsigned long long)expected, (unsigned long long)st.matmuls);
+        ck(st.frames > 10 && st.ops > 30 && st.matmuls == expected, "the counters saw the frames, ops and matmuls");
+        T->flash_schedule(1);
+        test_q38_gemv();
+        test_q38_gates(false);
+        test_q38_gates(true);
+        test_q38_shared_glu(108, 32, 34, 0, 0x10);
+        test_q38_shared_glu(112, 256, 144, 0, 0x08);
+        test_q38_shared_glu(113, 256, 176, 0, 0x08);
+        test_q38_shared_glu(114, 256, 210, 208, 0x04);
+        test_q38_shared_glu(120, 32, 18, 0, 0x10);
+        test_q38_shared_glu(121, 256, 110, 0, 0x08);
+        test_q38_shared_glu(123, 256, 136, 0, 0x04);
+        test_q38_shared_glu(130, 1, 2, 0, 0x3c);
+        test_q38_shared_glu(142, 64, 18, 0, 0x24);
+        T->flash_schedule(0);
         setenv("COLI_GPU_FAIL_AFTER", "0", 1);
         std::vector<float> w = rnd(64, 81), ones(8, 1.f);
         ColiCudaTensor *t = NULL;
