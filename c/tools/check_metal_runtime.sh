@@ -32,7 +32,8 @@ if [[ $suite == all || $suite == bench ]]; then
         --csv "$out/crossover.csv" 2>&1 | tee "$out/crossover.log"
 fi
 if [[ $suite == all || $suite == chain ]]; then
-    make tests/test_qwen36_expert_grid
+    make tests/test_qwen36_expert_grid tests/test_qwen36_layer_loader
+    ./tests/test_qwen36_layer_loader
     ./tests/test_qwen36_expert_grid
     make test-qwen36-kernels METAL=1 2>&1 | tee "$out/kernels.log"
     grep -Fx 'PASSED: 0 failure(s)' "$out/kernels.log"

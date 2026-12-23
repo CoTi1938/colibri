@@ -76,14 +76,17 @@ static int load_many_payload(void *context,const int *keys,void *const *payloads
     Fixture *f=context;pthread_mutex_lock(&f->mutex);f->many++;pthread_mutex_unlock(&f->mutex);
     int ok=1;for(unsigned i=0;i<n;i++)ok=load_payload(context,keys[i],payloads[i]) && ok;return ok;
 }
-static void fixture_init(Fixture *f,int initialize_loader) {
+static void fixture_size(Fixture *f,int initialize_loader,size_t slots) {
     memset(f,0,sizeof(*f));f->fail_slot=f->fail_key=f->block_advice_key=-1;
     REQUIRE(!pthread_mutex_init(&f->mutex,NULL) && !pthread_cond_init(&f->changed,NULL),"fixture synchronization init");
-    REQUIRE(qgc_init(&f->cache,KEYS,SLOTS,GROUP,sizeof(Payload),CALLBACK_SCRATCH,64,f,
+    REQUIRE(qgc_init(&f->cache,KEYS,slots,GROUP,sizeof(Payload),CALLBACK_SCRATCH,64,f,
                     allocate_payload,load_payload,release_payload),"cache init");
     /* No advise callback: reader-only, unless a case sets one (set_advice). */
     f->cache.load_many=load_many_payload;
     if(initialize_loader)REQUIRE(qll_init(&f->loader,&f->cache),"layer loader init");
+}
+static void fixture_init(Fixture *f,int initialize_loader) {
+    fixture_size(f,initialize_loader,SLOTS);
 }
 static void set_advice(Fixture *f) {
     pthread_mutex_lock(&f->cache.mutex);f->cache.advise=advice_payload;pthread_mutex_unlock(&f->cache.mutex);
@@ -413,11 +416,55 @@ static void cancellation_drains_progressive_reader_and_advisor(void) {
     CHECK(f.allocated==1 && !f.released,"progressive cancellation leaked or released cache payloads");
     fixture_done(&f);
 }
+/* A prompt can pin every expert even if the last few are in working
+ * slots. Check both endpoints, the 263-slot GGUF case and the transition
+ * back to an ordinary decode group, including working-window hits. */
+static void prompt_borrows_working_slots(void) {
+    for(unsigned slots=QLL_MAX_KEYS;slots<=QLL_MAX_KEYS+GROUP;slots++) {
+        Fixture f;fixture_size(&f,1,slots);
+        int keys[QLL_MAX_KEYS+1];keys_range(keys,0,QLL_MAX_KEYS+1);
+        REQUIRE(qll_begin(&f.loader),"begin at %u slots",slots);
+        REQUIRE(qll_append(&f.loader,keys,QLL_MAX_KEYS-GROUP),"retained prefix");
+        REQUIRE(qll_append(&f.loader,keys+QLL_MAX_KEYS-GROUP,GROUP),"last group");
+        CHECK(!qll_append(&f.loader,keys+QLL_MAX_KEYS,1),"accepted a 257th key");
+        for(unsigned i=0;i<QLL_MAX_KEYS;i+=GROUP)borrow(&f,keys+i,GROUP);
+        QgcStats stats=qgc_snapshot(&f.cache);
+        CHECK(stats.borrowed==QLL_MAX_KEYS && stats.peak_charge<=slots*sizeof(Payload),"pins or budget");
+        REQUIRE(qll_finish(&f.loader,0),"release before decode");
+        int mixed[GROUP]={255,254,253,252,512,513,514,515};
+        QgcLease g={0};
+        REQUIRE(qgc_acquire(&f.cache,mixed,GROUP,NULL,&g),"decode after prompt");
+        for(int i=0;i<GROUP;i++)verify(qgc_payload(&f.cache,&g,i),mixed[i]);
+        REQUIRE(qgc_release_group(&f.cache,&g),"release decode group");
+        REQUIRE(qll_begin(&f.loader) && qll_append(&f.loader,keys,QLL_MAX_KEYS),"prompt after decode");
+        for(unsigned i=0;i<QLL_MAX_KEYS;i+=GROUP)borrow(&f,keys+i,GROUP);
+        REQUIRE(qll_finish(&f.loader,0),"release second prompt");
+        CHECK(qgc_snapshot(&f.cache).peak_charge<=slots*sizeof(Payload),"exceeded original budget");
+        fixture_done(&f);
+    }
+}
+static void failed_working_slot_is_reusable(void) {
+    Fixture f;fixture_size(&f,1,QLL_MAX_KEYS);
+    int keys[QLL_MAX_KEYS];keys_range(keys,0,QLL_MAX_KEYS);
+    f.fail_key=QLL_MAX_KEYS-1;
+    REQUIRE(qll_begin(&f.loader) && qll_append(&f.loader,keys,QLL_MAX_KEYS),"append all keys");
+    void *view=(void *)1;
+    CHECK(!qll_wait(&f.loader,keys+QLL_MAX_KEYS-1,1,&view) && !view,"published failed working slot");
+    REQUIRE(qll_finish(&f.loader,1),"drain working-slot failure");
+    ledger(&f,1);
+    CHECK(!qgc_contains(&f.cache,QLL_MAX_KEYS-1),"failed working-slot key visible");
+    f.fail_key=-1;
+    REQUIRE(qll_begin(&f.loader) && qll_append(&f.loader,keys,QLL_MAX_KEYS),"retry after failure");
+    for(unsigned i=0;i<QLL_MAX_KEYS;i+=GROUP)borrow(&f,keys+i,GROUP);
+    REQUIRE(qll_finish(&f.loader,0),"release retried layer");
+    CHECK(qgc_snapshot(&f.cache).peak_charge<=QLL_MAX_KEYS*sizeof(Payload),"retry exceeded budget");
+    fixture_done(&f);
+}
 static void small_cache_is_refused(void) {
     Fixture f;fixture_init(&f,0);
     CHECK(qll_cache_eligible(&f.cache),"standard 303-slot cache is not eligible");
     QwenGlobalCache small;
-    REQUIRE(qgc_init(&small,KEYS,151,GROUP,sizeof(Payload),CALLBACK_SCRATCH,64,&f,
+    REQUIRE(qgc_init(&small,KEYS,QLL_MAX_KEYS-1,GROUP,sizeof(Payload),CALLBACK_SCRATCH,64,&f,
                     allocate_payload,load_payload,release_payload),"small valid cache init");
     CHECK(!qll_cache_eligible(&small),"small valid cache did not request legacy fallback");
     CHECK(!qll_init(&f.loader,&small),"small cache initialized an unsupported reservation");
@@ -451,7 +498,7 @@ static void start_watchdog(void) {
 }
 int main(void) {
     start_watchdog();
-    small_cache_is_refused();
+    small_cache_is_refused();prompt_borrows_working_slots();failed_working_slot_is_reusable();
     all_keys_duplicate_and_budget();individual_ready_owner_and_fifo();
     hit_protection_forced_retention_and_unseen_eviction();cancellation_drains_readers_and_borrows();
     failures_hide_partial_records();init_under_ordinary_lease_and_shutdown();
