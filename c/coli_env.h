@@ -228,6 +228,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_CHAIN_SWAP", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_SYNC_ONE", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_CHAIN_TEST", CE_BOOL, CE_QWEN, 0, NULL}, /* Presence enables test-mode kernel settings, including when set to 0. Default unset. */
+    {"COLI_CUDA_CHAIN_VERIFY_BANKS", CE_INT, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_COPY_K", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_DENSE", CE_INT, CE_COLIBRI | CE_KIMI | CE_DSV4 | CE_GLM53 | CE_DSV41 | CE_MIMO, 0, NULL},
     {"COLI_CUDA_DENSE_BM", CE_INT, CE_QWEN, 0, NULL}, /* Dense tensor-core tile or kernel mode. Default automatic. */
@@ -323,6 +324,18 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_PIPE_S_MIN",             CE_INT   , CE_COLIBRI                                      , 0             , NULL},
     {"COLI_CUDA_PR13_FLASH_DEV", CE_STR, CE_QWEN, 0, NULL}, /* Use direct Flash attention for a long prefix when set to 1. */
     {"COLI_CUDA_PROFILE", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
+    {"COLI_CUDA_Q38_AUTO", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_CPU_Q5", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_DN_FLOW", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_HC_BATCH", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_HC_LOCAL", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_HC_NARROW", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_HC_PAIR", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_PANEL_PIPE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_REUSE_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_SPLIT_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_WARP_ROUTE", CE_BOOL, CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_Q38_WARP_STAGE", CE_BOOL, CE_QWEN38, 0, NULL},
     {"COLI_CUDA_QSA_CLUSTER", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL}, /* A long row's indexer selection (over 8192 blocks) on a cluster of eight blocks (sm_90 and later); 0: one block of 256. */
     {"COLI_CUDA_QSA_FAST", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL}, /* A decode step's indexer scores in staged tiles and its selection on 256 threads; 0: a thread a block of keys, one block of 128. */
     {"COLI_CUDA_QSA_MB", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
@@ -345,6 +358,8 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_SHARED_W4A16",           CE_INT   , CE_COLIBRI                                      , 0             , NULL},
     {"COLI_CUDA_SHARED_W4A16_MIN_ROWS",  CE_INT   , CE_COLIBRI                                      , 0             , NULL},
     {"COLI_CUDA_SK_PART", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
+    {"COLI_CUDA_STAGE_EXTRA_MB", CE_FLOAT, CE_QWEN | CE_QWEN38, 0, NULL},
+    {"COLI_CUDA_STAGE_LOWVRAM_MB", CE_FLOAT, CE_QWEN | CE_QWEN38, 0, NULL},
     {"COLI_CUDA_TC_F16", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_TC_GEMM", CE_STR, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_TC_INT4", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
@@ -362,6 +377,7 @@ static const ColiEnvVar coli_env_table[] = {
     {"COLI_CUDA_V4_CHAIN", CE_BOOL, CE_DSV4, 0, NULL},
     {"COLI_CUDA_V4_ROWS", CE_INT, CE_DSV4, 0, NULL},
     {"COLI_CUDA_VISION", CE_STR, CE_QWEN | CE_QWEN38, 0, NULL},   /* 0: the Qwen tower on the CPU (its blocks and matrices), not the CUDA card */
+    {"COLI_CUDA_VRAM_CAP_GB", CE_FLOAT, CE_QWEN | CE_QWEN38, 0, NULL},
     {"COLI_CUDA_W4_PACKED", CE_INT, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_CUDA_XB_BATCH", CE_BOOL, CE_COLIBRI | CE_KIMI | CE_OLMOE | CE_QWEN | CE_GLM53 | CE_QWEN38 | CE_DSV41 | CE_MIMO | CE_LAYA | CE_GLINER, 0, NULL},
     {"COLI_DENSE_BITS", CE_INT, CE_QWEN, CE_LAUNCHER, NULL},

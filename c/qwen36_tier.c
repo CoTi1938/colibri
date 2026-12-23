@@ -38,7 +38,7 @@ typedef struct {
     const uint8_t *g4,*u4,*d4; const float *gs,*us,*ds;
     /* the host pool (qt_note_host): g4 and gs page-locked for the device's copies */
     uint8_t hreg;
-    int aslot;   /* a GGUF's arena slot on its device, plus one (0: none) */
+    int aslot;   /* arena index + 1, negative while reserved for a planned upload, 0 if absent */
 } QSlot;
 
 static struct {
@@ -143,11 +143,11 @@ static int G_src_planar;
  * the streaming mode, even with every expert in RAM */
 static int G_note_copy;
 /* A GGUF's experts (qt_init_gguf): the file's rows, padded to words on the device, gate and
- * up of ggml type G_gtg[l] and down of G_gtd[l] in layer l (the types change from layer to
+ * up of ggml types G_gtg[l] and G_gtu[l], down of G_gtd[l] in layer l (the types change from layer to
  * layer in published files), fmt 100 + type (cuda_bd.cuh); no scale arrays. G.wfmt QT_GGUF. */
 #define QT_GGUF 100
-static int *G_gtg, *G_gtd, G_gguf_init, G_gguf_copy;   /* G_gguf_copy: the rows qt_note hands over live only for the call */
-static size_t *G_gmb, *G_gmbd;          /* a gate (or up) matrix's bytes and a down's, per layer */
+static int *G_gtg, *G_gtu, *G_gtd, G_gguf_init, G_gguf_copy;   /* G_gguf_copy: the rows qt_note hands over live only for the call */
+static size_t *G_gmb, *G_gmbu, *G_gmbd;          /* gate slot, actual up and down bytes per layer */
 /* A GGUF's experts in one arena a device: slots of G_aslot bytes, an expert's gate, up and
  * down rows (padded to words) at 0, G_aoff_u, G_aoff_d, any layer's types in any slot. A
  * cudaMalloc a matrix rounded each up to the allocator's granularity (Qwen3.6 Q4_K's 576 KiB
@@ -193,6 +193,21 @@ static void qt_slot_give(int l, size_t off){
     }
     G_cfree[c][G_cnfree[c]++] = off;
 }
+/* Under G.mx. Exact slots are indexed in 256-byte units. A reservation
+ * becomes the uploader's responsibility when it removes the queue item. */
+static int qt_slot_unplan(QSlot *s){
+    if(s->aslot>=0) return -1;
+    const int slot=-(s->aslot+1);
+    s->aslot=0;
+    return slot;
+}
+static void qt_cancel_plan(int layer,int eid,QSlot *s){
+    if(!s->planned) return;
+    int slot=qt_slot_unplan(s);
+    if(slot>=0) qt_slot_give(layer,(size_t)slot*256u);
+    G.used[home2(layer,eid)]-=qt_ebytes(layer);
+    s->planned=0;
+}
 /* A swap writes the newcomer into the victim's device buffers: a GGUF's layers of other types
  * have buffers of other sizes, and freeing them for a new upload synchronises the device,
  * which a dense chain's hybrid layer (the device waiting for the host's word, the host's next
@@ -200,7 +215,7 @@ static void qt_slot_give(int l, size_t off){
  * any layer's types in place) a GGUF's swaps pair same-typed layers. */
 static int swap_ok(int cand_layer, int victim_layer){
     if(G_exact) return G_lsl[cand_layer]==G_lsl[victim_layer];   /* the victim's slot holds the newcomer's matrices */
-    return G.wfmt!=QT_GGUF || G_arena_on || (G_gtg[cand_layer]==G_gtg[victim_layer] && G_gtd[cand_layer]==G_gtd[victim_layer]);
+    return G.wfmt!=QT_GGUF || G_arena_on || (G_gtg[cand_layer]==G_gtg[victim_layer] && G_gtu[cand_layer]==G_gtu[victim_layer] && G_gtd[cand_layer]==G_gtd[victim_layer]);
 }
 /* bytes of one gate (or up) matrix and of one down matrix as the staging holds them */
 static size_t qt_mb_gu(int layer){ return G.wfmt==QT_GGUF ? G_gmb[layer] : (size_t)G.D*G.Ih/(G.wfmt==4?2:1); }
@@ -291,7 +306,9 @@ static void stage(uint8_t *dw, float *dsc, int layer,
     size_t mb = (size_t)G.D*G.Ih/(G.wfmt==4?2:1);
     if(G.wfmt==QT_GGUF){   /* the file's rows as they are: gate | up | down, no scales */
         size_t mg=qt_mb_gu(layer);
-        memcpy(dw, g4, mg); memcpy(dw+mg, u4, mg); memcpy(dw+2*mg, d4, qt_mb_d(layer));
+        memcpy(dw, g4, mg); memcpy(dw+mg, u4, G_gmbu[layer]);
+        if (G_gmbu[layer] < mg) memset(dw+mg+G_gmbu[layer], 0, mg-G_gmbu[layer]);
+        memcpy(dw+2*mg, d4, qt_mb_d(layer));
         return;
     }
     if(G.wfmt==4 && G_src_planar){
@@ -385,7 +402,10 @@ static void *uploader(void *arg){
         int ok=0, inplace=0, aslot=-1;   /* a GGUF's arena slot: the victim's, or a free one */
         if(G_arena_on){
             if(ve>=0){ QSlot *v=qs(vl,ve); aslot=v->aslot-1; v->aslot=0; }
-            else if(G_exact){ long long o=qt_slot_take(layer); aslot = o<0 ? -1 : (int)(o/256); }   /* in 256-byte units */
+            else if(G_exact){
+                aslot=qt_slot_unplan(qs(layer,eid));
+                if(aslot<0){ long long o=qt_slot_take(layer); aslot = o<0 ? -1 : (int)(o/256); }
+            }
             else { int hi=home2(layer,eid); if(G_anfree[hi]>0) aslot=G_afree[hi][--G_anfree[hi]]; }
         }
         if(ve>=0){
@@ -415,7 +435,7 @@ static void *uploader(void *arg){
              * re-plan of 1,500 swaps cost 1.3 s of prefill that way). A
              * backend without the entry point, or a failure half-way, falls
              * back to the old free-then-upload. */
-            int same=G.wfmt!=QT_GGUF || (G_gtg[vl]==G_gtg[layer] && G_gtd[vl]==G_gtd[layer]);   /* a GGUF's layers differ: the arena re-uploads */
+            int same=G.wfmt!=QT_GGUF || (G_gtg[vl]==G_gtg[layer] && G_gtu[vl]==G_gtu[layer] && G_gtd[vl]==G_gtd[layer]);   /* a GGUF's layers differ: the arena re-uploads */
             if(a&&b&&ct && same && coli_cuda_tensor_overwrite(a,w,sg) && coli_cuda_tensor_overwrite(b,w+mb,su)
                         && coli_cuda_tensor_overwrite(ct,w+2*mb,sd)){
                 tg=a; tu=b; td=ct; ok=1; inplace=1;
@@ -445,7 +465,7 @@ static void *uploader(void *arg){
                 char *b=(char *)G_arena[home2(layer,eid)] + (size_t)(aslot<0?0:aslot)*(G_exact ? 256u : G_aslot);
                 ok = aslot>=0
                   && coli_cuda_tensor_upload_at(&tg, b,      ou,      w,      100+G_gtg[layer], G.D,  G.Ih, dv)
-                  && coli_cuda_tensor_upload_at(&tu, b + ou, od - ou, w+mb,   100+G_gtg[layer], G.D,  G.Ih, dv)
+                  && coli_cuda_tensor_upload_at(&tu, b + ou, od - ou, w+mb,   100+G_gtu[layer], G.D,  G.Ih, dv)
                   && coli_cuda_tensor_upload_at(&td, b + od, sl - od, w+2*mb, 100+G_gtd[layer], G.Ih, G.D,  dv);
             } else if(G_int4_arena && G_arena_on){
                 char *b=(char *)G_arena[home2(layer,eid)] + (size_t)(aslot<0?0:aslot)*G_aslot;
@@ -455,7 +475,7 @@ static void *uploader(void *arg){
                   && coli_cuda_tensor_upload_g_at(&td, b + G_aoff_d, G_aslot - G_aoff_d,  w+2*mb, sd, 4, G.Ih, G.D,  dv, G.egs);
             } else if(G.wfmt==QT_GGUF){
                 ok = coli_cuda_tensor_upload(&tg, w,      NULL, 100+G_gtg[layer], G.D,  G.Ih, dv)
-                  && coli_cuda_tensor_upload(&tu, w+mb,   NULL, 100+G_gtg[layer], G.D,  G.Ih, dv)
+                  && coli_cuda_tensor_upload(&tu, w+mb,   NULL, 100+G_gtu[layer], G.D,  G.Ih, dv)
                   && coli_cuda_tensor_upload(&td, w+2*mb, NULL, 100+G_gtd[layer], G.Ih, G.D,  dv);
             } else if(G.wfmt==8){
                 /* e4m3 bytes as they came from the checkpoint, block scales
@@ -782,8 +802,9 @@ void qt_reserve_short(size_t bytes, size_t experts){ G_reserve_short = bytes; G_
  * the expert budget (one device). Unsloth's UD-IQ2_XS on an RTX PRO 4000 (13.95 GB of experts): a
  * 4220-token prompt 318-371 tok/s with 512 MiB, 719-729 with 800 and 726-728 with 1100, its decode
  * the same with 800 and 2-4 tok/s down with 1100 (the card's 8647 experts 8471 and 8313) */
-static size_t G_stage_base, G_stage_full, G_stage_extra;
+static size_t G_stage_base, G_stage_full, G_stage_extra, G_stage_loan;
 void qt_reserve_stage(size_t base, size_t full){ G_stage_base = base; G_stage_full = full; G_stage_extra = 0; }
+void qt_reserve_stage_loan(size_t loan_bytes){ G_stage_loan = loan_bytes; }
 size_t qt_stage_extra(void){ return G_stage_extra; }
 void qt_experts_withdraw(const char *why){
     const char *bg = getenv("CUDA_EXPERT_GB");
@@ -923,19 +944,40 @@ static int qt_arena_up(void){
     G_arena_on=1;
     return 1;
 }
+/* An uploaded block matrix pads each row to a whole word, not the matrix once.
+ * Bound all accepted matrices so even the three 256-aligned regions and footprint
+ * rounding of the single-allocation fallback are representable together. */
+static size_t qt_gguf_padded(size_t file_bytes, int rows){
+    if(rows<=0 || !file_bytes || file_bytes % (size_t)rows) return 0;
+    size_t r=file_bytes/(size_t)rows;
+    if(r>SIZE_MAX-3) return 0;
+    size_t pitch=(r+3)&~(size_t)3;
+    if(pitch > ((SIZE_MAX/4-256)/(size_t)rows)) return 0;
+    return pitch*(size_t)rows;
+}
 int qt_init_gguf(int nl, int ne, int D, int Ih, int cap, int topk, const int *tg, const int *td,
                  const size_t *gu_bytes, const size_t *d_bytes, int copy){
-    if(G.on || nl<1 || !tg || !td || !gu_bytes || !d_bytes) return 0;
+    return qt_init_gguf_mixed(nl,ne,D,Ih,cap,topk,tg,td,gu_bytes,d_bytes,copy,tg,gu_bytes);
+}
+int qt_init_gguf_mixed(int nl, int ne, int D, int Ih, int cap, int topk, const int *tg, const int *td,
+                       const size_t *gu_bytes, const size_t *d_bytes, int copy, const int *tu, const size_t *u_bytes){
+    if(G.on || nl<1 || D<=0 || Ih<=0 || !tg || !td || !gu_bytes || !d_bytes || !tu || !u_bytes) return 0;
+    for(int l=0;l<nl;l++)
+        if(!qt_gguf_padded(gu_bytes[l],Ih) || !qt_gguf_padded(d_bytes[l],D) ||
+           !qt_gguf_padded(u_bytes[l],Ih) || u_bytes[l] > gu_bytes[l] ||
+           (tu[l]==tg[l] ? u_bytes[l]!=gu_bytes[l] : !(tg[l]==22 && tu[l]==16 && D%256==0 &&
+             gu_bytes[l]==(size_t)Ih*(D/256)*82 && u_bytes[l]==(size_t)Ih*(D/256)*66))) return 0;
     G_gguf_copy = copy;
-    free(G_gtg); free(G_gtd); free(G_gmb); free(G_gmbd);
+    free(G_gtg); free(G_gtu); free(G_gtd); free(G_gmb); free(G_gmbu); free(G_gmbd);
     G_gtg=malloc((size_t)nl*sizeof(int)); G_gtd=malloc((size_t)nl*sizeof(int));
     G_gmb=malloc((size_t)nl*sizeof(size_t)); G_gmbd=malloc((size_t)nl*sizeof(size_t));
-    if(!G_gtg||!G_gtd||!G_gmb||!G_gmbd) return 0;
+    G_gtu=malloc((size_t)nl*sizeof(int)); G_gmbu=malloc((size_t)nl*sizeof(size_t));
+    if(!G_gtg||!G_gtu||!G_gtd||!G_gmb||!G_gmbu||!G_gmbd) return 0;
     for(int l=0;l<nl;l++){
         int bg=coli_cuda_block_elems(100+tg[l]), bd=coli_cuda_block_elems(100+td[l]);
         if(bg<=0 || bd<=0 || D%bg || Ih%bd) return 0;
-        G_gtg[l]=tg[l]; G_gtd[l]=td[l];
-        G_gmb[l]=gu_bytes[l]; G_gmbd[l]=d_bytes[l];
+        G_gtg[l]=tg[l]; G_gtu[l]=tu[l]; G_gtd[l]=td[l];
+        G_gmb[l]=gu_bytes[l]; G_gmbu[l]=u_bytes[l]; G_gmbd[l]=d_bytes[l];
     }
     G_gguf_init=1;
     int ok=qt_init(nl,ne,D,Ih,cap,topk,0,1);
@@ -1080,7 +1122,7 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
     if(G.wfmt==QT_GGUF){   /* the biggest layer's (a slot takes any layer's expert); padded rows, no scales */
         G.exp_bytes = 0; size_t mg=0, md=0;
         for(int l=0;l<nl;l++){
-            size_t pg=(G_gmb[l]+3*(size_t)Ih)/4*4, pd=(G_gmbd[l]+3*(size_t)D)/4*4;
+            size_t pg=qt_gguf_padded(G_gmb[l],Ih), pd=qt_gguf_padded(G_gmbd[l],D);
             size_t e = 2*dev_alloc_footprint(pg) + dev_alloc_footprint(pd);
             if(e>G.exp_bytes) G.exp_bytes=e;
             if(pg>mg) mg=pg; if(pd>md) md=pd;
@@ -1097,7 +1139,7 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
             if(G_lsl && G_lou && G_lod && G_lcls && cl){
                 G_ncls=0; G_lsl_min=0;
                 for(int l=0;l<nl;l++){
-                    size_t pg=(G_gmb[l]+3*(size_t)Ih)/4*4, pd=(G_gmbd[l]+3*(size_t)D)/4*4;
+                    size_t pg=qt_gguf_padded(G_gmb[l],Ih), pd=qt_gguf_padded(G_gmbd[l],D);
                     G_lou[l]=qt_pad256(pg); G_lod[l]=2*G_lou[l]; G_lsl[l]=G_lod[l]+qt_pad256(pd);
                     if(!G_lsl_min || G_lsl[l]<G_lsl_min) G_lsl_min=G_lsl[l];
                     int c=0; while(c<G_ncls && cl[c]!=G_lsl[l]) c++;
@@ -1118,12 +1160,16 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
      * experts by heat. */
     size_t capacity[QT_MAX_DEV], pcap[QT_MAX_DEV]; int capdev[QT_MAX_DEV]; int ncap = G.ndev;
     const char *bg=getenv("CUDA_EXPERT_GB");
+    const char *vcg=getenv("COLI_CUDA_VRAM_CAP_GB"), *hrm=getenv("COLI_CUDA_HEADROOM_MB");
+    const size_t vram_cap = (vcg && atof(vcg) > 0) ? (size_t)(atof(vcg) * 1e9) : 0;
     for(int i=0;i<G.ndev;i++){
         size_t freeb=0,totb=0; coli_cuda_mem_info(G.dev[i],&freeb,&totb);
+        if(vram_cap && freeb > vram_cap) freeb = vram_cap;
+        const size_t headroom = qt_headroom(vram_cap && vram_cap < totb ? vram_cap : totb);
         capdev[i] = G.dev[i];
         capacity[i] = (bg && strcmp(bg,"auto") && atof(bg)>0)
                    ? (size_t)(atof(bg)*1024.0*1024.0*1024.0)
-                   : (freeb>qt_headroom(totb)+G_reserve+G_mirror_full ? freeb-qt_headroom(totb)-G_reserve-G_mirror_full : 0);
+                   : (freeb>headroom+G_reserve+G_mirror_full ? freeb-headroom-G_reserve-G_mirror_full : 0);
         /* a card that shares the host's memory: the plan's CUDA_EXPERT_GB is the experts and the trunk out of the shared
          * pool, the chain's own reserve (its K/V mirrors, its scratch) not in it; taken from it, Qwen3.8-Flash-Next's
          * int4-g64 experts left 2065 of 24576 to the CPU with 35 GB of the memory unused (the RAM caches brake at what
@@ -1136,9 +1182,11 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
          * of the allowance (5.8 GB) left 18 trunk matrices on the CPU, the chain and the MTP head off, the decode
          * 54.6 -> 10.0 tok/s (#3249). What the trunk takes past the whole-context allowance comes out of the mirrors'
          * room (qt_mirror_room), which the chain then plans its mirrors for. */
+        if(totb >= (8ull << 30) && !(hrm && *hrm) && !coli_cuda_device_integrated(G.dev[i]) && capacity[i] + headroom > freeb)
+            capacity[i] = freeb > headroom ? freeb - headroom : 0;
         pcap[i] = capacity[i];
         if(i == 0 && G_mirror_full > G_mirror_least && !(bg && strcmp(bg,"auto") && atof(bg)>0))
-            pcap[i] = freeb>qt_headroom(totb)+G_reserve+G_mirror_least ? freeb-qt_headroom(totb)-G_reserve-G_mirror_least : 0;
+            pcap[i] = freeb>headroom+G_reserve+G_mirror_least ? freeb-headroom-G_reserve-G_mirror_least : 0;
         fprintf(stderr,"[qtier] dev %d: %.1f GB free, allowance %.1f GB\n",
                 G.dev[i], freeb/1073741824.0, capacity[i]/1073741824.0);
     }
@@ -1359,18 +1407,47 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
                     G.dev[i], G_reserve_short/1073741824.0, G_short_experts);
         }
         G_stage_extra = 0;
-        if(G_stage_full > G_stage_base && G.ndev == 1 && G.budget[i] && per && G.nl > 0 && G.ne > 0){
-            double all = (double)per * G.nl * G.ne, on = (double)G.budget[i] / all;
-            if(on > 1) on = 1;
-            size_t want = (size_t)((double)G_stage_full * (1.0 - on) * 1.2), cap = G.budget[i] / 16;
-            if(want > G_stage_full) want = G_stage_full;
-            if(want > cap) want = cap;
-            if(want > G_stage_base){
-                G_stage_extra = (want - G_stage_base + 255) / 256 * 256;
-                G.budget[i] -= G_stage_extra;
-                fprintf(stderr,"[qtier] dev %d: %.0f MiB more for a prompt's staging of the experts off the card (%.0f MiB in all; a layer's every expert %.0f MiB)\n",
-                        G.dev[i], G_stage_extra/1048576.0, (G_stage_base+G_stage_extra)/1048576.0, G_stage_full/1048576.0);
-            }
+        { const char *sxm = getenv("COLI_CUDA_STAGE_EXTRA_MB");
+          const int want_extra = sxm && *sxm ? atoi(sxm) > 0 : 1;
+          if(want_extra && G_stage_full > G_stage_base && G.ndev == 1 && G.budget[i] && per && G.nl > 0 && G.ne > 0){
+              size_t eff_b = G.budget[i] > G_stage_loan ? G.budget[i] - G_stage_loan : 0;
+              double all = (double)per * G.nl * G.ne, on = (double)eff_b / all;
+              if(on > 1) on = 1;
+              size_t want = sxm && *sxm ? G_stage_base + (size_t)(atof(sxm) * 1048576.0)
+                                        : (size_t)((double)G_stage_full * (1.0 - on) * 1.2);
+              size_t cap = (eff_b > 0 ? eff_b : G.budget[i]) / 16;
+              if(!(sxm && *sxm) && on < 0.20){
+                  const char *lvm = getenv("COLI_CUDA_STAGE_LOWVRAM_MB");
+                  double low_mb = (lvm && *lvm) ? atof(lvm) : 256.0;
+                  if(low_mb > 0.0){
+                      size_t want_low = G_stage_base + (size_t)(low_mb * 1048576.0);
+                      size_t cap_low = G.budget[i] / 4;
+                      if(want_low > cap_low) want_low = cap_low;
+                      if(want_low > cap) cap = want_low;
+                      if(want_low > want) want = want_low;
+                  }
+              }
+              if(!(sxm && *sxm)){
+                  const char *evb = getenv("COLI_CUDA_CHAIN_VERIFY_BANKS");
+                  const int vb_want = (evb && *evb) ? atoi(evb) : (on < 0.35 ? 8 : 4);
+                  if(vb_want >= 8 && G_stage_full > G_stage_base){
+                      size_t want_vb = G_stage_full * 9 / 10;
+                      if(want_vb < ((size_t)960 << 20) && ((size_t)960 << 20) <= G_stage_full) want_vb = (size_t)960 << 20;
+                      size_t cap_vb = G.budget[i] / 4;
+                      if(want_vb > cap_vb) want_vb = cap_vb;
+                      if(want_vb > cap) cap = want_vb;
+                      if(want_vb > want) want = want_vb;
+                  }
+              }
+              if(want > G_stage_full) want = G_stage_full;
+              if(!(sxm && *sxm) && want > cap) want = cap;
+              if(want > G_stage_base && want - G_stage_base < G.budget[i]){
+                  G_stage_extra = (want - G_stage_base + 255) / 256 * 256;
+                  G.budget[i] -= G_stage_extra;
+                  fprintf(stderr,"[qtier] dev %d: %.0f MiB more for a prompt's staging of the experts off the card (%.0f MiB in all; a layer's every expert %.0f MiB)\n",
+                          G.dev[i], G_stage_extra/1048576.0, (G_stage_base+G_stage_extra)/1048576.0, G_stage_full/1048576.0);
+              }
+          }
         }
         fprintf(stderr,"[qtier] dev %d: budget %.2f GB for experts (~%zu experts)%s\n",
                 G.dev[i], G.budget[i]/1073741824.0, G.budget[i]/per,
@@ -1388,7 +1465,7 @@ int qt_init(int nl, int ne, int D, int Ih, int cap, int topk, int expert_gs,
         /* no arena: an expert costs what three cudaMallocs take */
         G.exp_bytes=0;
         for(int l=0;l<nl;l++){
-            size_t e = 2*dev_alloc_footprint((G_gmb[l]+3*(size_t)Ih)/4*4) + dev_alloc_footprint((G_gmbd[l]+3*(size_t)D)/4*4);
+            size_t e = 2*dev_alloc_footprint(qt_gguf_padded(G_gmb[l],Ih)) + dev_alloc_footprint(qt_gguf_padded(G_gmbd[l],D));
             if(e>G.exp_bytes) G.exp_bytes=e;
         }
         fprintf(stderr,"[qtier] the GGUF experts' arena was refused: a device allocation an expert matrix (%.2f MB an expert)\n",
@@ -2160,6 +2237,9 @@ int qt_chain_format(int *fmt,int *gs){
     if(gs) *gs=G.egs;
     return 1;
 }
+int qt_chain_up_type(int layer,int gate_type){
+    return G.on && G.wfmt==QT_GGUF && layer>=0 && layer<G.nl ? G_gtu[layer] : gate_type;
+}
 int qt_chain_layer_format(int layer,int *fmt,int *fmt_d){
     if(!G.on || layer<0 || layer>=G.nl) return 0;
     int f; qt_chain_format(&f,NULL);
@@ -2353,7 +2433,7 @@ void qt_layer_off(int layer){
     free(G.fill_order); G.fill_order=NULL;   /* planned again without it */
     pthread_mutex_unlock(&G.mx);
 }
-int qt_plan_fill(int *layers,int *eids,int max){
+static int qt_plan_fill_impl(int *layers,int *eids,int max,int ordered){
     if(!G.on) return 0;
     size_t n=(size_t)G.nl*G.ne;
     int cnt=0;
@@ -2368,12 +2448,23 @@ int qt_plan_fill(int *layers,int *eids,int max){
         QSlot *s=qs(l,e);
         if(s->resident||s->queued||s->planned) continue;
         if(G.used[hd]+qt_ebytes(l)>G.budget[hd]) continue;
+        if(ordered && G_exact && G_arena_on){
+            long long offset=qt_slot_take(l);
+            if(offset<0) continue;
+            s->aslot=-(int)(offset/256)-1;
+        }
         G.used[hd]+=qt_ebytes(l);         /* reserve */
         s->planned=1;
         layers[cnt]=l; eids[cnt]=e; cnt++;
     }
     pthread_mutex_unlock(&G.mx);
     return cnt;
+}
+int qt_plan_fill(int *layers,int *eids,int max){
+    return qt_plan_fill_impl(layers,eids,max,0);
+}
+int qt_plan_fill_ordered(int *layers,int *eids,int max){
+    return qt_plan_fill_impl(layers,eids,max,1);
 }
 
 /* Thread-safe (callable from multiple loader threads): stage + enqueue one
@@ -2393,7 +2484,7 @@ void qt_note_planned(int layer,int eid,
          * both keeps the bytes out of the budget for the life of the process
          * and "if(resident||queued||planned) continue" never reconsiders the
          * expert. #1331 was this leak for every expert of an int8 container. */
-        if(s->planned){ G.used[home2(layer,eid)]-=qt_ebytes(layer); s->planned=0; }
+        qt_cancel_plan(layer,eid,s);
         pthread_mutex_unlock(&G.mx);
         return;
     }
@@ -2402,7 +2493,7 @@ void qt_note_planned(int layer,int eid,
     while(G.qn>=QT_QCAP && !G.th_stop) wait_take_locked();
     if(!enqueue_locked(layer,eid,-1,-1,1)){
         /* not enqueueable (e.g. already resident): return the reservation */
-        if(s->planned) G.used[home2(layer,eid)]-=qt_ebytes(layer);
+        qt_cancel_plan(layer,eid,s);
     }
     s->planned=0;
     if(G_stream) stream_forget(s);
@@ -2767,7 +2858,7 @@ void qt_shutdown(void){
     if(G_cfree) for(int c=0;c<G_ncls;c++) free(G_cfree[c]);
     free(G_cfree); G_cfree=NULL; free(G_cnfree); G_cnfree=NULL; free(G_ccap); G_ccap=NULL;
     free(G_lsl); G_lsl=NULL; free(G_lou); G_lou=NULL; free(G_lod); G_lod=NULL; free(G_lcls); G_lcls=NULL;
-    G_exact=0; G_ncls=0; G_abump=0;
+    G_exact=0; G_ncls=0; G_abump=0; G_stage_loan=0;
     free(G.slot); G.slot=NULL;
     free(G.is_x); G.is_x=NULL; G.is_x_floats=0;
     free(G.fill_order); G.fill_order=NULL;

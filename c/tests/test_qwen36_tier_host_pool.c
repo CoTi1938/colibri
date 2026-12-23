@@ -171,7 +171,7 @@ static void gguf_every_expert_pooled(void) {
     fake_block_elems = 256;
     qt_gguf_exact_slots(1);
     /* room on the card for six of the twelve experts (two sizes of slot: the biggest's, to be sure) */
-    size_t one = 2 * qt_pad256((g_gb[2] + 3 * (size_t)GI) / 4 * 4) + qt_pad256((g_db[2] + 3 * (size_t)GD) / 4 * 4);
+    size_t one = 2 * qt_pad256((size_t)GI * 68) + qt_pad256((size_t)GD * 112); /* rows padded to a word each: 66 -> 68, 110 -> 112 */
     char gb[64]; snprintf(gb, sizeof gb, "%.15f", (double)(6 * one + one / 2) / 1073741824.0);
     setenv("CUDA_EXPERT_GB", gb, 1);
     int ok = qt_init_gguf(GL, GE, GD, GI, GE, TOPK, g_tg, g_td, g_gb, g_db, 0);

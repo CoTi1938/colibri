@@ -115,6 +115,12 @@ void coli_cuda_ledger_label(const char *kind, const char *name) { (void)kind; (v
 void coli_cuda_ledger_step(void) {}
 void *coli_cuda_pipe_alloc(int device, size_t bytes) { (void)device; return fake_alloc_fail ? NULL : calloc(1, bytes ? bytes : 1); }
 void coli_cuda_pipe_free(int device, void *p) { (void)device; free(p); }
+int coli_cuda_pipe_download(int device, const void *src, void *dst, size_t bytes) {
+    (void)device;
+    if (!src || !dst) return 0;
+    if (bytes) memcpy(dst, src, bytes);
+    return 1;
+}
 /* an arena's slot: the fake keeps the host bytes as an upload would */
 static int fake_upload_at;
 int coli_cuda_tensor_upload_at(ColiCudaTensor **t, void *dev, size_t cap, const void *w, int fmt, int I, int O, int device) {
@@ -137,6 +143,8 @@ int coli_cuda_tensor_upload_g_at(ColiCudaTensor **t, void *dev, size_t cap, cons
 /* a card of its own (0) or one that shares the host's memory (1) */
 static int fake_integrated;
 int coli_cuda_device_integrated(int device) { (void)device; return fake_integrated; }
+static int fake_ats;
+int coli_cuda_device_ats(int device) { (void)device; return fake_ats; }
 /* a block-format matrix a range of rows at a time: the first range makes the tensor (one upload),
  * the rest go to it; nothing is kept (the fake computes no block format). _absent: an older
  * backend (probe 0); fake_upload_ranges counts the ranges */

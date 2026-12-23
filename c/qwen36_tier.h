@@ -126,6 +126,7 @@ void qt_reserve_short(size_t bytes, size_t experts);   /* out of the expert budg
 /* a chain's prompt staging past the `base` bytes of its reserve, toward `full` (qwen36_tier.c's
  * rule); qt_stage_extra: the bytes the budget gave it. Call before qt_init_gguf. */
 void   qt_reserve_stage(size_t base, size_t full);
+void   qt_reserve_stage_loan(size_t loan_bytes);
 size_t qt_stage_extra(void);
 /* A GGUF's arena slots at each layer's own size (one device; a chain takes them over through
  * qt_chain_arena_exact, not qt_chain_arena). Call before qt_init_gguf. */
@@ -210,6 +211,11 @@ int  qt_init(int n_layers, int n_experts, int hidden, int inter,
 int  qt_init_gguf(int n_layers, int n_experts, int hidden, int inter,
                   int cap_experts_per_layer, int topk, const int *tg, const int *td,
                   const size_t *gu_bytes, const size_t *d_bytes, int copy);
+/* Allow a smaller, separately encoded up projection. The common slot
+ * keeps its two equal spans so all staged copies preserve matrix offsets. */
+int qt_init_gguf_mixed(int nl, int ne, int D, int Ih, int cap, int topk, const int *tg, const int *td,
+                       const size_t *gu_bytes, const size_t *d_bytes, int copy, const int *tu, const size_t *u_bytes);
+int qt_chain_up_type(int layer, int gate_type);
 int  qt_ready(void);
 /* y[rows, out] = x @ w^T in float32 on the tier's first card, w uploaded for the call and freed after
  * it (the Qwen vision tower's matrices): 1 when the card computed it, 0 and y untouched otherwise */
@@ -253,6 +259,9 @@ int qt_take_scaled(uint32_t mask, const float *val, int K, float *out, const flo
 /* Warmstart: plan the full fill set (heat order, budget reserved), then any
  * number of loader threads may call qt_note_planned per planned expert. */
 int  qt_plan_fill(int *layers, int *eids, int max);
+/* Also reserve the exact arena offsets in priority order. Files can
+ * still be read in physical order and submitted by several loaders. */
+int  qt_plan_fill_ordered(int *layers, int *eids, int max);
 /* A layer that routes nothing (Flint's dense layers): qt_plan_fill skips it. */
 void qt_layer_off(int layer);
 void qt_note_planned(int layer, int eid,
@@ -375,6 +384,7 @@ int  qt_chain_host_all(void);
 
 static inline int  qt_init(int a,int b,int c,int d,int e,int f,int g,int h){(void)h;(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;return 0;}
 static inline int  qt_init_fp8(int a,int b,int c,int d,int e,int f,const float*g){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;return 0;}
+static inline int qt_chain_up_type(int l,int t){(void)l;return t;}
 static inline int  qt_init_gguf(int a,int b,int c,int d,int e,int f,const int*g,const int*h,const size_t*i,const size_t*j,int k){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;(void)i;(void)j;(void)k;return 0;}
 static inline int  qt_lmhead_init(const int8_t*a,const float*b,int c,int d){(void)a;(void)b;(void)c;(void)d;return 0;}
 static inline int  qt_lmhead_matmul(float*a,const float*b,int c,int d){(void)a;(void)b;(void)c;(void)d;return 0;}
@@ -393,6 +403,7 @@ static inline size_t qt_mirror_room(void){return (size_t)-1;}
 static inline void qt_reserve_fn(size_t (*f)(size_t,int)){(void)f;}
 static inline void qt_reserve_short(size_t b,size_t e){(void)b;(void)e;}
 static inline void qt_reserve_stage(size_t a,size_t b){(void)a;(void)b;}
+static inline void qt_reserve_stage_loan(size_t a){(void)a;}
 static inline size_t qt_stage_extra(void){return 0;}
 static inline void qt_gguf_exact_slots(int on){(void)on;}
 static inline int  qt_dnproj_init(int a,const int8_t*b,const float*c,int d,int e,int f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;return 0;}
@@ -466,6 +477,7 @@ static inline uint32_t qt_issue_mode(int a,const int*b,int c,const float*d,int e
 static inline int qt_take(uint32_t a,const float*b,int c,float*d){(void)b;(void)c;(void)d;return a==0;}
 static inline int qt_take_scaled(uint32_t a,const float*b,int c,float*d,const float*s,float e){(void)b;(void)c;(void)d;(void)s;(void)e;return a==0;}
 static inline int  qt_plan_fill(int*a,int*b,int c){(void)a;(void)b;(void)c;return 0;}
+static inline int  qt_plan_fill_ordered(int*a,int*b,int c){return qt_plan_fill(a,b,c);}
 static inline void qt_layer_off(int a){(void)a;}
 static inline void qt_note_planned(int a,int b,const uint8_t*c,const uint8_t*d,const uint8_t*e,const float*f,const float*g,const float*h){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;}
 static inline int  qt_fill_next(int*a,int*b){(void)a;(void)b;return 0;}

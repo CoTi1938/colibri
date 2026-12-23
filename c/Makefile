@@ -2062,7 +2062,7 @@ ifneq ($(EXE),)
 .PHONY: qwen38
 qwen38: qwen38$(EXE)
 endif
-Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h cuda_chain.h coli_env.h
+Q38_CHAIN_HEADERS = qwen38_core.h q38_ple_pack.h qwen38_cuda_chain.h q38_cuda_policy.h cuda_chain.h coli_env.h
 qwen38$(EXE): qwen38.c $(Q38_CHAIN_HEADERS) $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(VK_SPV) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) .build-config
 	$(CC) $(QWEN36_CFLAGS) $(CHAIN_METAL_CFLAGS) $(QWEN38_METAL_CFLAGS) qwen38.c $(QWEN36_TIER_OBJ) $(CUDA_OBJ) $(VK_OBJ) $(CHAIN_METAL_OBJ) $(QWEN38_METAL_OBJ) -o qwen38$(EXE) $(QWEN36_LDFLAGS)
 
@@ -3997,10 +3997,17 @@ tests/test_qwen38_dn_gpu$(EXE): tests/test_qwen38_dn_gpu.c qwen38.c qwen36_tier.
 tests/test_qwen38_cuda_chain$(EXE): tests/test_qwen38_cuda_chain.c qwen38.c qwen36_tier.c $(Q38_CHAIN_HEADERS) $(VK_OBJ)
 	$(CC) $(CFLAGS) -DCOLI_CUDA $< $(VK_OBJ) -o $@ $(LDFLAGS)
 
+# Device, format, scratch and split selection without a toolkit or CUDA device.
+tests/test_q38_cuda_policy$(EXE): tests/test_q38_cuda_policy.c
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
+
 tests/test_q38_ple_ans$(EXE): tests/test_q38_ple_ans.c
 	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
 tests/test_q38_ple_pack$(EXE): tests/test_q38_ple_pack.c
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
+
+tests/test_q38_pool$(EXE): tests/test_q38_pool.c
 	$(CC) $(CFLAGS) -DCOLI_CUDA $< $(VK_OBJ) -o $@ $(LDFLAGS)
 
 tests/test_serve_poll$(EXE): tests/test_serve_poll.c

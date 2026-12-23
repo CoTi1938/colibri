@@ -32,7 +32,7 @@ C_DIR = os.path.dirname(HERE)
 # env_int, qwen38's q38_env_*, vk_tier's env_gb, ...). A new wrapper goes here,
 # or the names it reads look unread.
 READERS = ("getenv", "compat_getenv", "compat_getenv_utf8", "getenv_utf8",
-           "q38_env_bool", "q38_env_int_in_range", "q38_env_positive_int",
+           "q38_env_bool", "q38_env_int_in_range", "q38_env_positive_int", "q38_cuda_option",
            "env_int", "env_gb", "vkc_kv_env", "coli_env_on", "coli_omp_env_on")
 GETENV = re.compile(r'\b(?:%s)\s*\(\s*"([A-Z0-9_]+)"' % "|".join(READERS))
 # Consume literals and comments before looking for calls. This is a lexical
@@ -53,7 +53,8 @@ def scan_sources():
     for root, dirs, files in os.walk(C_DIR):
         dirs[:] = [d for d in dirs if d not in ("tests", "__pycache__", "shaders")]
         for f in files:
-            if not f.endswith((".c", ".h", ".cu", ".m", ".mm")):
+            if not (f.endswith((".c", ".h", ".cu", ".m", ".mm")) or
+                    (f.startswith("q38_") and f.endswith(".cuh"))):
                 continue
             # coli_env.h is scanned like any other source: its own getenv() calls
             # (COLI_ENV_STRICT) are real reads. The table rows are `{"NAME",` and

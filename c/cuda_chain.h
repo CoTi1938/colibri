@@ -55,9 +55,29 @@ extern "C" {
 #endif
 
 typedef struct CcBuf CcBuf;
+/* One residual block followed by HC normalization and the next
+ * injection. With shared != NULL, block holds the routed terms.
+ * hc_prompt returns -1 when unavailable, 0 on failure, 1 for an
+ * injection and 2 when the subsequent HC mix is also complete. */
+enum { CC_HC_INJECTED = 1, CC_HC_MIXED = 2 };
+typedef struct {
+    CcBuf *hyper, *inj, *block, *shared, *gate, *params, *hn, *next;
+    ColiCudaTensor *weights;
+    size_t hoff, woff;
+    int rows, hidden, lanes;
+    float eps;
+    CcBuf *mixed;
+    ColiCudaTensor *down, *up;
+} CcHcPrompt;
 #define CC_DEV  0
 #define CC_UP   1
 #define CC_DOWN 2
+/* Optional allocation request. A successful pool block behaves as CC_DOWN.
+ * Earlier backends reject this kind, so callers retry with CC_DOWN. */
+#define CC_POOL 3
+/* Optional mapped storage for a future KV plane. An earlier backend
+ * can decline it, in which case the chain requests a regular pool. */
+#define CC_KV_PLANE 4
 
 /* chain_norm.comp */
 typedef struct { int nseg, D, per_row, x_off, x_row, x_seg, y_off, y_row, y_seg, w_off, w_mod, flags; float eps, post; } CcNorm;
@@ -126,6 +146,16 @@ typedef struct { int S, CD, CK, in_off, in_row, out_off, out_row, snap_row, orde
  * once instead of once a row */
 typedef struct { int S, VH, KH, VD, Ktot, cv_off, cv_row, b_off, b_row, a_off, a_row, z_off, z_row,
                  y_off, y_row, snap_row, flags; float eps, qscale; int st_off, snap_off, prm_off; int snap_n; } CcDnRec;
+/* Single prompt chunk. The optional prefix snapshots belong to the
+ * same row. The filter and recurrence parameters share prm. */
+typedef struct {
+    const CcDnConv *conv;
+    const CcDnRec *rec;
+    CcBuf *x, *ring, *cv, *ab, *z, *state, *prm, *y;
+    CcBuf *ring_snap, *state_snap;
+    ColiCudaTensor *gate;
+    CcBuf *input;
+} CcDnPrompt;
 /* chain_ew.comp */
 #define CC_EW_ADD      0
 #define CC_EW_COMBINE  1
@@ -183,7 +213,24 @@ typedef struct {
  * engine's host pool, a GGUF's experts: g, u and d in one span from g); a decode step
  * copies its such experts into the staging cc_moe_stage gave first, where there is one. */
 typedef struct { const void *g, *u, *d; const float *gs, *us, *ds; int planar, host; } CcExpert;
+/* One prompt layer's small down products. The host task receives only the
+ * selected rows, after their gate and up activations have been rounded on
+ * the device. All arrays start at multiples of 64 bytes. */
+#define CC_DOWN_ROWS 448
+typedef struct {
+    uint32_t rows, fmt, threads, reserved[13];
+    const unsigned char *weights[CC_DOWN_ROWS];
+    uint16_t input[CC_DOWN_ROWS][640];
+    uint32_t output[CC_DOWN_ROWS][2560];
+} CcDownRows;
+typedef void (*CcDownFn)(void *rows);
 #define CC_MOE_STAGE_MAP 256   /* the staging's map of a step's slots to its places, bytes before them */
+/* Sorted prompt staging. The first 513 words list the staged experts.
+ * The reverse map follows, with one entry per expert. On layers of at
+ * most 512 experts an additional mask identifies incomplete device copies. */
+#define CC_ROWS_HEADER 8192
+#define CC_ROWS_PLACE 513
+#define CC_ROWS_CPU (CC_ROWS_PLACE + 512)
 /* A layer's routed experts on the device for S rows (cc_moe): x (x_off + s*x_row, D
  * floats) routed to ids and w as cc_route writes them (i_off + s*i_row, w_off + s*w_row,
  * K each); expert e is entry t_off + e of the table (E of them), its matrices of format fmt (1 int8
@@ -204,7 +251,7 @@ typedef struct {
     int t_off, x_off, x_row, i_off, i_row, w_off, w_row, y_off, y_row, h_off;
     int E;   /* the layer's experts: a step of more than CC_MOE_FRAME_ROWS rows sorts its slots by expert */
     int planar;   /* the table may hold CcExpert.planar entries: refused where the GEMMs cannot read them */
-    int fmt_d;    /* fmt >= 100 (a GGUF's blocks, ggml type fmt - 100 for gate and up): down's,
+    int fmt_d;    /* fmt >= 100 (a GGUF's blocks, ggml type fmt - 100 for gate, see cc_moe_up_fmt): down's,
                      0 = fmt's; a matrix's rows as the file has them, padded to words */
     int lay_S, lay_s0;   /* parts 2 only: hid as a parts 1 of lay_S rows left it (0: S), this call's
                             S rows its rows lay_s0.. (a prompt chunk's lanes sum their own rows) */
@@ -219,6 +266,22 @@ typedef struct {
     int esc_off;
     float act_a, act_b;
 } CcMoe;
+/* GGUF matrices carry their own block sizes. The group-size word is
+ * otherwise unused for these formats. A negative value denotes a distinct
+ * up format, keeping the descriptor ABI unchanged for existing callers.
+ * The shorter matrix is padded only at the end of its slot. */
+#if defined(__CUDACC__) || defined(__HIP__) || defined(__HIP_PLATFORM_AMD__)
+__host__ __device__
+#endif
+static inline int cc_moe_up_fmt(const CcMoe *p) {
+    return p->fmt >= 100 && p->gs < 0 && p->gs >= -142 ? -p->gs : 0;
+}
+static inline void cc_moe_set_up(CcMoe *p, int up) {
+    if (p->fmt >= 100) p->gs = up == p->fmt ? 0 : -up;
+}
+static inline int cc_moe_gu_supported(int gate, int up) {
+    return gate == up || (gate == 122 && up == 116); /* IQ2_S and IQ2_XXS */
+}
 /* the ggml types cc_moe takes for a GGUF's experts (CcMoe.fmt >= 100: cuda_bd.cuh's integer step) */
 static inline int cc_moe_block_type(int t) {
     return t == 6 || t == 7 || t == 8 || t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 16 || t == 17 || t == 18 || t == 19 || t == 20 ||
@@ -258,6 +321,7 @@ static inline int cc_moe_tiled_hid_fits(int rows, const CcMoe *p, size_t floats)
 }
 /* one copy over n regions (a KV row per head, say); offsets and counts in floats */
 typedef struct { size_t dst, src, n; } CcRegion;
+#define CC_SWAP_MAX 32
 /* a fetch's region: bytes of page-locked host memory at src into a DEV buffer at byte dst */
 typedef struct { const void *src; size_t dst, bytes; } CcFetch;
 /* chain_enc.comp: the decision engines' encoders (decide_cuda.h), every row of a request at
@@ -426,6 +490,41 @@ typedef struct { int R, V, K, x_off, x_row, o_off, o_row, splits; } CcDfTopk;
 /* a target layer's rows as the drafter's context: y[y_off + r y_row + c] = sum over b < C of x[x_off + r x_row + b D + c] */
 typedef struct { int n, D, C, x_off, x_row, y_off, y_row; } CcDfTap;
 
+/* Promotion copies up to 96 regions between device addresses. The two
+ * logs tell the host which staged copies survived the frame. */
+typedef struct { void *dst; const void *src; size_t bytes; } CcByteReg;
+typedef struct { CcByteReg reg[96]; int n; } CcByteBatch;
+typedef struct { uint64_t epoch, base; uint32_t binding, serial, n, in_tail; int32_t eid[64]; } CcStageLayer;
+typedef struct { uint64_t epoch, used; uint32_t binding, serial, spilled, reserved; } CcStageEnd;
+/* Identify a cached expert in a verification bank across frames. */
+typedef struct { uint64_t src_addr; uint32_t binding; int32_t eid; uint32_t span; uint32_t pad[3]; } CcVerifyTag;
+/* A complete advance transfer, written by the copy grid for host accounting. */
+typedef struct { uint64_t epoch; uint32_t eid, span; } CcEarlyCopy;
+/* Parameters that can change on each replay of a captured step. */
+typedef struct {
+    int32_t pb, visible, blocks, pool_first, pool_count, n, attn_nb, score_tiles;
+    uint64_t ret_epoch;
+    uint32_t ret_binding, ret_vpar, flags, pad[3];
+} CcS1Step;
+/* Normalize and rotate attention inputs, then publish the cache rows. */
+typedef struct {
+    int n, QH, KVH, IQ, D, ID, half_, cap, pb, kvh, kv16;
+    int q_off, q_row, k_off, k_row, v_off, v_row, ip_off, ip_row;
+    int wq_off, wk_off, wip_off, cs_off, cs_row;
+    float eps;
+} CcAttnPrep;
+#ifdef __cplusplus
+#define CC_SIZE_CHECK(t, n, msg) static_assert(sizeof(t) == (n), msg)
+#else
+#define CC_SIZE_CHECK(t, n, msg) _Static_assert(sizeof(t) == (n), msg)
+#endif
+#if UINTPTR_MAX > 0xFFFFFFFFu
+CC_SIZE_CHECK(CcByteBatch, 2312, "CcByteBatch is 2312 bytes on LP64");
+CC_SIZE_CHECK(CcStageLayer, 288, "CcStageLayer is 288 bytes");
+CC_SIZE_CHECK(CcStageEnd, 32, "CcStageEnd is 32 bytes");
+CC_SIZE_CHECK(CcVerifyTag, 32, "CcVerifyTag is 32 bytes");
+CC_SIZE_CHECK(CcS1Step, 64, "CcS1Step is 64 bytes");
+#endif
 typedef struct ColiCudaChainOps {
     size_t size;
     /* after coli_cuda_init, for a configured device; 1 = the chain is up on it. Each
