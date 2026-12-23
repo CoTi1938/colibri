@@ -106,6 +106,7 @@ static id<MTLCommandQueue> g_queue;
 static id<MTLComputePipelineState> g_pipe[K_COUNT];
 static id<MTLCommandBuffer> g_batch;           /* open, not committed yet */
 static id<MTLComputeCommandEncoder> g_encoder;
+static id<MTLBlitCommandEncoder> g_blit;
 static id<MTLCommandBuffer> g_last;            /* last committed batch */
 static id<MTLCommandBuffer> g_marks[4];        /* q36_gpu_mark's tickets */
 static unsigned g_mark_next;
@@ -430,14 +431,35 @@ void q36_map_free(q36_map *m) {
  * encoded before it, so no explicit barriers are needed. */
 static int g_concurrent;                        /* q36_gpu_concurrent */
 
-static id<MTLComputeCommandEncoder> q36_encoder(int kernel) {
+/* Only one encoder can be open. A run of copies and fills, e.g. the regions
+ * of a KV window, shares a blit pass until compute resumes or the batch ends. */
+static void q36_end_pass(void) {
+    if (g_encoder) { [g_encoder endEncoding]; g_encoder = nil; }
+    if (g_blit) { [g_blit endEncoding]; g_blit = nil; }
+}
+
+static id<MTLBlitCommandEncoder> q36_blit(void) {
+    if (!g_blit) {
+        q36_end_pass();
+        if (!g_batch) g_batch = [g_queue commandBuffer];
+        g_blit = [g_batch blitCommandEncoder];
+    }
+    return g_blit;
+}
+
+static id<MTLComputeCommandEncoder> q36_compute(id<MTLComputePipelineState> pipe) {
     if (!g_encoder) {
+        q36_end_pass();
         if (!g_batch) g_batch = [g_queue commandBuffer];
         g_encoder = [g_batch computeCommandEncoderWithDispatchType:g_concurrent ? MTLDispatchTypeConcurrent
                                                                                 : MTLDispatchTypeSerial];
     }
-    [g_encoder setComputePipelineState:g_pipe[kernel]];
+    [g_encoder setComputePipelineState:pipe];
     return g_encoder;
+}
+
+static id<MTLComputeCommandEncoder> q36_encoder(int kernel) {
+    return q36_compute(g_pipe[kernel]);
 }
 
 /* ---- the chain's kernels (metal/chain.metal) by name -------------------- */
@@ -540,12 +562,8 @@ int q36_chain_run(const char *kernel, q36_tensor *const *bufs, int nbufs, const 
     const q36_chain_kernel *k = q36_chain_pipe(kernel);
     if (!k || (NSUInteger)tx * ty * tz > k->max_threads) return 0;
     @autoreleasepool {
-        if (!g_encoder) {
-            if (!g_batch) g_batch = [g_queue commandBuffer];
-            g_encoder = [g_batch computeCommandEncoderWithDispatchType:g_concurrent ? MTLDispatchTypeConcurrent
-                                                                                    : MTLDispatchTypeSerial];
-        }
-        [g_encoder setComputePipelineState:k->pipe];
+        id<MTLComputeCommandEncoder> e = q36_compute(k->pipe);
+        if (!e) return 0;
         /* The descriptors and g_chain_dummy own the buffers through setBuffers. */
         __unsafe_unretained id<MTLBuffer> buffers[15];
         NSUInteger offsets[15];
@@ -553,9 +571,9 @@ int q36_chain_run(const char *kernel, q36_tensor *const *bufs, int nbufs, const 
             buffers[i] = bufs[i] ? bufs[i]->buffer : g_chain_dummy;
             offsets[i] = bufs[i] ? bufs[i]->offset : 0;
         }
-        if (nbufs) [g_encoder setBuffers:buffers offsets:offsets withRange:NSMakeRange(0, nbufs)];
-        if (params && psize) [g_encoder setBytes:params length:psize atIndex:15];
-        [g_encoder dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
+        if (nbufs) [e setBuffers:buffers offsets:offsets withRange:NSMakeRange(0, nbufs)];
+        if (params && psize) [e setBytes:params length:psize atIndex:15];
+        [e dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
     }
     return 1;
 }
@@ -565,12 +583,10 @@ int q36_chain_copy(q36_tensor *dst, size_t doff, q36_tensor *src, size_t soff, s
     if (!dst || !src || doff + bytes > dst->bytes || soff + bytes > src->bytes) return 0;
     if (!bytes) return 1;
     @autoreleasepool {
-        if (g_encoder) { [g_encoder endEncoding]; g_encoder = nil; }
-        if (!g_batch) g_batch = [g_queue commandBuffer];
-        id<MTLBlitCommandEncoder> b = [g_batch blitCommandEncoder];
+        id<MTLBlitCommandEncoder> b = q36_blit();
+        if (!b) return 0;
         [b copyFromBuffer:src->buffer sourceOffset:src->offset + soff toBuffer:dst->buffer
         destinationOffset:dst->offset + doff size:bytes];
-        [b endEncoding];
     }
     return 1;
 }
@@ -579,11 +595,9 @@ int q36_chain_fill(q36_tensor *dst, size_t off, size_t bytes, uint8_t value) {
     if (!dst || off + bytes > dst->bytes) return 0;
     if (!bytes) return 1;
     @autoreleasepool {
-        if (g_encoder) { [g_encoder endEncoding]; g_encoder = nil; }
-        if (!g_batch) g_batch = [g_queue commandBuffer];
-        id<MTLBlitCommandEncoder> b = [g_batch blitCommandEncoder];
+        id<MTLBlitCommandEncoder> b = q36_blit();
+        if (!b) return 0;
         [b fillBuffer:dst->buffer range:NSMakeRange(dst->offset + off, bytes) value:value];
-        [b endEncoding];
     }
     return 1;
 }
@@ -591,10 +605,7 @@ int q36_chain_fill(q36_tensor *dst, size_t off, size_t bytes, uint8_t value) {
 void q36_gpu_concurrent(int on) {
     on = on != 0;
     if (on == g_concurrent) return;
-    if (g_encoder) {                            /* encoders of one batch run in order */
-        [g_encoder endEncoding];
-        g_encoder = nil;
-    }
+    q36_end_pass();
     g_concurrent = on;
 }
 
@@ -603,10 +614,7 @@ void q36_gpu_barrier(void) {
 }
 
 int q36_gpu_flush(void) {
-    if (g_encoder) {
-        [g_encoder endEncoding];
-        g_encoder = nil;
-    }
+    q36_end_pass();
     if (g_batch) {
         [g_batch addCompletedHandler:^(id<MTLCommandBuffer> cb) {
             if (cb.status == MTLCommandBufferStatusError) atomic_store(&g_failed, 1);
