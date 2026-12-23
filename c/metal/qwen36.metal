@@ -1431,6 +1431,50 @@ kernel void q36_router_select(device const float *prob [[buffer(0)]],
     }
 }
 
+// Plain top-k (G == 1, E <= 256, K <= 8). One SIMD group per row loads
+// each probability just once. Take the greatest value, then the lowest
+// expert id among ties, and remove only that expert for the next round.
+// Sum in selection order, including the serial kernel's missing entries.
+kernel void q36_router_select_simd(device const float *prob [[buffer(0)]],
+                                  device int *ids [[buffer(1)]],
+                                  device float *weights [[buffer(2)]],
+                                  constant q36_router_args &p [[buffer(3)]],
+                                  uint row [[threadgroup_position_in_grid]],
+                                  ushort lane [[thread_index_in_simdgroup]]) {
+    if (row >= p.rows) return;
+    ulong off = ulong(row) * p.E, route = ulong(row) * p.K;
+    float vals[8];
+    constexpr float empty = -1e30f;
+#pragma unroll
+    for (uint j = 0; j < 8; j++) {
+        uint e = lane + 32 * j;
+        vals[j] = e < p.E ? prob[off + e] : empty;
+    }
+    float sum = 0, selected = empty;
+    for (uint k = 0; k < p.K; k++) {
+        float v = empty;
+        uint id = 256;
+#pragma unroll
+        for (uint j = 0; j < 8; j++) {
+            bool take = vals[j] > v;
+            id = take ? lane + 32 * j : id;
+            v = take ? vals[j] : v;
+        }
+        float high = simd_max(v);
+        uint winner = simd_min(v == high ? id : 256u);
+        // Keep the sign of a zero from the chosen expert.
+        float value = simd_shuffle(v, ushort(winner & 31u));
+        if (lane == k) {
+            ids[route + k] = winner == 256 ? -1 : int(winner);
+            selected = value;
+        }
+        sum += value;
+#pragma unroll
+        for (uint j = 0; j < 8; j++) if (winner == lane + 32 * j) vals[j] = empty;
+    }
+    if (lane < p.K) weights[route + lane] = sum > 0 ? selected / sum : selected;
+}
+
 // One-row batches (generation). The kernels above give a row one thread, which
 // leaves all but one GPU thread idle and waits on every load in turn. These
 // give the row a threadgroup that loads in parallel into threadgroup memory,

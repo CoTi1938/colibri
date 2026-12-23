@@ -56,7 +56,7 @@ enum {
     K_ROUTER_DOT, K_ROUTER_SOFTMAX, K_ROUTER_SELECT, K_SILU_MUL, K_SHARED_GATE, K_SCALE_ROWS,
     K_EXPERT_GATE_UP, K_EXPERT_DOWN, K_EXPERT_SUM, K_KEEPALIVE, K_DOT_I8_MM,
     K_ATTN_QK, K_ATTN_SOFTMAX, K_ATTN_PV, K_EXPERT_GATE_UP_MM, K_EXPERT_DOWN_MM, K_DN_SCAN, K_ATTN_WEIGHTS,
-    K_RMSNORM_ROW, K_ROUTER_SOFTMAX_ROW, K_ROUTER_SELECT_ROW, K_SHARED_GATE_ROW,
+    K_RMSNORM_ROW, K_ROUTER_SOFTMAX_ROW, K_ROUTER_SELECT_ROW, K_SHARED_GATE_ROW, K_ROUTER_SELECT_SIMD,
     K_DN_DELTA_ROW, K_ATTN_GQA_QK, K_ATTN_GQA_SOFTMAX, K_ATTN_GQA_PV, K_ATTN_GQA_REDUCE,
     K_DOT_I8_VEC4,
     K_DOT_I8_R4_ROWS,
@@ -81,7 +81,7 @@ static const char *const q36_kernel_names[K_COUNT] = {
     "q36_keepalive", "q36_dot_i8_mm", "q36_attn_qk", "q36_attn_softmax", "q36_attn_pv",
     "q36_expert_gate_up_mm", "q36_expert_down_mm", "q36_dn_scan", "q36_attn_weights",
     "q36_rmsnorm_row", "q36_router_softmax_row", "q36_router_select_row",
-    "q36_shared_gate_row",
+    "q36_shared_gate_row", "q36_router_select_simd",
     "q36_dn_delta_row",
     "q36_attn_gqa_qk", "q36_attn_gqa_softmax", "q36_attn_gqa_pv", "q36_attn_gqa_reduce",
     "q36_dot_i8_vec4",
@@ -1474,10 +1474,22 @@ int q36_router_select(q36_tensor *ids, q36_tensor *weights, q36_tensor *prob, in
         q36_router_args a = {(uint32_t)rows, 0, (uint32_t)experts, (uint32_t)topk, (uint32_t)groups,
                              (uint32_t)topk_groups, 0};
         int row = rows <= Q36_ROW_ROWS && groups == 1;
-        id<MTLComputeCommandEncoder> e = q36_encoder(row ? K_ROUTER_SELECT_ROW : K_ROUTER_SELECT);
+        /* A SIMD group per row helps when one thread per row leaves the
+         * GPU underfilled. For larger batches the serial search catches up
+         * sooner with fewer experts. Keep the decode and grouped paths. */
+        int simd = groups == 1 && rows > Q36_ROW_ROWS && topk >= 4 && experts >= 32 &&
+                   rows <= (experts == 256 ? 2048 : 4 * experts);
+#ifdef Q36_BENCH_ROUTER
+        extern int q36_bench_serial_router;
+        if (q36_bench_serial_router) simd = 0;
+#endif
+        id<MTLComputeCommandEncoder> e = q36_encoder(simd ? K_ROUTER_SELECT_SIMD : row ? K_ROUTER_SELECT_ROW
+                                                                                     : K_ROUTER_SELECT);
         q36_bind(e, prob, 0); q36_bind(e, ids, 1); q36_bind(e, weights, 2);
         [e setBytes:&a length:sizeof(a) atIndex:3];
-        if (row) q36_rows(e, (uint64_t)rows); else q36_threads(e, (uint64_t)rows);
+        if (simd) q36_groups(e, (uint64_t)rows, 1);
+        else if (row) q36_rows(e, (uint64_t)rows);
+        else q36_threads(e, (uint64_t)rows);
     }
     return 1;
 }

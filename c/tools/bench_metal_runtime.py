@@ -2,9 +2,10 @@
 """Compare the working Metal runtime with a Git revision on one Mac.
 
 python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rounds 12
-Use --rows, --gguf, --experts or --decode to time products and compare
+Use --rows, --gguf, --experts, --decode, --router or --transfers to compare
 output bytes. Both builds use the current driver and headers, each with
-its own Metal source. Use --crossover without --base for adjacent decode
+its own Metal source. --router checks the baseline, then times both paths
+in the same process. Use --crossover without --base for adjacent decode
 timings on the same buffers. Results measure time per operation, not tokens/s.
 """
 import argparse
@@ -20,7 +21,7 @@ CASES = ("lookup", "copy", "add", "mixed")
 PROJECTIONS = ("f4-s1", "f4-s4", "f4-s8", "f4-s32", "f1-s32", "f7-s32", "f10-s32", "f11-s32", "f12-s32")
 
 
-def build(folder, label, revision, rows, crossover=False, transfers=False):
+def build(folder, label, revision, rows, crossover=False, transfers=False, router=False):
     root = folder / label
     (root / "metal").mkdir(parents=True)
     sources = ["qwen36_metal.m", "metal/chain.metal", "metal/qwen36.metal"]
@@ -30,12 +31,16 @@ def build(folder, label, revision, rows, crossover=False, transfers=False):
                 if revision else (C / path).read_bytes())
         (root / path).write_bytes(data)
     flags = ["-DQ36_BENCH_EXPERT_VECTORS"] if crossover else []
+    if router and not revision:
+        flags.append("-DQ36_BENCH_ROUTER")
     obj = root / "runtime.o"
     exe = root / "bench"
     subprocess.run(["clang", *flags, "-O2", "-std=gnu2x", "-fobjc-arc", "-I.", "-c",
                     root / "qwen36_metal.m", "-o", obj], cwd=C, check=True)
     driver = "tests/bench_metal_rows.c" if rows else "tests/bench_metal_runtime.c"
-    if transfers:
+    if router:
+        driver = "tests/bench_metal_router.c"
+    elif transfers:
         driver = "tests/bench_metal_transfers.c"
     subprocess.run(["clang", *flags, "-O3", "-std=gnu2x", "-I.", "-DCOLI_VULKAN", "-DCOLI_METAL",
                     driver, obj, *(root / path for path in extra), "-framework", "Metal",
@@ -76,7 +81,9 @@ def equal_outputs(files):
 def compare(exes, args):
     cases = CASES
     extra = []
-    if args.transfers:
+    if args.router:
+        cases = tuple(f"r{r}-e{e}" for e in (16, 32, 64, 128, 256) for r in (1, 8, 9, 32, 128, 512, 1024, 2048))
+    elif args.transfers:
         cases = tuple(f"kv{bits}-{n}" for bits in (32, 16) for n in (1, 8, 64, 256))
         cases += ("single-8192", "burst-128", "burst-4096", "single-262144")
     elif args.decode or args.crossover:
@@ -90,7 +97,7 @@ def compare(exes, args):
         extra = ["--gguf"]
     elif args.rows:
         cases = PROJECTIONS
-    matrix = bool(args.rows or args.transfers or extra)
+    matrix = bool(args.rows or args.transfers or args.router or extra)
     stages = ("gpu", "total") if matrix and not args.transfers else ("record", "total")
     files = [exe.with_suffix(".bin") for exe in exes]
 
@@ -98,7 +105,10 @@ def compare(exes, args):
     def worker(j):
         cmd = [exes[j], files[j], *extra] if matrix else [exes[j]]
         with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-            if not args.crossover:
+            if args.router:
+                if proc.stdout.readline().strip() != "ok":
+                    raise RuntimeError(f"router self-check failed in {proc.args}")
+            elif not args.crossover:
                 sample(proc, cases)
                 sample(proc, cases)
             yield proc
@@ -107,12 +117,20 @@ def compare(exes, args):
                 raise RuntimeError(f"failed to shut down {proc.args}")
 
     runs = [[], []]
-    if args.crossover:
-        print("Single process. A = generic, B = specialized GGUF expert vectors.")
-        with worker(0) as proc:
+    if args.crossover or args.router:
+        if args.router:
+            with worker(0):
+                pass  # The baseline writes its CPU-checked snapshot on startup.
+            print("Single process. A = original selection, B = adaptive selection.")
+        else:
+            print("Single process. A = generic, B = specialized GGUF expert vectors.")
+        with worker(1 if args.router else 0) as proc:
+            if args.router:
+                equal_outputs(files)
             runs = [[{} for _ in range(args.rounds)] for _ in range(2)]
             for index, case in enumerate(cases):
-                commands = "ABCDEFGH"[2 * index:2 * index + 2]
+                commands = ((f"{index} 0\n", f"{index} 1\n") if args.router
+                            else "ABCDEFGH"[2 * index:2 * index + 2])
                 for i in range(-4, args.rounds):
                     for j in (i % 2, 1 - i % 2):
                         record = sample(proc, (case,), commands[j])
@@ -159,6 +177,7 @@ def main():
     parser.add_argument("--rounds", default=12, type=int)
     mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--serial", action="store_true", help="keep a single Metal driver resident at a time")
+    mode.add_argument("--router", action="store_true", help="compare ungrouped expert selection with CPU and baseline")
     mode.add_argument("--transfers", action="store_true", help="compare KV copies and host writes")
     mode.add_argument("--crossover", action="store_true", help="alternate generic and specialized decode in one process")
     mode.add_argument("--decode", action="store_true", help="compare 1 to 8 expert slots for one token")
@@ -185,7 +204,7 @@ def main():
             exes = [build(folder, "candidate", None, True, crossover=True)]
         else:
             matrix = args.rows or args.gguf or args.experts or args.decode or args.transfers
-            exes = [build(folder, name, ref, matrix, transfers=args.transfers)
+            exes = [build(folder, name, ref, matrix, transfers=args.transfers, router=args.router)
                     for name, ref in (("base", rev), ("candidate", None))]
         if args.build_only:
             return
