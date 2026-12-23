@@ -1,0 +1,17 @@
+test_auto_size_prints_budget_when_expert_gb_unset (tests.test_cuda_env.CudaExpertBudgetTest.test_auto_size_prints_budget_when_expert_gb_unset)
+CUDA enabled, CUDA_EXPERT_GB unset → 'auto-sized' in stderr. ... ok
+test_explicit_expert_gb_zero_suppresses_auto_size_at_pin_time (tests.test_cuda_env.CudaExpertBudgetTest.test_explicit_expert_gb_zero_suppresses_auto_size_at_pin_time)
+CUDA_EXPERT_GB=0 → no auto-size message even at pin time. ... ok
+test_cuda_zero_suppresses_all_cuda_output (tests.test_cuda_env.CudaStartupTest.test_cuda_zero_suppresses_all_cuda_output)
+COLI_CUDA=0 must not emit any [CUDA] line to stderr. ... ok
+test_cuda_zero_with_gpu_env_fails_guard (tests.test_cuda_env.CudaStartupTest.test_cuda_zero_with_gpu_env_fails_guard)
+COLI_GPU with COLI_CUDA=0 exits non-zero (guard in colibri.c). ... ok
+test_cuda_unset_with_gpu_stays_on_cpu (tests.test_cuda_env.CudaStartupTest.test_cuda_unset_with_gpu_stays_on_cpu)
+A detected GPU does not opt the engine into CUDA by itself. ... ok
+test_cuda_expert_gb_zero_disables_auto_size (tests.test_cuda_env.CudaStartupTest.test_cuda_expert_gb_zero_disables_auto_size)
+Explicit CUDA_EXPERT_GB=0 — no auto-size message at startup. ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.004s
+
+OK

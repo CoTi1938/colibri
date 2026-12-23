@@ -1,0 +1,705 @@
+Step 13 on macOS arm64, Apple Clang 21
+9e07f16fa51670c7cb2ae7bac27bb73594e1a458
+Tree 8947b6701c26391abd10b480a222c031bd96acf3
+
+The C chain test uses a simulated CUDA backend. Device compiler invocations are syntax checks.
+make -n prints commands without running them. A zero exit also allows tests to report skips.
+
+== build ==
+make -s -j1 EXTRA_CFLAGS=-O1 tests/test_qwen38_cuda_chain tests/test_qwen36_tier_gguf
+Exit 0
+
+== test_qwen38_cuda_chain ==
+./tests/test_qwen38_cuda_chain
+Exit 0
+[dflash] unsupported Qwen4 target_hidden_reduction: unknown
+[dflash] next-layer mix requires a following target layer
+[dflash] the drafter's mixed rows failed: drafts off
+[chain] qwen38: a hybrid step's host shares on a thread of their own (COLI_CUDA_CHAIN_HOST_THREAD=0: the recording thread's)
+[chain] qwen38: the host's step refused layer 1's experts
+[chain] qwen38: the host's step refused layer 0's experts
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[chain] qwen38: the K/V mirrors' bits: 8 (the card holds the experts: 0.50 GiB left by the trunk, 0.00 GiB of experts, 0.00 GiB of mirrors in 8 bits at 64 positions; COLI_CUDA_KV_KBITS and COLI_CUDA_KV_VBITS set them)
+[place] auto: dev 0 holds 6.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.49 GB left for experts
+[qtier] dev 0: budget 0.49 GB for experts (~10783 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 13.0 MB of trunk (lmhead yes, 0 dnproj layers), 0.49 GB left for experts
+[qtier] dev 0: budget 0.49 GB for experts (~10644 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 19.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.48 GB left for experts
+[qtier] dev 0: budget 0.48 GB for experts (~10505 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 26.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.47 GB left for experts
+[qtier] dev 0: budget 0.47 GB for experts (~10366 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 32.6 MB of trunk (lmhead yes, 0 dnproj layers), 0.47 GB left for experts
+[qtier] dev 0: budget 0.47 GB for experts (~10227 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 39.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.46 GB left for experts
+[qtier] dev 0: budget 0.46 GB for experts (~10088 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 45.6 MB of trunk (lmhead yes, 0 dnproj layers), 0.46 GB left for experts
+[qtier] dev 0: budget 0.46 GB for experts (~9949 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 52.2 MB of trunk (lmhead yes, 0 dnproj layers), 0.45 GB left for experts
+[qtier] dev 0: budget 0.45 GB for experts (~9808 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.2 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.05 GB trunk + experts, budget 0.45 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 13.9% (hit=10 miss=62)
+Speed: 4451.86 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 81 frames (3546 ops, 0 matmuls), 0.0 ms waiting for the device, 1.1 ms of routed experts on the host, 0.8 MiB on the device; per decode step 0.00 ms waiting, 0.14 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 14 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 58.8 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9667 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+[chain] qwen38: a step of 1 rows at position 6 failed (the device lost to the chain, at line 8727); the CPU runs from here on
+[chain] qwen38: the device was lost; rebuilding the state of 6 positions on the CPU, which runs from here on
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 48 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 75.0 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.5% (hit=11 miss=85)
+Speed: 2361.97 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 2 forwards, 30 frames (4087 ops, 0 matmuls), 0.0 ms waiting for the device, 0.5 ms of routed experts on the host, 0.8 MiB on the device; per decode step 0.00 ms waiting, 0.20 ms of experts (2 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 2 decode steps after another, 11 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 58.9 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9666 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 13.9% (hit=10 miss=62)
+Speed: 2610.97 tok/s (0.0s for 8 tokens)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 65.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9524 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/11 drafts) | wiring b, Q38_MTP_FORCE=reject | fixed depth, by position: 1 0.0% (0/6) 2 0.0% (0/5) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.34 3:2.03, rho 0.43, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 128 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 88.9 % | swaps 0 (0 in place)
+Expert cache hit rate: 10.2% (hit=19 miss=168)
+Speed: 1718.95 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 121 frames (6409 ops, 0 matmuls), 0.0 ms waiting for the device, 3.2 ms of routed experts on the host, 0.9 MiB on the device; per decode step 0.00 ms waiting, 0.33 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 129 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 16 MTP head rows and 11 drafts' logits on the card
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 72.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.43 GB left for experts
+[qtier] dev 0: budget 0.43 GB for experts (~9383 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/11 drafts) | wiring b, Q38_MTP_FORCE=reject | fixed depth, by position: 1 0.0% (0/6) 2 0.0% (0/5) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.45 3:2.05, rho 0.51, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 128 | 0 tensors, 0.00 GB VRAM used (0.07 GB trunk + experts, budget 0.43 GB)
+[qtier] VRAM hit rate: 88.9 % | swaps 0 (0 in place)
+Expert cache hit rate: 10.2% (hit=19 miss=168)
+Speed: 1468.70 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 82 frames (7953 ops, 0 matmuls), 0.0 ms waiting for the device, 2.5 ms of routed experts on the host, 1.0 MiB on the device; per decode step 0.00 ms waiting, 0.31 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 259 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 78.8 MB of trunk (lmhead yes, 0 dnproj layers), 0.42 GB left for experts
+[qtier] dev 0: budget 0.42 GB for experts (~9240 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 100.0% (4/4 drafts) | wiring b, Q38_MTP_FORCE=accept | fixed depth, by position: 1 100.0% (2/2) 2 100.0% (2/2) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.50 3:2.07, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.08 GB trunk + experts, budget 0.42 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.2% (hit=10 miss=79)
+Speed: 3722.66 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 4 forwards, 60 frames (9112 ops, 0 matmuls), 0.0 ms waiting for the device, 1.4 ms of routed experts on the host, 1.1 MiB on the device; per decode step 0.00 ms waiting, 0.27 ms of experts (4 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 4 drafts from the draft list's lm_head rows on the card
+[chain] qwen38: 3 decode steps after another, 143 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 13 MTP head rows and 4 drafts' logits on the card
+[chain] qwen38: 3 greedy rows picked on the card, no logits down (COLI_CUDA_CHAIN_GREEDY_CARD=0: the logits)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 85.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.42 GB left for experts
+[qtier] dev 0: budget 0.42 GB for experts (~9098 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.8 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.01 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 100.0% (4/4 drafts) | wiring b, Q38_MTP_FORCE=accept | fixed depth, by position: 1 100.0% (2/2) 2 100.0% (2/2) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.54 3:2.12, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.01 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.08 GB trunk + experts, budget 0.42 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.2% (hit=10 miss=79)
+Speed: 3683.24 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 4 forwards, 120 frames (10270 ops, 0 matmuls), 0.0 ms waiting for the device, 1.4 ms of routed experts on the host, 1.2 MiB on the device; per decode step 0.00 ms waiting, 0.29 ms of experts (4 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 4 drafts from the draft list's lm_head rows on the card
+[chain] qwen38: 3 decode steps after another, 135 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 13 MTP head rows and 4 drafts' logits on the card
+[chain] qwen38: device memory for 1 rows refused; the per-matrix path
+[chain] qwen38: device memory for 1 rows refused; the per-matrix path
+[chain] qwen38: the K/V mirrors grow from 32 to 64 positions (3 of 3 layers from free memory, 0.00 GiB of the expert arena) in 0 ms; the host's rows go up again
+[chain] qwen38: the K/V mirrors at 64 positions did not fit: 64 positions (0 MiB) refused, 3 of 3 layers in free memory (0 MiB of a long prompt's buffers given back), 0 MiB from the end of the prompt staging (0 MiB left to it)
+[chain] qwen38: device memory for the K/V mirrors at 64 positions refused (0 MiB, 2048 MiB free); the per-matrix path
+[chain] qwen38: a decode step's pooled experts on the CPU: 10.00 ms a step of 1 with the CPU's, 11.00 over the bus
+[chain] qwen38: a decode step's pooled experts read by the device over the bus: 11.00 ms a step of 1 with the CPU's, 10.00 over the bus
+[chain] qwen38: a decode step's pooled experts on the CPU: 10.00 ms a step of 1 with the CPU's, 9.90 over the bus
+[chain] qwen38: a decode step's pooled experts read by the device over the bus: 10.00 ms a step of 1 with the CPU's, 9.00 over the bus
+  ok   PLE zero dot product passes half the value
+  ok   PLE small nonzero dots retain the signed floor
+  ok   chain PLE gate agrees at zero
+  ok   released RadixArk capture
+  ok   declared sum overrides layout
+  ok   other causal layout keeps sum
+  ok   declared mix independent of causal mask
+  ok   unsupported reduction refused
+  ok   last-layer mix refused before loading weights
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   legacy tap, first layer and multiplexed rows do not overwrite next-mix features
+  ok   feature capacity failure disables drafting
+  ok   rows another prompt's: not saved
+  ok   more rows than the cache holds: not saved
+  ok   rows [0, 3) saved, their bytes counted
+  ok   rows [0, 3) back at every layer and head, the rest untouched
+  ok   the drafter's place: 3 rows of the prompt, ready to draft at 3
+  ok   another drafter's shape: refused
+  ok   drafter off: neither
+  ok   default confidence uses the chosen token's raw logit
+  ok   selector confidence uses the adjusted winner at temperature two
+  ok   second position follows the selected predecessor
+  ok   equal scores keep the first candidate
+ a decode step's hybrid layers' host shares while the recording thread's launches wait for the stream
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   every expert on the card: no share, the thread not even started
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   two hybrid layers, the next layer's launches past the queue: the host's word comes
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   six hybrid layers in a row
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   the first layer hybrid, the layers after it all the card's
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   a share the host refuses: its word still comes, the device does not wait out its bound, the forward is lost
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   the first layer's share refused, the layers after it all the card's: the forward still hears of it
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   a frame lost after a hybrid wait: the device let go, the forward lost
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   a forward after a lost one: the thread's books start clean
+  ok   prompt chunk (n > Q38CC_DM_ROWS) uses the host-share thread
+       the device waited 0.250 s at most, gave up 2 time(s); the forward ok
+  ok   COLI_CUDA_CHAIN_HOST_THREAD=0, the share served once the next layer is recorded: the device waits out its bound (the stall)
+  ok   seven draft positions
+  ok   auto depth and wide counters
+  ok   native MTP keeps three positions
+  ok   gate includes sixth and seventh conditional rates
+ a prompt chunk's rows
+  ok   2048 rows a chunk unset: a 1628-token prompt's pooled experts over the bus once
+  ok   COLI_CUDA_CHAIN_ROWS=512 the rows before
+  ok   within 1..8192
+ the chain on the fake card
+  ok   ordinary forward fills both mixed feature taps
+  ok   two-lane forward matches ordinary feature rows
+  ok   layer-major forward matches ordinary feature rows
+ a picture's 3D positions on the chain
+  logits against the CPU's: the chain 0.000948 with the picture's positions, 0.000478 without; the positions move them 0.0142
+  ok   the forwards with and without a picture's positions ran on the chain's frames
+  ok   with a picture's positions the chain is as near the CPU as without them
+  ok   the picture's positions move the logits well past the chain's distance from the CPU
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   engine with every layer on the chain stays within the oracle's limits
+  ok   the forwards ran through the chain's frames
+ a frame that fails mid-run
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998309 max_abs=0.000794828 (limit 0.01) PASS
+  ok   the state rebuilt on the CPU, the run within the oracle's limits
+  ok   the fault fired
+ the same without the chain
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998231 max_abs=0.000790715 (limit 0.01) PASS
+  ok   the per-matrix run stays within the oracle's limits
+  ok   no frame reached the card
+ MTP draft rejection with the chain on the fake card
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   rejected MTP drafts roll back and remain within the oracle's limits
+  ok   rejected MTP verification ran through chain frames
+  ok   MTP verification wrote DeltaNet chain snapshots
+  ok   the MTP head's layer ran on the card
+ the MTP head on the CPU beside the chain (Q38_MTP_CHAIN=0)
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   the head on the CPU, the drafts within the oracle's limits
+ a greedy run's verify rows picked on the card
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   the drafts the card picked stand, within the oracle's limits
+  ok   a verify's rows picked on the card, no logits down
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   COLI_CUDA_CHAIN_GREEDY_CARD=0: the logits down, the same tokens
+ a refusal of the card's memory gives the K/V mirrors back
+  ok   the second layer's mirrors refused: the per-matrix path
+  ok   the first layer's mirrors and the second's half given back
+  ok   the scratch refused: every mirror given back
+  ok   the chain stays off: a later forward takes nothing from the card
+  ok   a refused growth leaves no mirror on the card
+ the promotions' brake
+  ok   unset: the default threshold
+  ok   the threshold clamped to 0-100
+  ok   no routes yet: no brake
+  ok   90 % of the routes on the card: the frame promotes nothing
+  ok   the window at 80 %: promotions again
+  ok   a prompt chunk weighs its rows: 97.6 % over the window
+  ok   the braked frames counted
+  ok   just under the threshold: no brake
+  ok   a frame of misses holds the window while it is in it
+  ok   past the window it is forgotten
+  ok   COLI_CUDA_CHAIN_PROMOTE_HITS=0: never
+ a prompt chunk's pooled slots on the CPU, by expert
+  ok   unset: a prompt of up to Q38CC_PC_ROWS rows computes its pooled experts on the CPU
+  ok   the grouped kernel ran over every expert
+  ok   an expert of up to four rows: each slot the decode step's bits
+       the nine-row expert against the decode step's kernel: 0.00e+00 of the row's norm
+  ok   an expert of more rows: the unpack's arithmetic, within 1e-3 of the row's norm
+  ok   the grouped kernel ran over every expert
+  ok   an expert of up to four rows: each slot the decode step's bits
+       the nine-row expert against the decode step's kernel: 0.00e+00 of the row's norm
+  ok   an expert of more rows: the unpack's arithmetic, within 1e-3 of the row's norm
+ a decode step's pooled slots on the server's threads
+  ok   the server: one thread up
+  ok   each job's rows: q38cc_dm_serve's bits, decode and verify rows
+  ok   a verify's slots of one expert went through its matrices together
+  ok   the forward closed, its jobs and slots in the books
+  ok   a failed frame: the jobs skipped, the host's word past them
+  ok   and the next forward served
+  ok   a job without a pooled slot the device went on from: no rows, no word
+  ok   one with pooled slots: served, its word written
+  ok   the server: four threads up
+  ok   each job's rows: q38cc_dm_serve's bits, decode and verify rows
+  ok   a verify's slots of one expert went through its matrices together
+  ok   the forward closed, its jobs and slots in the books
+  ok   a failed frame: the jobs skipped, the host's word past them
+  ok   and the next forward served
+  ok   a job without a pooled slot the device went on from: no rows, no word
+  ok   one with pooled slots: served, its word written
+ the int4-g64 sidecar's pool: its records' slots on the CPU's pairs and on the server
+       the pairs against the dequantized reference: 1.55e-07 of the row's norm
+  ok   the int4 pool's pairs: the records' gate, up and down at i4_off, within 1e-5 of f64
+  ok   the server: four threads up for the int4 pool
+  ok   each int4 job's rows: the CPU's pairs' bits, decode and verify rows
+  ok   the int4 forward closed, its jobs in the books
+ a decode step's pooled experts: the CPU's or the bus's, measured (q38cc_pd_*)
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the CPU faster: the CPU's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus faster: the bus's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus 1 % faster: still the CPU's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus 10 % faster: the bus's
+  ok   the decided path until the next round, which measures again
+  ok   a prompt's rows: not measured, the CPU's
+  ok   COLI_CUDA_CHAIN_POOL_READ=0: not measured
+ the MTP head's experts in Q2_0 for the card (q38cc_q2_0_block)
+  ok   random blocks within the grid's error
+  ok   a block of zeros decodes to zeros
+  ok   a flat block, positive or negative, decodes to itself
+ a prompt chunk's staging: the layers it runs in the frame
+  ok   the framed layers' pooled experts have their copies
+  ok   a layer that can miss: no places, no copies
+  ok   its entries in the chunk's table the same as the decode's
+the chain's reserve as a plan (Qwen4-35B-A3B's geometry, no card)
+  ok   the defaults at 32768 positions ask 3.675 GiB: the state once, the MTP head's 3 copies, a group's f16 copies, the DeltaNet prep's scratch
+  ok   a DFlash drafter asks every copy, 67 MiB each more than the head's 3
+  ok   a prompt row is 0.71 MiB of the reserve
+  ok   the head off the card asks for less
+  ok   a shorter segment asks for less
+  486 plans, 194 rooms with none, 194 of them a plan with the staging or the mirrors' start lowered
+  ok   the table has rooms that fit a plan and rooms that fit none
+  ok   where none fits, the staging or the mirrors' first capacity lowered, within the room
+  ok   a plan's reserve is within the room, and is the reserve of that plan
+  ok   less room never gives an earlier step
+  ok   room for what was asked leaves the plan as it is
+  ok   the rows first, then the segment, the head last
+  ok   the positions, the staging and what the user set are kept
+  ok   32768 positions: the room of 1024 rows is short of the defaults'
+  ok   32768 positions on the 8 GB card: 1024 rows, the segment and the head kept
+  ok   65536 positions: the room of a 4096-row segment is short of 8192's
+  ok   65536 positions on the 8 GB card: 256 rows and 4096 a segment, the head kept
+  ok   a byte short of 256 rows and a 256-row segment: the head off, and the largest rows and segment that fit without it
+  ok   COLI_CUDA_CHAIN_ROWS set: its rows or no plan
+  ok   65536 positions into 1 GiB, the staging and the mirrors' start kept: no plan
+  ok   65536 positions into 1 GiB: the mirrors start lower, 256 rows, the head off
+OK test_qwen38_cuda_chain: Qwen3.8's chain on the card gives the oracle's tokens
+
+== test_qwen36_tier_gguf ==
+./tests/test_qwen36_tier_gguf
+Exit 0
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~22469 experts)
+[qtier] the GGUF experts' arena was refused: a device allocation an expert matrix (0.08 MB an expert)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.08 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] dev 0: the GGUF experts' arena, 12 slots of 0.06 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] the GGUF experts' arena was refused: a device allocation an expert matrix (0.08 MB an expert)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.08 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] dev 0: the GGUF experts' arena, 12 slots of 0.06 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~27433 experts)
+[qtier] dev 0: the GGUF experts' arena, 0.00 GB in slots of their layers' sizes (2 sizes, 0.05 to 0.06 MB; the largest layer's for every expert would hold 8% fewer)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~27433 experts)
+[qtier] dev 0: the GGUF experts' arena, 0.00 GB in slots of their layers' sizes (2 sizes, 0.05 to 0.06 MB; the largest layer's for every expert would hold 8% fewer)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+the arena:
+a device allocation a matrix:
+the chain takes the arena:
+exact slots:
+qwen36 tier gguf: ok
+
+== unittest ==
+python3.12 -B -m unittest -v tests.test_q38_promote_partial_source
+Exit 0
+test_a_pool_with_every_left_expert_keeps_the_cards_set (tests.test_q38_promote_partial_source.PartialPromotions.test_a_pool_with_every_left_expert_keeps_the_cards_set) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
+
+== check-env ==
+python3 -B tools/check_env_registry.py
+Exit 0
+check-env: 1356 variables, registry matches the sources; 115 still to describe (tools/env_undocumented.txt)
+
+== qwen38 ==
+make -s -n TRIPLET=x86_64-unknown-linux-gnu CUDA=1 CUDA_ARCH=portable NVCC=no-nvcc-installed qwen38 cuda-dll hip-dll tests/test_qwen38_cuda_chain
+Exit 0
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c qwen36_tier.c -o qwen36_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -DCOLI_Q38_LT -c backend_cuda.cu -o backend_cuda.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cuda_chain.cu -o cuda_chain.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cu_xb.cu -o cu_xb.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c cu_tier.c -o cu_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -gencode arch=compute_120a,code=sm_120a  -DCOLI_FP4_SM120A -c cuda_fp4.cu -o cuda_fp4.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA   qwen38.c qwen36_tier.o backend_cuda.o cuda_chain.o cu_xb.o cu_tier.o cuda_fp4.o    -o qwen38 -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }
+command -v cl >/dev/null 2>&1 || { echo "cl.exe (MSVC) not in PATH — run vcvars64.bat first" >&2; exit 1; }
+# The banner is localized ("for x64" / "per x64" / "pour x64"): match the arch token only (#1531).
+cl 2>&1 | grep -qE "x64|AMD64" || { echo "cl.exe is the 32-bit (x86) compiler: nvcc then fails inside cuda_fp16.hpp with 'asm operand type size(8)'. Open 'x64 Native Tools Command Prompt for VS 2022' (or run vcvars64.bat), not the generic Developer Command Prompt (#1405)" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -shared -DCOLI_CUDA_BUILDING_DLL \
+		-L"/usr/local/cuda/lib/x64" -lcudart \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_cuda.dll
+test -x "/opt/rocm/bin/hipcc" || command -v "/opt/rocm/bin/hipcc" >/dev/null 2>&1 || { echo "hipcc not found at \"/opt/rocm/bin/hipcc\": set HIP_SDK_ROOT=<path>, HIP_BIN_DIR=<path> or HIPCC=<path>" >&2; exit 1; }
+test -d "" || { echo "HIP include dir not found: \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+test -f "/hip/hip_runtime.h" || { echo "hip/hip_runtime.h missing under \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+case "-O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE" in *COLI_HIP_NO_WMMA*) ;; *) test -f "/rocwmma/rocwmma.hpp" || { echo "rocwmma/rocwmma.hpp missing under \"\": install the rocWMMA component, or set HIP_INCLUDE_DIR=<path>" >&2; exit 1; } ;; esac
+test -d "" || { echo "HIP lib dir not found: \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -f "/amdhip64.lib" || { echo "amdhip64.lib missing under \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -d "" || { echo "device bitcode dir not found: \"\" — set HIP_DEVICE_LIB_PATH=<path>" >&2; exit 1; }
+"/opt/rocm/bin/hipcc" -O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE -shared -DCOLI_CUDA_BUILDING_DLL \
+		--hip-path="" \
+		-I"" \
+		--rocm-device-lib-path="" \
+		-L"" -lamdhip64 \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_hip.dll
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -DCOLI_CUDA tests/test_qwen38_cuda_chain.c  -o tests/test_qwen38_cuda_chain -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+
+== cpu ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 qwen38.c
+Exit 0
+
+== cuda-client ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA qwen38.c
+Exit 0
+
+== fake ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA tests/test_qwen38_cuda_chain.c
+Exit 0
+
+== tier ==
+clang -fsyntax-only -DCOLI_CUDA qwen36_tier.c
+Exit 0

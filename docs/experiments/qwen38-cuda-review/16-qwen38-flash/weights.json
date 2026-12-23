@@ -1,0 +1,182 @@
+{
+  "repository": "unsloth/Qwen3.8-Flash-Next-GGUF",
+  "revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+  "formats": {
+    "IQ1_M": {
+      "model": "IQ1_M",
+      "total": 68007094938,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf": {
+          "bytes": 10946618,
+          "sha256": "b0d883bb9464021f31074145af74bfc2aa2d4bf0cf506f26f6f5107f4ca6ce17"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ1_M-00002-of-00003.gguf": {
+          "bytes": 39196009888,
+          "sha256": "bddcd79634ccddbb2e0951345c73c6ae8bd7b12594f55a2a529474701757391e"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ1_M-00003-of-00003.gguf": {
+          "bytes": 28800138432,
+          "sha256": "05716382c280d999b81afff92b2d527fadbfd926ac225ffdc273f2d1d13331c6"
+        }
+      }
+    },
+    "IQ1_S": {
+      "model": "IQ1_S",
+      "total": 66379180698,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf": {
+          "bytes": 10946618,
+          "sha256": "df6ba2c00267aa4853231fdb203ba76b67b7eadcfb372df65842760b9efa1a8d"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf": {
+          "bytes": 37568095648,
+          "sha256": "7101e65fb6084e65c9e2c678291d8b6b62dfcce89c422958633cf5585a68cbb6"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf": {
+          "bytes": 28800138432,
+          "sha256": "05716382c280d999b81afff92b2d527fadbfd926ac225ffdc273f2d1d13331c6"
+        }
+      }
+    },
+    "IQ2_XS": {
+      "model": "IQ2_XS",
+      "total": 75832093338,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-IQ2_XS-00001-of-00003.gguf": {
+          "bytes": 10946618,
+          "sha256": "91e8dc8f1428ce25d48fd1f711e4bf1f42215c5bac0f32eeb5608e6ec7ae91e9"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ2_XS-00002-of-00003.gguf": {
+          "bytes": 47021008288,
+          "sha256": "11a67c82f54a9edf683d6b708062de78d803921a18a6cb2bf1dd55949b4ef9bd"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ2_XS-00003-of-00003.gguf": {
+          "bytes": 28800138432,
+          "sha256": "05716382c280d999b81afff92b2d527fadbfd926ac225ffdc273f2d1d13331c6"
+        }
+      }
+    },
+    "IQ3_XXS": {
+      "model": "IQ3_XXS",
+      "total": 83626438426,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-IQ3_XXS-00001-of-00004.gguf": {
+          "bytes": 10946618,
+          "sha256": "9d5644b371ffac921427c8021cc7242dab8e3ba37d7b48d1e79fe3770fbf9915"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ3_XXS-00002-of-00004.gguf": {
+          "bytes": 49946027488,
+          "sha256": "aacaff3bdb9032c2c3be428167930809735f65d3cfb204eba07d85e421e7ddf4"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ3_XXS-00003-of-00004.gguf": {
+          "bytes": 4869325888,
+          "sha256": "ef8f14e790ab471b363f146d5e8664eefbaf03e5776f317a1fb96a2bc7707b07"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ3_XXS-00004-of-00004.gguf": {
+          "bytes": 28800138432,
+          "sha256": "5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36"
+        }
+      }
+    },
+    "IQ4_XS": {
+      "model": "IQ4_XS",
+      "total": 93672359738,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf": {
+          "bytes": 10946618,
+          "sha256": "93ff23a08e5cd7501f24fa16f5b415d5807d0175e04edd3ed6a7a41b601a4eef"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf": {
+          "bytes": 49604491008,
+          "sha256": "13d5dc8b93d039e4cfade5a9af7037f10c97f7ec4e53f75bd2e9ae34aae54aeb"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf": {
+          "bytes": 15256783680,
+          "sha256": "f6b9b5934908a2043732269dd740155d0f921d0763a1dcdd3452246311651f87"
+        },
+        "Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf": {
+          "bytes": 28800138432,
+          "sha256": "5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36"
+        }
+      }
+    },
+    "Q2_0": {
+      "model": "Q2_0",
+      "total": 70549891738,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-Q2_0-00001-of-00003.gguf": {
+          "bytes": 10946618,
+          "sha256": "38803c4e8d13077165aa9854502b3d4e7fef750e72a21d27a38ee42089f96ad6"
+        },
+        "Qwen3.8-Flash-Next-UD-Q2_0-00002-of-00003.gguf": {
+          "bytes": 41738806688,
+          "sha256": "57af20207d5f18fa72fba503806d98d65f58ba3982fe55c89c6ed6e691471acc"
+        },
+        "Qwen3.8-Flash-Next-UD-Q2_0-00003-of-00003.gguf": {
+          "bytes": 28800138432,
+          "sha256": "05716382c280d999b81afff92b2d527fadbfd926ac225ffdc273f2d1d13331c6"
+        }
+      }
+    },
+    "Q2_K_XL": {
+      "model": "Q2_K_XL",
+      "total": 79580752666,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-Q2_K_XL-00001-of-00004.gguf": {
+          "bytes": 10946618,
+          "sha256": "297e174dc185f2bf3ab1856461059cb8a05aa741bc27edf42461cde87e5420af"
+        },
+        "Qwen3.8-Flash-Next-UD-Q2_K_XL-00002-of-00004.gguf": {
+          "bytes": 49732486272,
+          "sha256": "a4782511810bb61bd6b3236607a0aad05b1bfa04b90356defd202bb17e7db16d"
+        },
+        "Qwen3.8-Flash-Next-UD-Q2_K_XL-00003-of-00004.gguf": {
+          "bytes": 1037181344,
+          "sha256": "4dffc4a1cea7ad484f2d5c711b747840e459b040b636cc8ddaa524d01e60662e"
+        },
+        "Qwen3.8-Flash-Next-UD-Q2_K_XL-00004-of-00004.gguf": {
+          "bytes": 28800138432,
+          "sha256": "5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36"
+        }
+      }
+    },
+    "Q3_K_XL": {
+      "model": "Q3_K_XL",
+      "total": 89464948506,
+      "architecture": "qwen4exp",
+      "commit": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+      "shards": {
+        "Qwen3.8-Flash-Next-UD-Q3_K_XL-00001-of-00004.gguf": {
+          "bytes": 10946618,
+          "sha256": "7666000ba91eb5527f8e12e0414de36766dc82a082876337f7827c2caa859143"
+        },
+        "Qwen3.8-Flash-Next-UD-Q3_K_XL-00002-of-00004.gguf": {
+          "bytes": 49742117248,
+          "sha256": "e954cb3044ae087a003ce8cc1631c9d40fe15ae64a8befcf4aa06457848c647c"
+        },
+        "Qwen3.8-Flash-Next-UD-Q3_K_XL-00003-of-00004.gguf": {
+          "bytes": 10911746208,
+          "sha256": "fcce26b1e5e6e54559a7e7c2f8d6e37067ec695ff1f14bce662810bde78abe1f"
+        },
+        "Qwen3.8-Flash-Next-UD-Q3_K_XL-00004-of-00004.gguf": {
+          "bytes": 28800138432,
+          "sha256": "5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36"
+        }
+      }
+    }
+  }
+}

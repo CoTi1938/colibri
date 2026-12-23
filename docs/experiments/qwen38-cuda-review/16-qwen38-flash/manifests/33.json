@@ -1,0 +1,125 @@
+{
+  "format": "observational-ABBA-v1",
+  "validator_compatible": false,
+  "reason": "Two slots per arm. The upstream performance gate requires at least three completed samples per arm. Outputs and completeness also vary by workload.",
+  "number": 33,
+  "workload": "2K",
+  "model": "Q2_0",
+  "model_revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+  "first_shard": "Qwen3.8-Flash-Next-UD-Q2_0-00001-of-00003.gguf",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "sm": "12.0",
+    "vram_MiB": 97887,
+    "driver": "595.112.07",
+    "cuda": "13.0.88",
+    "gcc": "14.3.0",
+    "os": "Linux x86_64",
+    "host_ram_GiB": 176,
+    "cpu_threads": 8,
+    "storage": "ext4 on loop backed by tmpfs",
+    "memory": "cgroup v2 with swap off and a separate VRAM allocation"
+  },
+  "order": [
+    "ABBA"
+  ],
+  "roles": {
+    "A": "Flash",
+    "B": "dev"
+  },
+  "warmup": [
+    64,
+    16
+  ],
+  "batch": "m13-4",
+  "request_order": [
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "context_limit": 262144,
+  "input_tokens": 1920,
+  "prompt_hash": "0be24d25d302add327b2d3af806eadffde67fc1e19775ce3b7b15c05fa9f1075",
+  "vram_GB": 12,
+  "ram_GB": 96,
+  "kv_bits": 16,
+  "complete": true,
+  "dev_outcome": "complete",
+  "same_output": false,
+  "same_request_path": true,
+  "same_reuse": true,
+  "arms": {
+    "A": {
+      "build": {
+        "revision": "bede70c7ba853a70f51dcc92545be4f403eb4de5",
+        "tree": "f9fcdb6742ae970d1b02389324976eeb0bc8dc57",
+        "patch": "c8b274b15e9f05cabdc3a090fed139d567e143f1ec3b9eb87d6b18e1d1a7aa15",
+        "exe": "bench/src-flash/c/qwen38",
+        "sha256": "788674b9274251dd085b5554c3b044b09c072f9f2d1aa79dde294e53b9cefc10",
+        "source": "b5d69a396a7e031f6e9f52b60d0f0d8f29f84b6ad51962025568a84b18e39b1e",
+        "files": 2802,
+        "log": "49af9ff9817a3d39b807390dd729cc58c452256debdb3aaa63eef01615ec35d0",
+        "build": [
+          "make",
+          "-j5",
+          "CUDA=1",
+          "CUDA_ARCH=native",
+          "CUDA_Q38_LT=1",
+          "CC=gcc-14",
+          "qwen38"
+        ]
+      },
+      "command": "env COLI_CUDA=1 COLI_CUDA_KV_Q4=0 COLI_CUDA_VRAM_CAP_GB=12 COLI_GPU=0 COLI_GPUS=0 COLI_HITS_LIVE=0 COLI_KV_PREFIX=0 COLI_LOOKUP=0 COLI_PREFIX_STORE=0 COLI_SPEC_GATE=0 COLI_TIMERS=0 COLI_VULKAN=0 CUDA_MODULE_LOADING=EAGER KV_SLOTS=1 OMP_NUM_THREADS=8 Q38_DIRECT=0 Q38_MAXT=262144 Q38_MTP=0 Q38_PREFIX_DISK=0 Q38_PREFIX_LOG=2 RAM_GB=96.000 SEED=1 SERVE=1 USAGE_SAVE=0 SNAP=\"$SNAP\" COLI_USAGE=\"$RUN/history\" COLI_USAGE_START=\"$RUN/cold\" \"$FLASH_BIN\" 512 8",
+      "metrics": {
+        "ttft": 669.628906,
+        "decode": 123.446757,
+        "total": 1698.416915,
+        "ram_free": 28.592779,
+        "vram_free": 0.438567,
+        "prefill": 2868.783467,
+        "prefill_engine": 2878.199734,
+        "engine_rate": 123.447
+      }
+    },
+    "B": {
+      "build": {
+        "revision": "f041a45c30eb1e604d663dd8e9c6be352008e2eb",
+        "tree": "054e47e730bf86875ea871b4026654a2d92b3e62",
+        "patch": null,
+        "exe": "bench/src-dev/c/qwen38",
+        "sha256": "6eb3ee90506761f56a6a476239e35479bbe48ef960875c7c4543332b195f03fe",
+        "source": "e682e4067cf38e5e596b67c0f372a112e99681927ad3f6ced7ac3b772e968e1c",
+        "files": 2772,
+        "log": "a84e2dac2e079ad6f1877e818d7496a43edd1c2a9eabf92804333e85098ee404",
+        "build": [
+          "make",
+          "-j5",
+          "CUDA=1",
+          "CUDA_ARCH=native",
+          "CC=gcc-14",
+          "qwen38"
+        ]
+      },
+      "command": "env COLI_CUDA=1 COLI_CUDA_KV_Q4=0 COLI_GPU=0 COLI_GPUS=0 COLI_HITS_LIVE=0 COLI_KV_PREFIX=0 COLI_LOOKUP=0 COLI_PREFIX_STORE=0 COLI_SPEC_GATE=0 COLI_TIMERS=0 COLI_VULKAN=0 CUDA_MODULE_LOADING=EAGER KV_SLOTS=1 OMP_NUM_THREADS=8 Q38_DIRECT=0 Q38_MAXT=262144 Q38_MTP=0 Q38_PREFIX_DISK=0 Q38_PREFIX_LOG=2 SEED=1 SERVE=1 USAGE_SAVE=0 SNAP=\"$SNAP\" COLI_USAGE=\"$RUN/history\" COLI_USAGE_START=\"$RUN/cold\" \"$DEV_BIN\" 512 8",
+      "metrics": {
+        "ttft": 3089.152374,
+        "decode": 69.784265,
+        "total": 4909.049479,
+        "ram_free": 24.004784,
+        "vram_free": 0.690225,
+        "prefill": 621.545901,
+        "prefill_engine": null,
+        "engine_rate": 69.7835
+      }
+    }
+  },
+  "evidence": {
+    "path": "samples/33.json",
+    "sha256": "eb4edc1b77b73312208994e797435fab843a8b8edbd2c683db442dbdf4ef6769"
+  }
+}

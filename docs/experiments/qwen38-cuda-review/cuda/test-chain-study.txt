@@ -1,0 +1,1280 @@
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_chain.cu -o cuda_chain_test
+already built and verified: cuda_chain_test 298a68b5ba4b2fa72b9d985cbbd387a250c06fca806a595f57639b847d739de9
+./cuda_chain_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  ok   the backend exports the chain's table
+  ok   a context on device 0
+  ok   ready, not lost
+  ok   the chain's and the backend's kernels loaded before their first launch
+  ok   the owner can release and reacquire idle prefill storage
+  ok   the Flash schedule is available
+  ok   DeltaNet general and Flash defaults, 16 rows, bit for bit
+  ok   DeltaNet general and Flash defaults, 17 rows, bit for bit
+  ok   DeltaNet general and Flash defaults, 64 rows, bit for bit
+  ok   DeltaNet general and Flash defaults, 129 rows, bit for bit
+  ok   prompt QSA keeps stable top-k ties, partial groups and the overflowing-list fallback
+  ok   a short prompt QSA tail respects the selection offset and both guards
+  ok   the current DeltaNet tap rounds before the history products
+  ok   the current PLE tap rounds before the history products
+  ok   single-row DeltaNet preserves the general path's state and normalized output bits
+  ok   the narrow DeltaNet scan matches the guarded scan and snapshot bit for bit
+  ok   the narrow DeltaNet scan matches the guarded scan and snapshot bit for bit
+  ok   only listed mapped KV rows reach the matching device offsets in both heads
+  ok   mapped KV keeps exact order across collisions, layer changes and invalidation
+  ok   mapped dense KV uses replayed positions and shares exact rows with selection
+  ok   upload the sparse attention cache
+  ok   upload the sparse attention cache
+  ok   paired gathers preserve all attention bits across masked, dense and partial tiles
+  ok   complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+  ok   complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+  ok   complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+  ok   partial HC projection keeps all original split sums and row bounds
+  ok   partial Q6_K projection preserves the full plan and row bounds
+  ok   upload DeltaNet Z weights
+  ok   parallel DeltaNet Z, recurrent state and Y bit for bit
+  ok   upload DeltaNet Z weights
+  ok   parallel DeltaNet Z, recurrent state and Y bit for bit
+  ok   DeltaNet prompt, ring, state, snapshots and Y bit for bit
+  ok   DeltaNet prompt, ring, state, snapshots and Y bit for bit
+  ok   DeltaNet prompt, ring, state, snapshots and Y bit for bit
+buffers and frames
+  ok   DEV, UP and DOWN buffers
+  ok   a frame left in flight: UP -> DEV
+  ok   the next frame ordered after it: DEV -> DOWN
+  ok   the bytes went round
+  ok   regions copied and a range zeroed
+  ok   as the references say
+  ok   reserve grows, never shrinks
+  ok   exchange separate mapped spans with the device, preserving the gaps
+  ok   overlap, out-of-bounds and misalignment reject the entire batch before any write
+  ok   a second exchange restores both buffers exactly
+  ok   large device regions preserve all bytes and gaps across batches
+  ok   1 MiB + 4000 bytes by the engine, 777 floats unaligned and 1 MiB by the kernel
+  ok   scattered regions out of mapped memory
+  ok   2 regions on a grid (decode KV): one kernel
+  ok   4 regions on a grid (verify KV): one kernel
+  ok   400 regions on a grid: one kernel
+  ok   400 regions off the grid: a copy each
+  ok   host_up: 1501 copies on the copy stream, the last ticket landed, an early one too
+  ok   host_up: the bytes where they were sent
+  ok   host_up_n: 96 copies in one call, their one ticket landed
+  ok   host_up_n: each piece where it was sent, after the frame's zero
+  ok   host_up_n: no copies, or none to, refused
+matmul
+  ok   an int8 tensor resident
+  ok   y = x @ W^T at offsets, three rows
+  ok   equals the CPU GEMV
+  ok   and one row
+  ok   three rows at once are bit for bit the three one-row calls
+  ok   few outputs of long int8 rows, four rows: the CPU's dot
+  ok   and each row the bits of its one-row call
+  ok   int8 rows of a width the warp GEMV leaves to the block kernel
+  ok   seventy rows of int8 rows (a prompt chunk)
+  ok   seventy rows of int4 rows
+  ok   seventy rows of int4 with a scale per 64
+  ok   an f32 tensor resident
+  ok   f32 rows: the CPU's dot
+  ok   f32 rows, a prompt chunk's 70 (the tiled GEMM)
+  ok   f32 rows, 4 outputs of 10240 (the GEMV for few outputs)
+  ok   and each of its three rows the one-row call's bits
+  ok   f32 rows, 4 outputs of 10240, a prompt chunk's 100 rows: each the one-row call's bits
+  ok   BF16 rows, a verify's 5 rows: the CPU's dot
+  ok   and each of its rows the one-row call's bits
+  ok   BF16 rows, a prompt chunk's 70 (the f16 tiles)
+  ok   f32 rows, 4 outputs of 10240: quant_matmul's bits
+  ok   f32 rows, 256 outputs of 2048: quant_matmul's bits
+  ok   f32 rows, 1 outputs of 2048: quant_matmul's bits
+norm
+  ok   zero-centred rows
+  ok   heads at a stride, plain weight, in place
+  ok   L2, no weight, post scale
+addnorm
+  ok   D 64, the branch as it is: x and its norm bit for bit
+  ok   D 64, the branch normalised: x and its norm bit for bit
+  ok   D 2048, the branch as it is: x and its norm bit for bit
+  ok   D 2048, the branch normalised: x and its norm bit for bit
+  ok   D 2560, the branch as it is: x and its norm bit for bit
+  ok   D 2560, the branch normalised: x and its norm bit for bit
+rope
+  ok   rotate-half from the host's table
+float16 KV rows
+  ok   ew's float16 rounding: the bits of kv16.h's
+  ok   rope_f16: K rotated and rounded, V rounded, the bits of rope and two ew
+  ok   rope_f16: a segment narrower than the rotation refused
+attn
+  ok   causal GQA with the gate, five rows after 140
+  ok   a selection list, one row causal, no gate
+  ok   40 rows with selection lists, a block per kv head, against the reference
+  ok   each row the bits of that row alone (a block per query head, COLI_CUDA_ATTN_DEC_SEL=0)
+  ok   a verify's rows with selection lists in blocks of positions, against the reference
+  ok   grouped QSA decode from a float16 cache with register queries preserves every FP32 bit
+  ok   Flash replay reads the live position and matches eager attention across the 32-block bucket
+  ok   41 rows with ascending selection lists on the tensor cores, against the reference (|d| 7.7e-05)
+  ok   the same rows from float16 caches, against the reference (|d| 7.7e-05)
+  ok   general attention keeps the scan order for selected keys
+  ok   Flash attention keeps the scan order for selected keys
+  ok   the same rows over 4-bit keys and 4-bit values' codes: their float16 copies' bits
+  ok   the same rows over 8-bit keys and 4-bit values' codes: their float16 copies' bits
+  ok   the same rows over 8-bit keys and 8-bit values' codes: their float16 copies' bits
+  ok   41 rows with selection lists at 8 query heads a kv head, the union packed, against the reference (|d| 7.3e-05)
+  ok     and from a float16 cache of the same values, the float32 cache's bits
+  ok   41 rows with selection lists at 8 query heads a kv head, the union packed (a block past its room walks the aligned keys), against the reference (|d| 7.9e-05)
+  ok     and from a float16 cache of the same values, the float32 cache's bits
+  ok   H 16/2 hd 256: 3 rows after 2500 positions, in blocks
+  ok   and each of the 3 rows a one-row step's bits
+  ok   H 4/2 hd 32: 1 rows after 140 positions, in blocks
+  ok   H 8/8 hd 128: 4 rows after 700 positions, in blocks
+  ok   and each of the 4 rows a one-row step's bits
+  ok   H 16/2 hd 256: 6 rows after 700 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 16/2 hd 128: 6 rows after 125 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 16/2 hd 128: 6 rows after 4093 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 24/4 hd 256: 1 rows after 3000 positions, in blocks
+  ok   H 24/4 hd 256: 4 rows after 700 positions, in blocks
+  ok   and each of the 4 rows a one-row step's bits
+  ok   H 48/4 hd 256: 3 rows after 1500 positions, in blocks
+  ok   and each of the 3 rows a one-row step's bits
+  ok   prompt rows: H 4 KV 2 hd 64, 40 rows after 0, the gate
+  prompt rows: H 4 KV 2 hd 64, 40 rows after 0, the gate: max |diff| 1.52e-04
+  ok   prompt rows: H 16 KV 2 hd 256, 70 rows after 33, the gate
+  prompt rows: H 16 KV 2 hd 256, 70 rows after 33, the gate: max |diff| 6.80e-05
+  ok   prompt rows: H 8 KV 8 hd 128, 17 rows after 200
+  prompt rows: H 8 KV 8 hd 128, 17 rows after 200: max |diff| 4.77e-05
+  ok   prompt rows: H 16 KV 4 hd 128, 64 rows after 0
+  prompt rows: H 16 KV 4 hd 128, 64 rows after 0: max |diff| 3.16e-04
+  ok   prompt rows: H 24 KV 4 hd 256, 70 rows after 33, the gate
+  prompt rows: H 24 KV 4 hd 256, 70 rows after 33, the gate: max |diff| 7.34e-05
+  ok   prompt rows: H 24 KV 4 hd 256, 100 rows after 0
+  prompt rows: H 24 KV 4 hd 256, 100 rows after 0: max |diff| 3.77e-04
+  ok   prompt rows: H 48 KV 4 hd 256, 37 rows after 5, the gate
+  prompt rows: H 48 KV 4 hd 256, 37 rows after 5, the gate: max |diff| 1.60e-04
+  ok   prompt rows: H 64 KV 4 hd 192, 40 rows after 300
+  prompt rows: H 64 KV 4 hd 192, 40 rows after 300: max |diff| 4.55e-05
+  ok   prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 300 rows after 700
+  prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 300 rows after 700: max |diff| 7.69e-05
+  ok   prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 90 rows after 900, a ring
+  prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 90 rows after 900, a ring: max |diff| 6.89e-05
+  ok   prompt rows, window 100 and sinks: H 16 KV 2 hd 256, 70 rows after 300
+  prompt rows, window 100 and sinks: H 16 KV 2 hd 256, 70 rows after 300: max |diff| 7.39e-05
+  ok   prompt rows, window 20 and sinks: H 8 KV 8 hd 64, 33 rows after 0
+  prompt rows, window 20 and sinks: H 8 KV 8 hd 64, 33 rows after 0: max |diff| 2.64e-04
+  ok   prompt rows, window 513 and sinks: H 32 KV 4 hd 128, 200 rows after 0
+  prompt rows, window 513 and sinks: H 32 KV 4 hd 128, 200 rows after 0: max |diff| 3.20e-04
+  ok   prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 70 rows after 300
+  prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 70 rows after 300: max |diff| 6.92e-05
+  ok   prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 40 rows after 100, a ring
+  prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 40 rows after 100, a ring: max |diff| 7.42e-05
+  ok   decode rows, window 0 and sinks: H 32 KV 4 hd 128, 1 rows after 17000
+  decode rows, window 0 and sinks: H 32 KV 4 hd 128, 1 rows after 17000: max |diff| 2.24e-08
+  ok   decode rows, window 128 and sinks: H 32 KV 4 hd 128, 3 rows after 5000
+  decode rows, window 128 and sinks: H 32 KV 4 hd 128, 3 rows after 5000: max |diff| 4.47e-08
+  ok   and each row a one-row step's bits
+  ok   decode rows, window 200 and sinks: H 32 KV 4 hd 128, 1 rows after 4000, a ring
+  decode rows, window 200 and sinks: H 32 KV 4 hd 128, 1 rows after 4000, a ring: max |diff| 2.61e-08
+  ok   decode rows, window 0 and sinks: H 16 KV 2 hd 256, 4 rows after 2000
+  decode rows, window 0 and sinks: H 16 KV 2 hd 256, 4 rows after 2000: max |diff| 5.96e-08
+  ok   and each row a one-row step's bits
+  ok   prompt rows, a long chunk: H 16 KV 2 hd 256, 2043 rows after 6144, rows 0, 1, 1024 and 2042
+  the long chunk, rows 0, 1, 1024 and 2042: max |diff| 4.11e-06
+  ok   and from a float16 cache of the same values, the float32 cache's bits
+  (16-byte staging: no cc_attn_fk for a prompt chunk on sm_120; COLI_CUDA_CHAIN_FLASH2=0 runs it from sm_75)
+  ok   a float16 cache: H 16 KV 2 hd 256, 3 rows after 2500: a float32 cache's bits
+  ok   a float16 cache: H 8 KV 8 hd 128, 4 rows after 700: a float32 cache's bits
+  ok   a float16 cache: H 16 KV 2 hd 256, 70 rows after 33: a float32 cache's bits
+  ok   a float16 cache: H 4 KV 2 hd 64, 40 rows after 0: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 1 rows after 4000, a window and sinks in a ring: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 90 rows after 900, a window and sinks in a ring: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 3 rows after 5000, a window and sinks: a float32 cache's bits
+  ok   copy_regions_h: a grid of rows and a region alone, each value its float16
+dnconv
+  ok   the convolution over five rows
+  ok   outputs, the ring carried, the snapshot after row 2
+  ok   the other order, from the carried ring
+  ok   100 rows: outputs and the ring
+  ok   100 rows, the other order: outputs and the ring
+  ok   LFM3's order 2: C * conv(B * x), the ring of B * x, the snapshot after row 1
+dnrec
+  ok   KD 8: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 64: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 8: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 64: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 77 rows in chunks of 32, flags 0, 2 value heads a key head, the state carried
+  ok   KD 128: 300 rows in chunks of 32, flags 5, 4 value heads a key head, the state carried
+  ok   KD 128: 2100 rows in chunks of 32, flags 6, 2 value heads a key head, the state carried
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   packed recurrence
+  ok   packed recurrence
+  ok   packed recurrence preserves every output, state and snapshot bit
+  ok   paged single-row recurrence exactly matches the snapshot output and state
+  ok   paged single-row recurrence exactly matches the snapshot output and state
+  ok   paged single-row recurrence exactly matches the snapshot output and state
+  ok   paged single-row recurrence exactly matches the snapshot output and state
+dnconv and dnrec: a verify's copies in one dispatch
+  ok   a dispatch a copy
+  ok   one dispatch each, seven copies
+  ok   the same bits: outputs, the state and the ring carried, the seven states and rings copied
+ew
+  ok   ADD
+  ok   COMBINE: routed, gated shared, residual
+  ok   COMBINE: the shared expert alone, no residual
+  ok   SWIGLU
+  ok   HC_LOW
+  ok   HC_MIX
+  ok   HC_INJ
+  ok   HC_APPLY
+  ok   SCALE
+  ok   GATE_ADD
+  ok   HEADGATE (LFM3)
+  ok   RESGATE (Muse, Ergo)
+  ok   RELU2 (Ergo)
+qsa
+  ok   seven pooled block keys, normalized and rotated
+  ok   three rows' selections: the taken blocks' positions, then the tail, as the CPU sorts
+  ok   few positions: every row attends to all of them (-1)
+  ok   1100 blocks of tied scores: the take-th key's blocks by index, then the tail, as the CPU ranks them
+  ok   159 rows' selections in tiles: those of a thread a (row, block), to the bit
+  ok   and as the CPU ranks them
+  ok   four QSA heads share a tile with identical FP32 scores and selected keys
+  ok   single-row QSA radix selection keeps FP32 scores, stable ties and partial blocks
+ple
+  ok   the gate over twelve (row, stream) pairs
+  ok   the dilated convolution, the ring carried, the copy after row 1
+route
+  ok   softmax, top 8 of 256, normalized (Qwen3.6)
+  ok   softmax, top 10 of 512 (Qwen3.8)
+  ok   sigmoid, a bias for the pick, 4 of 8 groups, scaled
+  ok   sqrt(softplus), the bias in the logit, a temperature
+  ok   softmax, top 8 of 64 (OLMoE)
+  ok   sigmoid, a bias for the pick, top 8 of 128, scaled
+  ok   softmax, top 32 of 256, not normalized
+  ok   softmax, the bias in the logit, a temperature, 200 experts
+  ok   sqrt(softplus), the picks given (a hash-routed layer's), their weights
+  ok   route2 declines caller-supplied picks
+  ok   512 experts: keep caller-supplied picks and give invalid ones zero weight
+  ok   IQ type 16 sparse gate/up matches the original CUDA output bit for bit
+  ok   IQ type 16 packed and full expert tiles match the original output bit for bit
+  ok   IQ type 17 sparse gate/up matches the original CUDA output bit for bit
+  ok   IQ type 17 packed and full expert tiles match the original output bit for bit
+  ok   IQ type 18 sparse gate/up matches the original CUDA output bit for bit
+  ok   IQ type 18 packed and full expert tiles match the original output bit for bit
+  ok   IQ type 18 compact decode matches the original FP32 output bit for bit
+  ok   IQ type 21 sparse gate/up matches the original CUDA output bit for bit
+  ok   IQ type 21 packed and full expert tiles match the original output bit for bit
+  ok   IQ type 22 sparse gate/up matches the original CUDA output bit for bit
+  ok   IQ type 22 packed and full expert tiles match the original output bit for bit
+  ok   IQ type 22 compact decode matches the original FP32 output bit for bit
+  ok   type 20 packed down matches the original for 1 rows bit for bit
+  ok   type 20 packed down matches the original for 3 rows bit for bit
+  ok   type 20 packed down matches the original for 8 rows bit for bit
+  ok   type 42 packed down matches the original for 1 rows bit for bit
+  ok   type 42 packed down matches the original for 3 rows bit for bit
+  ok   type 42 packed down matches the original for 8 rows bit for bit
+  ok   mixed IQ2_S/IQ2_XXS, Flash 0, 1 rows, bitwise equivalent
+  ok   mixed IQ2_S/IQ2_XXS, Flash 0, 65 rows, bitwise equivalent
+  ok   mixed IQ2_S/IQ2_XXS, Flash 1, 1 rows, bitwise equivalent
+  ok   mixed IQ2_S/IQ2_XXS, Flash 1, 65 rows, bitwise equivalent
+  ok   mixed IQ2_S/IQ2_XXS long prefill panels match native tiles bit for bit
+  ok   paged batched mixed expert fetch preserves every prefill bit across windows
+  ok   Flash batched mixed expert fetch preserves every prefill bit across windows
+  ok   expert fetch, Flash 0, 9 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 0, 174 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 0, 257 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 0, 511 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 0, 512 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 0, 2048 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 9 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 174 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 257 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 511 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 512 rows, full, split and sliced calls agree
+  ok   expert fetch, Flash 1, 2048 rows, full, split and sliced calls agree
+  ok   batched expert transfers preserve all 63 rows with 128-column down
+  ok   batched expert transfers preserve all 64 rows with 128-column down
+  ok   batched expert transfers preserve all 128 rows with 128-column down
+  ok   batched expert transfers preserve all 4095 rows with 128-column down
+  ok   batched expert transfers preserve all 4096 rows with 128-column down
+  ok   batched expert transfers preserve all 4097 rows with 128-column down
+  ok   batched expert transfers preserve all 6144 rows with 128-column down
+  ok   batched expert transfers preserve all 8191 rows with 128-column down
+  ok   batched expert transfers preserve all 8192 rows with 128-column down
+  ok   batched expert transfers keep the sort intact for an oversized slice
+moe
+  ok   int8 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   int4 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   the backend takes Inkling-2's experts (CC_INK2_MOE)
+  ok   SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+  ok   SiTU-GLU past a decode step's rows refused
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   int4 experts with a scale per 64 resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   the backend takes Inkling-2's experts (CC_INK2_MOE)
+  ok   SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   the backend takes int4 experts with Inkling-2's epilogue in a prompt chunk's rows
+  ok   forty rows of int4 experts: SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   forty rows of the CUDA tier's int4 (planar 2): the bits of the signed rows
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   forty rows, two experts in planar blocks in host memory, read over the bus
+  ok   forty rows, two experts staged into VRAM from host memory, twice in swapped places
+  ok   a fetch past its buffer refused
+  ok   forty rows, three layers in two banks (the first and the third in bank 0): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+  ok   counter-proof: without fetch_done_at(0) the third layer's copy lands on the first's bank before it is read (the check above fails)
+  ok   forty rows, three layers in two banks (the first and the third in bank 1): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+  ok   counter-proof: without fetch_done_at(1) the third layer's copy lands on the first's bank before it is read (the check above fails)
+  ok   four banks accepted and fifth bank refused
+  ok   fp8 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+signal, wait_host
+  ok   eight rounds: each answer read after its word, before the next
+wait_host_if
+  ok   without a slot of the host's: its rows zero, no wait; with one: its rows after its word
+  ok   wait_host_if past its buffers, or on a DOWN flag, refused
+pick
+  ok   248320 logits: argmax id and softmax probability (within 20 of max) into an 8-byte DOWN buffer
+  ok   equal maxima (across warps, within a warp, same thread): lowest index wins
+  ok   pick past its buffers refused
+pick_rows
+  ok   four rows of 248320 logits from an offset: each row's argmax (the lower place on a tie) and probability, pick's
+  ok   the tie row's reference is the lower place
+  ok   pick_rows past its buffers refused
+matmul_rows
+  ok   matmul_rows fmt 0 (f32)
+  ok   matmul_rows past its buffer refused
+  ok   matmul_rows fmt 1 (i8, I % 16 == 0)
+  ok   matmul_rows fmt 1 (i8, I % 16 != 0)
+  ok   matmul_rows fmt 108 (Q8_0 blocks): each listed row the whole GEMV's bits, an id past the matrix -inf
+the decision engines' encoders
+  ok   enc_norm D 1000 (|dy| 0.0e+00)
+  ok   enc_norm D 1000, + b (|dy| 0.0e+00)
+  ok   enc_norm D 1000, + b, the sum kept, no bias (|dy| 0.0e+00)
+  ok   enc_norm D 1000, + b, the sum kept, into b (|dy| 0.0e+00)
+  ok   enc_norm D 4096 (|dy| 0.0e+00)
+  ok   enc_norm D 4096, + b (|dy| 0.0e+00)
+  ok   enc_norm D 4096, + b, the sum kept, no bias (|dy| 0.0e+00)
+  ok   enc_norm D 4096, + b, the sum kept, into b (|dy| 0.0e+00)
+  ok   enc_bias act 0
+  ok   enc_bias act 0, no bias
+  ok   enc_bias act 1
+  ok   enc_bias act 1, no bias
+  ok   enc_bias act 2
+  ok   enc_bias act 2, no bias
+  ok   enc_bias act 3
+  ok   enc_bias act 3, no bias
+  ok   enc_geglu act 1
+  ok   enc_geglu act 1, no bias
+  ok   enc_geglu act 2
+  ok   enc_geglu act 2, no bias
+  ok   enc_rope: the query and key heads, the table's rows
+  ok   enc_addrow: a type row per row
+  ok   enc_attn hd 40, the sequences (|d| 2.4e-07)
+  ok   enc_attn hd 40, windows (|d| 2.4e-07)
+  ok   enc_attn hd 40, c2p and p2c (|d| 2.4e-07)
+  ok   enc_attn hd 64, the sequences (|d| 3.1e-07)
+  ok   enc_attn hd 64, windows (|d| 2.5e-07)
+  ok   enc_attn hd 64, c2p and p2c (|d| 5.0e-07)
+  ok   enc_attn hd 128, the sequences (|d| 2.5e-07)
+  ok   enc_attn hd 128, windows (|d| 7.5e-07)
+  ok   enc_attn hd 128, c2p and p2c (|d| 2.7e-07)
+  ok   enc_attn past 128 a head refused
+  ok   enc_rel (|d| 1.9e-06)
+hyper-connection mix
+  ok   a Q8_0 tensor of 320 inputs and 4 x 256 outputs resident
+  ok   general, 65 rows: fused up projection and mix match separate operations bit for bit
+  ok   general, 100 rows: fused up projection and mix match separate operations bit for bit
+  ok   general, 128 rows: fused up projection and mix match separate operations bit for bit
+  ok   general, 129 rows: fused up projection and mix match separate operations bit for bit
+  ok   general, 300 rows: fused up projection and mix match separate operations bit for bit
+  ok   Flash, 65 rows: fused up projection and mix match separate operations bit for bit
+  ok   Flash, 100 rows: fused up projection and mix match separate operations bit for bit
+  ok   Flash, 128 rows: fused up projection and mix match separate operations bit for bit
+  ok   Flash, 129 rows: fused up projection and mix match separate operations bit for bit
+  ok   Flash, 300 rows: fused up projection and mix match separate operations bit for bit
+  ok   a Q8_0 down of the four streams resident
+  ok   300 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+  ok   300 rows, fresh norm at the same address (flash 0)
+  ok   300 rows, fresh norm at the same address (flash 1)
+  ok   100 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+  ok   100 rows, fresh norm at the same address (flash 0)
+  ok   100 rows, fresh norm at the same address (flash 1)
+  ok   Q8_0 up and down tensors of the streams resident
+  ok   300 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   300 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   Q8_0 up and down tensors of the streams resident
+  ok   300 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   300 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+hadamard
+  ok   the 27B's ssm_out input: 4[chain] dense cache: 45 products, 43 decodes, 2 parallel Z
+8 value heads from tiled to grouped, blocks of 1024
+  ok   the hidden width, blocks of 1024
+  ok   the 9B's MLP width, blocks of 4096
+  ok   the 4B's ssm_out input, blocks of 512
+  ok   the heads' permutation in place is refused (rows read across blocks)
+lost
+  ok   the counters saw the frames, ops and matmuls
+  ok   compact Q8_0 activation preserves the projection bits
+  ok   four-row Q6_K tile preserves the projection bits
+  ok   HC down, injection and mixing preserve every bit in eager and captured execution
+  ok   the int8 router preserves the single-row projection bits in eager and captured execution
+  ok   the DeltaNet gates preserve both single-row projections in eager and captured execution
+  ok   shared SwiGLU type 108 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 112 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 113 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 114 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 120 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 121 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 123 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 130 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   shared SwiGLU type 142 preserves all bits with adjacent, reversed and scratch-limited panels
+  ok   a failed launch loses the device to the chain
+  ok   every later call returns 0
+OK test_cuda_chain: every op of the CUDA chain matches its reference
+make cuda-dsv4c-check
+make[1]: Entering directory '<build>/c'
+gcc-14 -O3 -march=native -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -DCOLI_CUDA -c tests/cuda_dsv4c_ref.c -o tests/cuda_dsv4c_ref.o
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_dsv4c.cu  tests/cuda_dsv4c_ref.o -o cuda_dsv4c_test
+already built and verified: cuda_dsv4c_test 456a097d2978e986c38de38661d4ead4fa2175984e7cd7d8c4b6f47a93e6b1e8
+./cuda_dsv4c_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+mhc
+  ok   mhc H 4 D 64 iters 20: split 1.19e-07 collapse 1.07e-06 write back 6.22e-06 mean 0.00e+00
+  ok   clamped swiglu: rel err 2.41e-07
+  ok   mhc H 4 D 640 iters 20: split 1.19e-07 collapse 2.68e-05 write back 8.45e-05 mean 0.00e+00
+  ok   clamped swiglu: rel err 1.95e-07
+  ok   mhc H 2 D 33 iters 3: split 5.96e-08 collapse 9.34e-07 write back 2.98e-05 mean 0.00e+00
+  ok   clamped swiglu: rel err 2.40e-07
+  ok   mix split H 4 D 4096 rows 1: the same bytes as matmul and split
+  ok   mix split H 4 D 1024 rows 3: the same bytes as matmul and split
+  ok   mix split H 2 D 640 rows 8: the same bytes as matmul and split
+  ok   mix split H 3 D 400 rows 2: the same bytes as matmul and split
+attention
+  ok   attn S 1 H 4 hd 64 cnt 13 flags 0: rel err 4.34e-06
+  ok   attn S 1 H 4 hd 64 cnt 13 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 4 hd 64 cnt 13 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 3 H 2 hd 512 cnt 300 flags 0: rel err 1.57e-05
+  ok   attn S 3 H 2 hd 512 cnt 300 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 3 H 2 hd 512 cnt 300 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 2 H 3 hd 100 cnt 20 flags 0: rel err 1.43e-05
+  ok   attn S 2 H 2 hd 64 cnt 2900 flags 0: rel err 6.84e-06
+  ok   attn S 2 H 2 hd 64 cnt 2900 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 2 H 2 hd 64 cnt 2900 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 3 H 4 hd 64 cnt 13 flags 1: rel err 0.00e+00
+  ok   attn S 3 H 4 hd 64 cnt 13 flags 1: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 3 H 4 hd 64 cnt 13 flags 1: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 40 H 64 hd 512 cnt 640 flags 0: rel err 3.89e-05
+  ok   attn S 40 H 64 hd 512 cnt 640 flags 0: the prompt passes give the one-block kernel's bits
+  ok   attn S 9 H 70 hd 128 cnt 200 flags 0: rel err 5.66e-05
+  ok   attn S 9 H 70 hd 128 cnt 200 flags 0: the prompt passes give the one-block kernel's bits
+  ok   attn S 12 H 8 hd 64 cnt 2900 flags 0: rel err 6.31e-05
+  ok   attn S 12 H 8 hd 64 cnt 2900 flags 0: the prompt passes give the one-block kernel's bits
+  ok   attn S 40 H 64 hd 512 cnt 640 flags 1: rel err 7.81e-03
+  ok   attn S 40 H 64 hd 512 cnt 640 flags 1: the prompt passes give the one-block kernel's bits
+rope
+  ok   rope inverse 0 flags 0: rel err 0.00e+00
+  ok   rope inverse 1 flags 0: rel err 0.00e+00
+  ok   rope inverse 0 flags 1: rel err 0.00e+00
+  ok   rope inverse 1 flags 1: rel err 0.00e+00
+compress
+  ok   compress ratio 4 overlap 0 ape 0: rel err 1.56e-06
+  ok   compress ratio 4 overlap 1 ape 1: rel err 1.11e-06
+  ok   compress ratio 128 overlap 0 ape 1: rel err 4.49e-06
+index
+  ok   index S 1 pos 63 ratio 4 IH 64 ID 128 topk 8 block 4/2 order 0: scores 1 mask 1 list 1 masked list 1
+  ok   index S 5 pos 40 ratio 4 IH 8 ID 16 topk 6 block 3/2 order 1: scores 1 mask 1 list 1 masked list 1
+  ok   index S 3 pos 900 ratio 4 IH 64 ID 128 topk 512 block 16/8 order 0: scores 1 mask 1 list 1 masked list 1
+  ok   index S 2 pos 130 ratio 1 IH 4 ID 8 topk 20 block 5/3 order 1: scores 1 mask 1 list 1 masked list 1
+  ok   index S 40 pos 900 ratio 4 IH 64 ID 128 topk 512 block 16/8 order 0: scores 1 mask 1 list 1 masked list 1
+  ok   index scores S 40 pos 1000 ratio 4 IH 64 ID 128 width 300: the tiled kernel's bits
+  ok   index scores S 9 pos 70 ratio 4 IH 48 ID 64 width 21: the tiled kernel's bits
+  ok   index scores S 64 pos 4000 ratio 4 IH 64 ID 128 width 1001: the tiled kernel's bits
+engram
+  ok   engram S 3 H 4 D 64: rel err 2.29e-05
+  ok   engram S 2 H 4 D 5120: rel err 5.90e-05
+DeepSeek V4's roundings
+  ok   round kind 0, 3 x 2 segments of 37 (block 0, flags 0, in place): 0 values off the C's bits
+  ok   round kind 0, 2 x 1 segments of 4096 (block 0, flags 0): 0 values off the C's bits
+  ok   round kind 1, 3 x 1 segments of 512 (block 128, flags 0): 0 values off the C's bits
+  ok   round kind 1, 2 x 2 segments of 448 (block 64, flags 1, in place): 0 values off the C's bits
+  ok   round kind 1, 1 x 1 segments of 8192 (block 128, flags 0, in place): 0 values off the C's bits
+  ok   round kind 1, 2 x 1 segments of 100 (block 128, flags 1): 0 values off the C's bits
+  ok   round kind 2, 2 x 4 segments of 128 (block 32, flags 1, in place): 0 values off the C's bits
+  ok   round kind 2, 1 x 3 segments of 512 (block 32, flags 0): 0 values off the C's bits
+  ok   round kind 3, 2 x 4 segments of 128 (block 0, flags 0, in place): 0 values off the C's bits
+  ok   round kind 3, 1 x 2 segments of 512 (block 0, flags 0): 0 values off the C's bits
+  ok   round kind 3, 1 x 1 segments of 4096 (block 0, flags 0, in place): 0 values off the C's bits
+  ok   swiglu 2048 values, lim 10: 0 off the C's bits
+  ok   swiglu 777 values, lim 0: 0 off the C's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: rel err 2.79e-05
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 1: rel err 0.00e+00
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 1: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 1: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 2 H 20 hd 192 cnt 77 flags 1: rel err 0.00e+00
+  ok   attn S 2 H 20 hd 192 cnt 77 flags 1: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 2 H 20 hd 192 cnt 77 flags 1: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: rel err 4.93e-05
+  attn S 1 H 64 hd 512 cnt 200 flags 0: rel err 4.93e-05
+  attn S 1 H 64 hd 512 cnt 200: the split kernels against the three ones, rel 3.91e-05
+  ok   attn S 1 H 64 hd 512 cnt 200: the split kernels against the three ones, rel 3.91e-05
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 0: rel err 5.01e-05
+  attn S 1 H 64 hd 512 cnt 1100 flags 0: rel err 5.01e-05
+  attn S 1 H 64 hd 512 cnt 1100: the split kernels against the three ones, rel 3.45e-05
+  ok   attn S 1 H 64 hd 512 cnt 1100: the split kernels against the three ones, rel 3.45e-05
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 1100 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 1 H 16 hd 512 cnt 13 flags 0: rel err 6.22e-05
+  attn S 1 H 16 hd 512 cnt 13 flags 0: rel err 6.22e-05
+  attn S 1 H 16 hd 512 cnt 13: the split kernels against the three ones, rel 4.88e-05
+  ok   attn S 1 H 16 hd 512 cnt 13: the split kernels against the three ones, rel 4.88e-05
+  ok   attn S 1 H 16 hd 512 cnt 13 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 16 hd 512 cnt 13 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 3 H 64 hd 512 cnt 640 flags 0: rel err 4.05e-05
+  attn S 3 H 64 hd 512 cnt 640 flags 0: rel err 4.05e-05
+  attn S 3 H 64 hd 512 cnt 640: the split kernels against the three ones, rel 4.45e-05
+  ok   attn S 3 H 64 hd 512 cnt 640: the split kernels against the three ones, rel 4.45e-05
+  ok   attn S 3 H 64 hd 512 cnt 640 flags 0: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 3 H 64 hd 512 cnt 640 flags 0: a decode step's kernels give the tiled kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 1: rel err 0.00e+00
+  attn S 1 H 64 hd 512 cnt 200 flags 1: rel err 0.00e+00
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 1: a decode step's kernels give the one-block kernel's bits
+  ok   attn S 1 H 64 hd 512 cnt 200 flags 1: a decode step's kernels give the tiled kernel's bits
+PASS
+make[1]: Leaving directory '<build>/c'
+make cuda-glm53c-check
+make[1]: Entering directory '<build>/c'
+gcc-14 -O3 -march=native -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -DCOLI_CUDA -ffp-contract=off -c tests/cuda_glm53c_ref.c -o tests/cuda_glm53c_ref.o
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_glm53c.cu  tests/cuda_glm53c_ref.o -o cuda_glm53c_test
+already built and verified: cuda_glm53c_test 000ad6880cd1db7f767434b5ba57f4e717b631a3829bc1ba6dd6cdc1a4b10bcc
+./cuda_glm53c_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+kda
+  ok   kda H 2 KD 64 K 4 xs 1: out 3.14e-05 state 1.33e-06 window 0.00e+00
+  ok   kda H 3 KD 128 K 4 xs 1: out 2.08e-05 state 3.26e-06 window 0.00e+00
+  ok   kda H 2 KD 128 K 4 xs 0.01: out 5.14e-05 state 8.80e-07 window 0.00e+00
+  ok   kda H 4 KD 64 K 3 xs 0.05: out 2.81e-05 state 3.49e-07 window 0.00e+00
+  ok   kda rows H 3 KD 128 S 21 flags 0: the row kernel's bits
+  ok   kda rows H 2 KD 64 S 8 flags 0: the row kernel's bits
+  ok   kda rows H 3 KD 128 S 19 flags 2: the row kernel's bits
+  ok   kda rows H 2 KD 64 S 30 flags 3: the row kernel's bits
+mla
+  ok   mla core H 3 K 64 R 0 S 3 pos 20 kv_start 0 list 0: err 2.16e-07
+  ok   mla core H 3 K 64 R 0 S 3: a block a head and the default, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 3 K 64 R 0 S 3: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4 pos 300 kv_start 0 list 1: err 4.35e-07
+  ok   mla core H 2 K 512 R 0 S 4: a block a head and the default, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2 pos 900 kv_start 100 list 1: err 4.38e-07
+  ok   mla core H 4 K 512 R 64 S 2: a block a head and the default, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1 pos 2100 kv_start 0 list 1: err 9.98e-07
+  ok   mla core H 64 K 512 R 0 S 1: a block a head and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5 pos 70 kv_start 7 list 0: err 3.42e-07
+  ok   mla core H 1 K 1000 R 32 S 5: a block a head and the default, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 1 K 1000 R 32 S 5: 8 positions a warp, heads by 8, the same bits
+  ok   mla rope style 0 in place 0: err 8.67e-07
+  ok   mla rope style 0 in place 1: err 8.67e-07
+  ok   mla rope style 1 in place 0: err 4.38e-07
+  ok   mla rope style 1 in place 1: err 4.38e-07
+  ok   mla layernorm bias 0: err 1.11e-06
+  ok   mla layernorm bias 1: err 1.35e-06
+  ok   hgemv float trans 0 S 3 H 3 n 20 I 128 gate 1: err 1.48e-07
+  ok   hgemv float trans 0 S 3 n 20 I 128: the warp an output and the default, the same bits
+  ok   hgemv float trans 1 S 3 H 3 n 24 I 128 gate 0: err 1.05e-07
+  ok   hgemv float trans 1 S 3 n 24 I 128: the warp an output and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 20 pos 2100 kv_start 0 list 1: err 1.45e-06
+  ok   mla core H 64 K 512 R 0 S 20: a block a head and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17 pos 900 kv_start 100 list 1: err 7.32e-07
+  ok   mla core H 16 K 512 R 64 S 17: a block a head and the default, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 8 K 64 R 0 S 33 pos 300 kv_start 0 list 0: err 8.32e-07
+  ok   mla core H 8 K 64 R 0 S 33: a block a head and the default, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 8 K 64 R 0 S 33: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 16 pos 50 kv_start 0 list 0: err 3.88e-07
+  ok   mla core H 64 K 512 R 0 S 16: a block a head and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 16: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40 pos 130 kv_start 3 list 1: err 4.45e-07
+  ok   mla core H 24 K 128 R 16 S 40: a block a head and the default, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 8, the same bits
+  ok   hgemv float trans 0 S 33 H 4 n 512 I 192 gate 0: err 1.20e-07
+  ok   hgemv float trans 0 S 33 n 512 I 192: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 16 H 2 n 256 I 512 gate 0: err 9.76e-08
+  ok   hgemv float trans 0 S 16 n 256 I 512: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 20 H 3 n 20 I 128 gate 1: err 1.34e-07
+  ok   hgemv float trans 0 S 20 n 20 I 128: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 9 H 5 n 37 I 300 gate 1: err 1.61e-07
+  ok   hgemv float trans 0 S 9 n 37 I 300: the warp an output and the default, the same bits
+  ok   hgemv float trans 1 S 12 H 3 n 24 I 128 gate 0: err 1.63e-07
+  ok   hgemv float trans 1 S 12 n 24 I 128: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 2 H 4 n 512 I 256 gate 0: err 1.12e-07
+  ok   hgemv float trans 0 S 2 n 512 I 256: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 4 H 3 n 37 I 300 gate 1: err 8.44e-08
+  ok   hgemv float trans 0 S 4 n 37 I 300: the warp an output and the default, the same bits
+  ok   hgemv float trans 0 S 2 H 64 n 512 I 256 gate 0: err 1.02e-07
+  ok   hgemv float trans 0 S 2 n 512 I 256: the warp an output and the default, the same bits
+kpool
+  ok   kpool S 3 pos 20 IH 4 ID 16 pool 2 topk 8 tail 1: the selection
+  ok   kpool keys pool 2 ID 16: err 6.01e-08
+  ok   kpool S 2 pos 9 IH 1 ID 16 pool 4 topk 8 tail 1: the selection
+  ok   kpool keys pool 4 ID 16: err 1.32e-07
+  ok   kpool S 4 pos 300 IH 4 ID 64 pool 4 topk 64 tail 1: the selection
+  ok   kpool keys pool 4 ID 64: err 1.21e-07
+  ok   kpool S 1 pos 2 IH 4 ID 16 pool 2 topk 4 tail 0: the selection
+  ok   kpool keys pool 2 ID 16: err 0.00e+00
+  ok   kpool S 2 pos 30 IH 16 ID 16 pool 2 topk 6 tail 1: the selection
+  ok   kpool keys pool 2 ID 16: err 5.96e-08
+  ok   kpool S 2 pos 1000 IH 4 ID 32 pool 4 topk 128 tail 1: the selection
+  ok   kpool keys pool 4 ID 32: err 1.22e-07
+  ok   kpool S 2 pos 5000 IH 32 ID 128 pool 4 topk 2048 tail 1: the selection
+  ok   kpool keys pool 4 ID 128: err 2.38e-07
+dsa
+  ok   dsa S 3 pos 6 IH 2 ID 16 topk 4: 3 rows' lists position for position
+  ok   dsa S 4 pos 2 IH 2 ID 16 topk 4: 2 rows' lists position for position
+  ok   dsa S 2 pos 3 IH 2 ID 16 topk 8 force: 2 rows' lists position for position
+  ok   dsa S 3 pos 300 IH 4 ID 64 topk 64: 3 rows' lists position for position
+  ok   dsa S 2 pos 2100 IH 32 ID 128 topk 2048: 2 rows' lists position for position
+  ok   dsa S 5 pos 4000 IH 32 ID 128 topk 2048: 5 rows' lists position for position
+  ok   dsa S 1 pos 9000 IH 32 ID 128 topk 2048: 1 rows' lists position for position
+  ok   dsa S 2 pos 30 IH 64 ID 64 topk 2048 force: 2 rows' lists position for position
+  ok   hgemv q8 H 4 n 32 I 192: the float kernel's bits
+  ok   hgemv q8 H 64 n 256 I 512: the float kernel's bits
+  ok   hgemv q8 H 3 n 20 I 64: the float kernel's bits
+  ok   mla core H 2 K 512 R 0 S 4 pos 300 kv_start 0 list 1, float16 caches: err 3.85e-07
+  ok   mla core H 2 K 512 R 0 S 4: a block a head and the default, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1 pos 2100 kv_start 0 list 1, float16 caches: err 1.26e-06
+  ok   mla core H 64 K 512 R 0 S 1: a block a head and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2 pos 900 kv_start 100 list 1, float16 caches: err 6.32e-07
+  ok   mla core H 4 K 512 R 64 S 2: a block a head and the default, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20 pos 2100 kv_start 0 list 1, float16 caches: err 1.52e-06
+  ok   mla core H 64 K 512 R 0 S 20: a block a head and the default, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17 pos 900 kv_start 100 list 1, float16 caches: err 8.33e-07
+  ok   mla core H 16 K 512 R 64 S 17: a block a head and the default, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40 pos 130 kv_start 3 list 1, float16 caches: err 4.33e-07
+  ok   mla core H 24 K 128 R 16 S 40: a block a head and the default, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 8, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 16, the same bits
+  ok   mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 8, the same bits
+PASS
+make[1]: Leaving directory '<build>/c'
+make cuda-k3c-check
+make[1]: Entering directory '<build>/c'
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_k3c.cu -o cuda_k3c_test
+already built and verified: cuda_k3c_test c8b75783335d21d177314c5365f5319094d9980e2a2ee1d0558a9056b365bea5
+./cuda_k3c_test
+ares (kimi_k3.c's res_mix)
+  ok   ares mix S=1 D=7168 nb=0 (pads 0, 0): rel 0.00e+00, the prefix's bits
+  ok   ares mix S=3 D=7168 nb=1 (pads 5, 3): rel 5.96e-08
+  ok   ares mix S=5 D=7168 nb=3 (pads 0, 0): rel 6.11e-08
+  ok   ares mix S=2 D=7168 nb=15 (pads 1, 2): rel 1.32e-07
+  ok   ares mix S=9 D=128 nb=7 (pads 3, 1): rel 1.75e-07
+situ (SiTU-GLU, betas 4 and 25)
+  ok   situ n=1 inputs to 1: rel 0.00e+00
+  ok   situ n=9216 inputs to 3: rel 2.75e-07
+  ok   situ n=100003 inputs to 60: rel 1.53e-07
+  ok   situ n=77 inputs to 0.0001: rel 6.16e-08
+cuda-k3c-check: all passed
+make[1]: Leaving directory '<build>/c'
+make cuda-hy4c-check
+make[1]: Entering directory '<build>/c'
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_hy4c.cu -o cuda_hy4c_test
+already built and verified: cuda_hy4c_test ed056ca6b9e8f1a533f9553975a5696115ae6d82efdf46748e1a4aa884968d41
+./cuda_hy4c_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+hc (apply_hc_pre, apply_hc_head)
+  ok   hc S=1 H=4 D=3072 mode 0 normed: rel 1.80e-07, post weights 9.08e-07
+  ok   hc S=3 H=4 D=3072 mode 0: rel 1.29e-06, post weights 1.89e-06
+  ok   hc S=2 H=4 D=3072 mode 1 normed: rel 7.98e-07, post weights 0.00e+00
+  ok   hc S=5 H=2 D=640 mode 0 normed: rel 1.27e-07, post weights 6.00e-07
+engram (apply_engram's gate)
+  ok   engram S=3 H=4 D=3072: rel 1.04e-07, the masked row as it was
+  ok   engram S=2 H=4 D=640: rel 5.55e-08, the masked row as it was
+rope (rope_3d)
+  ok   rope S=3 32 segments of 256, 64 turned from 192, positions from 7: rel 4.30e-08
+  ok   rope S=2 16 segments of 128, 64 turned from 64, positions from 100000: rel 8.86e-08
+  ok   rope S=4 8 segments of 256, 64 turned from 192, positions from 40 (a picture's): rel 4.23e-08
+kv (the latent row's norm and RoPE into its slot)
+  ok   kv S=1 K=512 R=64 from 0: rel 0.00e+00, the host's copy the same
+  ok   kv S=5 K=512 R=64 from 1021 on a ring: rel 1.84e-08, the host's copy the same
+  ok   kv S=3 K=512 R=64 from 3000: rel 3.73e-08, the host's copy the same
+put
+  ok   put S=3 W=128 from 5
+  ok   put S=4 W=4 from 30 on a ring
+pool (run_compressed_indexer's groups)
+  ok   pool ID=128 kpool 4 groups 0..2: rel 1.43e-07
+  ok   pool ID=128 kpool 4 groups 17..17: rel 1.18e-07
+  ok   pool ID=128 kpool 4 groups 5..13: rel 1.64e-07
+sel (the scores and the choice)
+  ok   sel S=1 IH=16 ID=128 kpool 4 keep 511 tail from 100: scores rel 0.00e+00, lists the CPU's (1 rows whole)
+  ok   sel S=3 IH=16 ID=128 kpool 4 keep 5 tail from 61: scores rel 2.98e-07, lists the CPU's (0 rows whole)
+  ok   sel S=4 IH=16 ID=128 kpool 4 keep 7 tail from 99 with ties: scores rel 4.71e-07, lists the CPU's (0 rows whole)
+  ok   sel S=2 IH=16 ID=128 kpool 4 keep 9 from 302 with ties: scores rel 1.72e-07, lists the CPU's (0 rows whole)
+  ok   sel S=2 IH=16 ID=128 kpool 4 keep 511 tail from 8191: scores rel 3.09e-07, lists the CPU's (0 rows whole)
+attn (the absorbed MLA with the sinks)
+  ok   attn S=1 (groups of 1) H=8 K=512 R=64 V=256 from 9, a list: rel 5.99e-07
+  ok   attn S=5 (groups of 2) H=8 K=512 R=64 V=256 from 40, a list: rel 8.08e-07
+  ok   attn S=3 (groups of 2) H=8 K=512 R=64 V=256 from 1030, a window on a ring: rel 9.03e-07
+  ok   attn S=4 (groups of 4) H=8 K=512 R=64 V=256 from 20, every position: rel 6.58e-07
+  ok   attn S=1 (groups of 1) H=64 K=512 R=64 V=256 from 300, a list: rel 7.31e-07
+bf16 (the chain's matmul on fmt 9)
+  ok   bf16 S=1 I=3072 O=1024: rel 1.27e-07, the last row's bits alone
+  ok   bf16 S=3 I=16384 O=3072: rel 8.56e-08, the last row's bits alone
+  ok   bf16 S=8 I=1024 O=520: rel 1.37e-07, the last row's bits alone
+  ok   bf16 S=64 I=3072 O=1024: rel 2.83e-04
+  ok   bf16 S=300 I=1024 O=576: rel 2.93e-04
+cuda-hy4c-check: all passed
+make[1]: Leaving directory '<build>/c'
+make cuda-inkc-check
+make[1]: Entering directory '<build>/c'
+"<run>/val/test-chain-study" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_inkc.cu -o cuda_inkc_test
+already built and verified: cuda_inkc_test 1d5570d6ae8c3df8b13a3575d3f071da3a6b61d739cae462b4e210825ec00d4f
+./cuda_inkc_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+sconv
+  ok   sconv 37 channels, 4 taps, rows 3 + 1: 8.05e-08
+  ok   sconv 6144 channels, 4 taps, rows 1 + 1: 1.26e-07
+  ok   sconv 3000 channels, 4 taps, rows 300 + 41: 1.20e-07
+  ok   sconv 3000 channels, 4 taps, rows 300 + 41: 16-row tiles and a thread a channel: 0 floats differ
+  ok   sconv 70 channels, 9 taps, rows 17 + 20: 1.16e-07
+  ok   sconv 70 channels, 9 taps, rows 17 + 20: 16-row tiles and a thread a channel: 0 floats differ
+  ok   sconv 50 channels, 1 taps, rows 33 + 2: 0.00e+00
+  ok   sconv 50 channels, 1 taps, rows 33 + 2: 16-row tiles and a thread a channel: 0 floats differ
+  ok   sconv 9 channels, 1 taps, rows 2 + 2: 0.00e+00
+  ok   sconv 5 channels, 9 taps, rows 6 + 3: 4.41e-08
+relattn
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, tiles: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row): 0 of 64 floats differ
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, float16 rings: 0.00e+00
+  ok   relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 64 floats differ
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: 2.79e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, tiles: 3.73e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, float16 rings: 1.98e-04
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, split on the KV heads: 2.79e-07
+  ok   relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 640 floats differ
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: 1.83e-07
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 1.83e-07
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 128 floats differ
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 2.07e-04
+  ok   relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 128 floats differ
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: 1.23e-07
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 1.23e-07
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 1280 floats differ
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 1.35e-04
+  ok   relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 1280 floats differ
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: 1.28e-07
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, tiles: 1.28e-07
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 12480 floats differ
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, float16 rings: 1.41e-04
+  ok   relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 12480 floats differ
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.07e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 6.88e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 1.87e-04
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 1): 8.29e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 0): 2.07e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles default): 2.07e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings against the float32 reference: 2.64e-02
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: fp8 rings' writer against the CPU's rows: 0 of 294912 bytes differ
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once: 2.07e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once, float16 rings: 1.87e-04
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 3.44e-07
+  ok   relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 1536 floats differ
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: 2.55e-07
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, tiles: 2.55e-07
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 2048 floats differ
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, float16 rings: 2.42e-04
+  ok   relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 2048 floats differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.82e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 1.09e-06
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 2.17e-04
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 1): 1.28e-06
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 0): 1.81e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles default): 1.81e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings against the float32 reference: 2.96e-02
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: fp8 rings' writer against the CPU's rows: 0 of 864576 bytes differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once: 2.82e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once, float16 rings: 2.16e-04
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 3.22e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 512 floats differ
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: 2.51e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, tiles: 8.40e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, float16 rings: 1.71e-04
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, split on the KV heads: 2.51e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 2048 floats differ
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, tiles: 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 113664 floats differ
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, float16 rings: 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 113664 floats differ
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles 1): 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles 0): 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles default): 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.58e-07
+  ok   relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 147456 bytes differ
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: 1.21e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, tiles: 1.21e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row): 0 of 53760 floats differ
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, float16 rings: 2.27e-04
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row) on float16 rings: 0 of 53760 floats differ
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles 1): 1.35e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles 0): 1.35e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles default): 1.35e-06
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings against the float32 reference: 2.91e-02
+  ok   relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: fp8 rings' writer against the CPU's rows: 0 of 589824 bytes differ
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: 2.30e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, tiles: 2.30e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row): 0 of 17280 floats differ
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, float16 rings: 1.97e-04
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 17280 floats differ
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles 1): 3.04e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles 0): 3.04e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles default): 3.04e-07
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings against the float32 reference: 2.50e-02
+  ok   relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: fp8 rings' writer against the CPU's rows: 0 of 18432 bytes differ
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 2.72e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 7.26e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.27e-04
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 7.30e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 3.65e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 3.65e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 1.55e-04
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.49e-02
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1499904 bytes differ
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 2.72e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.27e-04
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.04e-07
+  ok   relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.26e-07
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 3.71e-06
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 8.65e-05
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.49e-06
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.59e-07
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.59e-07
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 6.88e-05
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 8.65e-03
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 31106304 bytes differ
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.26e-07
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 8.65e-05
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.66e-07
+  ok   relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.45e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 5.82e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.27e-04
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 5.82e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.94e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.94e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.68e-02
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.45e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.27e-04
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.94e-07
+  ok   relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 3.25e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.11e-06
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.65e-04
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 9.74e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 2.60e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 2.60e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.18e-02
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2078208 bytes differ
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 3.25e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.65e-04
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.60e-07
+  ok   relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 6144 floats differ
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: 2.00e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, tiles: 8.00e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, float16 rings: 1.79e-04
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles 1): 8.81e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles 0): 1.80e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles default): 1.80e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings against the float32 reference: 1.82e-02
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split a KV head's query heads at once: 2.00e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split a KV head's query heads at once, float16 rings: 1.79e-04
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split on the KV heads: 2.40e-07
+  ok   relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 24576 floats differ
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: 1.03e-07
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, tiles: 1.03e-07
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row): 0 of 1392 floats differ
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, float16 rings: 2.01e-04
+  ok   relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row) on float16 rings: 0 of 1392 floats differ
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: 7.66e-07
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, tiles: 7.66e-07
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row): 0 of 7680 floats differ
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, float16 rings: 2.49e-04
+  ok   relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row) on float16 rings: 0 of 7680 floats differ
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: 4.04e-07
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, tiles: 4.04e-07
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row): 0 of 9728 floats differ
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, float16 rings: 2.00e-04
+  ok   relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row) on float16 rings: 0 of 9728 floats differ
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 3.96e-07
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 3.96e-07
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row): 0 of 13056 floats differ
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 2.40e-04
+  ok   relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 13056 floats differ
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: 7.26e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, tiles: 7.26e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 27648 floats differ
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, float16 rings: 1.27e-04
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 27648 floats differ
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles 1): 8.03e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles 0): 8.03e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles default): 8.03e-07
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.74e-02
+  ok   relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1612800 bytes differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.35e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 9.01e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 9.65e-05
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.44e-06
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.35e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.35e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 8.12e-05
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 9.22e-03
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 3458304 bytes differ
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.35e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 9.66e-05
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.35e-07
+  ok   relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.55e-06
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.55e-06
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 921600 floats differ
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.82e-04
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 921600 floats differ
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.14e-06
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.14e-06
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.14e-06
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, prefill on the tensor cores: 4.18e-04
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.00e-02
+  ok   relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2534400 bytes differ
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.06e-06
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.06e-06
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 614400 floats differ
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.52e-04
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 614400 floats differ
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 9.74e-07
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 9.74e-07
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 9.74e-07
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, prefill on the tensor cores: 2.48e-03
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.45e-02
+  ok   relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, tiles: 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: tiles and a block a (head, row): 0 of 99840 floats differ
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, float16 rings: 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: tiles and a block a (head, row) on float16 rings: 0 of 99840 floats differ
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles 1): 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles 0): 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles default): 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings, prefill on the tensor cores: 5.27e-04
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings against the float32 reference: 1.64e-07
+  ok   relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: fp8 rings' writer against the CPU's rows: 0 of 147456 bytes differ
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.89e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.04e-06
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.07e-04
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.04e-06
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.89e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.89e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.31e-02
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2359296 bytes differ
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.89e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.07e-04
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.89e-07
+  ok   relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 12288 floats differ
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: 3.13e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, tiles: 8.21e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, float16 rings: 1.87e-04
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, split on the KV heads: 3.13e-07
+  ok   relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: split on the KV heads and a block a (head, row, tile): 0 of 4096 floats differ
+  ok   sconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+  ok   ink2 dconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+  ok   sconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+  ok   ink2 dconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, split: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 3 rows, heads 6/2, hd 64, window 100, cap 100, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 5 rows, heads 24/8, hd 128, window 0, cap 1400, split, float16 rings: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn rows: 4 rows, heads 24/8, hd 128, window 512, cap 512, split: 0 floats differ from each row alone, 0 K/V values misplaced
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 2.89e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 5.39e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 1.96e-04
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, split on the KV heads: 2.89e-07
+  ok   relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: split on the KV heads and a block a (head, row, tile): 0 of 2304 floats differ
+loop gate
+  ok   the backend's Inkling-2-Mini bits: 63
+  ok   loop gate 1 x 2048: 8.65e-08
+  ok   loop gate 3 x 300, in place: 8.48e-08
+ink2 mix, clip, dconv
+  ok   ink2 mix S 1 D 64 nb 0: 6.19e-08
+  ok   ink2 mix S 1 D 64 nb 0, 3 queries' norms beside them: 9.07e-08
+  ok   ink2 mix S 1 D 64 nb 0, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 1 D 64 nb 0, 3 queries with their norm weights: 1.03e-07
+  ok   ink2 mix S 1 D 64 nb 0, 4 queries' norms beside them: 9.07e-08
+  ok   ink2 mix S 1 D 64 nb 0, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 1 D 64 nb 0, 4 queries with their norm weights: 9.20e-08
+  ok   ink2 mix S 3 D 4608 nb 8: 1.68e-07
+  ok   ink2 mix S 3 D 4608 nb 8, 3 queries' norms beside them: 7.46e-08
+  ok   ink2 mix S 3 D 4608 nb 8, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 3 D 4608 nb 8, 3 queries with their norm weights: 1.02e-07
+  ok   ink2 mix S 3 D 4608 nb 8, 4 queries' norms beside them: 9.40e-08
+  ok   ink2 mix S 3 D 4608 nb 8, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 3 D 4608 nb 8, 4 queries with their norm weights: 1.16e-07
+  ok   ink2 mix S 2 D 300 nb 15: 2.80e-07
+  ok   ink2 mix S 2 D 300 nb 15, 3 queries' norms beside them: 9.56e-08
+  ok   ink2 mix S 2 D 300 nb 15, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 2 D 300 nb 15, 3 queries with their norm weights: 7.93e-08
+  ok   ink2 mix S 2 D 300 nb 15, 4 queries' norms beside them: 7.07e-08
+  ok   ink2 mix S 2 D 300 nb 15, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 2 D 300 nb 15, 4 queries with their norm weights: 6.82e-08
+  ok   ink2 mix S 1 D 2304 nb 4, float4: 1.63e-07
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 3 queries' norms beside them: 9.92e-08
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 3 queries with their norm weights: 9.93e-08
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 4 queries' norms beside them: 1.68e-07
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 1 D 2304 nb 4, float4, 4 queries with their norm weights: 1.58e-07
+  ok   ink2 mix S 3 D 4608 nb 8, float4: 1.78e-07
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 3 queries' norms beside them: 1.04e-07
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 3 queries with their norm weights: 1.13e-07
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 4 queries' norms beside them: 7.73e-08
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 3 D 4608 nb 8, float4, 4 queries with their norm weights: 1.06e-07
+  ok   ink2 mix S 2 D 300 nb 15, float4: 2.26e-07
+  ok   ink2 mix S 2 D 300 nb 15, float4, 3 queries' norms beside them: 5.93e-08
+  ok   ink2 mix S 2 D 300 nb 15, float4, 3 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 2 D 300 nb 15, float4, 3 queries with their norm weights: 6.18e-08
+  ok   ink2 mix S 2 D 300 nb 15, float4, 4 queries' norms beside them: 9.46e-08
+  ok   ink2 mix S 2 D 300 nb 15, float4, 4 queries in one launch: 0 floats differ from each alone
+  ok   ink2 mix S 2 D 300 nb 15, float4, 4 queries with their norm weights: 1.01e-07
+  ok   ink2 loop gates S 1 D 2304 G 3 slot 0: 1.84e-07
+  ok   ink2 loop gates S 1 D 2304 G 1 slot 3: 2.04e-07
+  ok   ink2 loop gates S 8 D 2304 G 3 slot 0: 2.71e-07
+  ok   ink2 loop gates S 3 D 512 G 1 slot 3: 1.08e-07
+  ok   ink2 loop gates S 1 D 2304 G 3 slot 0, fp8: 7.20e-04
+  ok   ink2 loop gates S 1 D 2304 G 1 slot 3, fp8: 5.99e-04
+  ok   ink2 loop gates S 8 D 2304 G 3 slot 0, fp8: 8.21e-04
+  ok   ink2 loop gates S 3 D 512 G 1 slot 3, fp8: 3.92e-04
+  ok   ink2 post local, q: 9.45e-08
+  ok   ink2 post local, r: 0.00e+00
+  ok   ink2 post local, K and V: 7.77e-08
+  ok   ink2 post local, rings: 0 floats differ
+  ok   ink2 post global, q: 9.79e-08
+  ok   ink2 post global, r: 0.00e+00
+  ok   ink2 post global, K and V: 8.26e-08
+  ok   ink2 post global, rings: 0 floats differ
+  ok   ink2 sconv add C 2304 CK 4 add 1: 0 outputs, 0 ring floats differ, x changed 0
+  ok   ink2 sconv add C 2304 CK 4 add 0: 0 outputs, 0 ring floats differ, x changed 0
+  ok   ink2 sconv add C 1000 CK 3 add 1: 0 outputs, 0 ring floats differ, x changed 0
+  ok   ink2 moe join D 2304 K 8: 0 outputs, 0 ring floats differ
+  ok   ink2 moe join D 1024 K 10: 0 outputs, 0 ring floats differ
+  ok   ink2 moe join D 2304 K 8, scales: 0 outputs, 0 ring floats differ
+  ok   ink2 softcap n 200000 cap 30: 6.36e-08
+  ok   ink2 softcap n 1000 cap 15: 6.36e-08
+  ok   ink2 f8mv K 2304, 5 projections: 8.14e-04
+  ok   ink2 f8mv K 3072, 1 projections: 6.31e-04
+  ok   ink2 f8mv K 4096, 2 projections: 1.34e-03
+  ok   ink2 f8mm S 100 K 2304, 3 projections: 2.19e-07
+  ok   ink2 f8mm S 1024 K 3072, 1 projections: 2.66e-07
+  ok   ink2 f8mm S 9 K 2304, 1 projections: 1.99e-07
+  ok   ink2 topk n 200058 levels 0 call 0: 128 out, over 0
+  ok   ink2 topk n 200058 levels 0 call 1: 128 out, over 0
+  ok   ink2 topk n 200058 levels 0 call 2: 128 out, over 0
+  ok   ink2 topk n 200058 levels 4000 call 0: 128 out, over 0
+  ok   ink2 topk n 200058 levels 4000 call 1: 128 out, over 0
+  ok   ink2 topk n 200058 levels 4000 call 2: 128 out, over 0
+  ok   ink2 topk n 50 levels 0 call 0: 50 out, over 0
+  ok   ink2 topk n 50 levels 0 call 1: 50 out, over 0
+  ok   ink2 topk n 50 levels 0 call 2: 50 out, over 0
+  ok   ink2 topk n 10000 levels 1 call 0: 0 out, over 1
+  ok   ink2 topk n 10000 levels 1 call 1: 0 out, over 1
+  ok   ink2 topk n 10000 levels 1 call 2: 0 out, over 1
+  ok   ink2 mix pre S 1 D 2304 nb 5 9: 0 outputs, 0 norms differ
+  ok   ink2 mix pre S 1 D 2304 nb 0 3, one query: 0 outputs, 0 norms differ
+  ok   ink2 mix pre S 4 D 512 nb 15 15: 0 outputs, 0 norms differ
+  ok   matmul_multi_x Q8_0 I 2304, 5 matrices, 3 inputs: 0 outputs differ from each alone
+  ok   matmul_multi_x Q8_0 I 1024, 5 matrices, 3 inputs: 0 outputs differ from each alone
+  ok   ink2 norm n 3 norms of 1 rows of 2304: 1.66e-07
+  ok   ink2 norm n 1 norms of 1 rows of 2304: 1.21e-07
+  ok   ink2 norm n 3 norms of 5 rows of 512: 1.15e-07
+  ok   ink2 clip 3 rows of 4 x 128, scale 1, thr 2: 4.24e-08
+  ok   ink2 clip 2 rows of 2 x 16, scale 0, thr 0.5: 0.00e+00
+  ok   ink2 clip 1 rows of 48 x 300, scale 1, thr 22.6: 1.14e-07
+  ok   ink2 dconv 2 heads of 16, 4 taps, rows 3 + 1: 8.52e-08
+  ok   ink2 dconv 8 heads of 128, 4 taps, rows 1 + 1: 1.34e-07
+  ok   ink2 dconv 1 heads of 8, 9 taps, rows 5 + 4: 1.01e-07
+  ok   ink2 dconv 3 heads of 4, 1 taps, rows 2 + 2: 0.00e+00
+cuda-inkc-check: all passed
+make[1]: Leaving directory '<build>/c'

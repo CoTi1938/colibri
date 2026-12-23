@@ -1,0 +1,387 @@
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_backend_cuda.cu -o backend_cuda_test
+already built and verified: backend_cuda_test 2c450493bbea12e6954b42c69b014dec26c8fbec10637da6addb0a6c3668641a
+./backend_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+expecting one out-of-memory line next (deliberate ~16 TB negative case):
+[CUDA] tensor allocation: out of memory
+cuda backend: q8/q4/q2/f32/e8 correctness ok on 1 device(s)
+# gemv_i8_w4's split partials with COLI_CUDA_SK_PART=0 and =1, each in its own process (the
+# switch is read once): the same bits, the buffers a stream, a call past its buffer, a graph.
+# Includes backend_cuda.cu itself, so only the test file is compiled.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_gemv_sk_part_cuda.cu -o gemv_sk_part_test
+already built and verified: gemv_sk_part_test 4d2510dec392cd40ac1c6ba03b75617ce2e55dd92f93f8dec5cd5e17f5038d8c
+./gemv_sk_part_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child SK_PART=0] 188 multiprocessors
+  [child SK_PART=0] 404203 outputs, ok
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child SK_PART=1] 188 multiprocessors
+  [child SK_PART=1] 404203 outputs, ok
+gemv_sk_part: COLI_CUDA_SK_PART=0 and =1 give the same 404203 floats, bit for bit
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_expert_group_rows_cuda.cu -o expert_group_rows_test
+already built and verified: expert_group_rows_test e0148b42c4fd47a94b613a928e1775e6bb0daa16b9211a2bc492cbeee3877b9a
+./expert_group_rows_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+fmt=1   int8-row      issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=2   int4-nibble   issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=4   int4-g16      issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=4   int4-g32      issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=4   int4-g64      issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=4   int4-g128     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=8   fp8-e4m3      issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=108 GGUF-Q8_0     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=110 GGUF-Q2_K     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=111 GGUF-Q3_K     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=112 GGUF-Q4_K     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=113 GGUF-Q5_K     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=114 GGUF-Q6_K     issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=116 GGUF-IQ2_XXS  issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=117 GGUF-IQ2_XS   issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=118 GGUF-IQ3_XXS  issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=119 GGUF-IQ1_S    issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=120 GGUF-IQ4_NL   issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=121 GGUF-IQ3_S    issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=122 GGUF-IQ2_S    issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=123 GGUF-IQ4_XS   issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=129 GGUF-IQ1_M    issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+fmt=142 GGUF-type42   issue32=ok split8x4=ok pinned32=ok  issue32 vs split: 0 differ, pinned vs split: 0 differ  BIT-EXACT
+expert group 32 rows: all bit-exact (0 of 23 formats not bit-exact)
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_cuda_init_failure.cu -o cuda_init_failure_test
+already built and verified: cuda_init_failure_test 27420501b08276e58521e7e56c2d86104947ab90b1fc5371a3356e2d29537fdd
+./cuda_init_failure_test
+[CUDA] duplicate device 0
+[CUDA] invalid device 2 (available: 0..1)
+[CUDA] stream creation: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] stream creation: out of memory
+[CUDA] select device: out of memory
+[CUDA] device properties: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] select device: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device properties: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device 1: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] invalid device 2 (available: 0..1)
+[CUDA] duplicate device 0
+[CUDA] device list change requires shutdown first
+[CUDA] device list change requires shutdown first
+[CUDA] duplicate device 0
+[CUDA] invalid device 2 (available: 0..1)
+[CUDA] stream creation: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] stream creation: out of memory
+[CUDA] select device: out of memory
+[CUDA] device properties: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] select device: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device properties: out of memory
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device 1: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] invalid device 2 (available: 0..1)
+[CUDA] duplicate device 0
+[CUDA] device list change requires shutdown first
+[CUDA] device list change requires shutdown first
+CUDA initialization rollback: PASS
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_ragged_attention.cu -o ragged_attention_test
+already built and verified: ragged_attention_test bc11f9d90f2ee9e5a51d4ee70d20513d537c46c8996a8a146eb9444053583a27
+./ragged_attention_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ragged_relative_rms=0 ragged_g64_relative_rms=0 warm_ms=78.623 cross_page_growth_ms=0.071 grow_1024_ms=1.268 steady_1024_ms=0.118
+# the Qwen vision tower's attention on the card against double precision, and its bits launch to launch
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_vision_attention_cuda.cu -o vision_attention_test
+already built and verified: vision_attention_test 19cd410e8b3ed32ce2a0a51db5de7064980ab1fe857bb2df7fc9b62e0a56b7d0
+./vision_attention_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ok   n=  37 heads=3 D= 64: worst error 4.52e-07 of sum|p v|
+ok   n=  37 heads=3 D= 72: worst error 4.81e-07 of sum|p v|
+ok   n=  37 heads=3 D= 80: worst error 6.08e-07 of sum|p v|
+ok   n=  37 heads=3 D= 96: worst error 9.58e-07 of sum|p v|
+ok   n=  37 heads=3 D=128: worst error 6.04e-07 of sum|p v|
+ok   n=   1 heads=2 D= 72: worst error 0.00e+00 of sum|p v|
+ok   n= 300 heads=4 D= 72: worst error 8.29e-07 of sum|p v|
+ok   n=1000 heads=2 D= 72: worst error 1.03e-06 of sum|p v|
+ok   D=48 refused, out untouched
+vision attention: all passed
+# the tower's matrices and whole blocks on the card against double precision
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_vision_blocks_cuda.cu -o vision_blocks_test
+already built and verified: vision_blocks_test 0e92fdb9b8fffb8a6be55ecb72247f48beaf9ee3d8c745c856ec53c471e75a3b
+./vision_blocks_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ok   linear S=   1 I=  64 O=  33: worst error 1.04e-07 of the largest output
+ok   linear S=  37 I=1152 O= 300: worst error 1.67e-07 of the largest output
+ok   linear S= 300 I= 512 O=1152: worst error 1.81e-07 of the largest output
+ok   linear S=1000 I=1536 O=1152: worst error 2.24e-07 of the largest output
+ok   blocks n=  37 heads=4 D= 72 inter=512: worst error 1.74e-07 of the largest output
+ok   blocks n= 300 heads=4 D= 72 inter=512: worst error 2.11e-07 of the largest output
+ok   blocks n=9000 heads=1 D= 64 inter=96: worst error 6.25e-07 of the largest output
+ok   D=48 refused, x untouched
+vision blocks: all passed
+# weight_at's device-side refusal (the __trap()) on real silicon. The
+# host-side half is tests/test_cuda_fmt_guard.c, which runs in the CPU
+# suite and cannot execute device code. Includes backend_cuda.cu itself:
+# weight_at is file-static, and the trap is unreachable through the public
+# API by design. Re-execs itself per probe (the trap poisons the context).
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_cuda_fmt_trap_cuda.cu -o cuda_fmt_trap_test
+already built and verified: cuda_fmt_trap_test 674d698648f27dd93a3a3e690d40a2b8e3b0fbcfd241435d3e5c866856e5d2c1
+./cuda_fmt_trap_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+-- control: supported formats decode (in-process)
+ok   fmt=0      supported: decoded in-process, weight_at = -2.87352e-16
+ok   fmt=1      supported: decoded in-process, weight_at = -91
+ok   fmt=2      supported: decoded in-process, weight_at = 5
+ok   fmt=3      supported: decoded in-process, weight_at = -1
+ok   fmt=4      supported: decoded in-process, weight_at = 5
+ok   fmt=8      supported: decoded in-process, weight_at = -0.203125
+-- the guard: dispatch must agree with the host predicate, per fmt
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=0] weight_at RETURNED -2.87352e-16
+ok   fmt=0      f32 (child-harness control): predicate says decode, silicon agrees (child exit 43)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=3] weight_at RETURNED -1
+ok   fmt=3      int2 (child-harness control): predicate says decode, silicon agrees (child exit 43)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=5] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=5      int3-g64: predicate says refuse, silicon agrees (child exit 42)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=6] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=6      E8/IQ3: predicate says refuse, silicon agrees (child exit 42)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=7] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=7      MXFP4: predicate says refuse, silicon agrees (child exit 42)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=8] weight_at RETURNED -0.203125
+ok   fmt=8      fp8-e4m3-b128: predicate says decode, silicon agrees (child exit 43)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=9] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=9      past the last defined fmt: predicate says refuse, silicon agrees (child exit 42)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=-1] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=-1     negative fmt (the old `fmt <= 4` gate admitted this): predicate says refuse, silicon agrees (child exit 42)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  [child fmt=1073741824] launch aborted: launch=no error sync=unspecified launch failure
+ok   fmt=1073741824 garbage fmt: predicate says refuse, silicon agrees (child exit 42)
+cuda fmt trap tests: ok
+# fmt=9 (bf16): decode sweep over all 65536 bit patterns against st.h's
+# bf16_to_f32, matmul parity against a double CPU reference, and the
+# scale-free contract (upload/refresh/byte count with scales == NULL,
+# plus the negative control that a scaled format still refuses NULL).
+# Includes backend_cuda.cu itself, so only the test file is compiled.
+# Runs early: it is the cheapest kernel test in the recipe and has no
+# host-dependent failure mode.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_bf16_cuda.cu -o bf16_cuda_test
+already built and verified: bf16_cuda_test 461dd4f71b05b696e94dc22e8eefa171f25c41cd376ca7dee5337b28e61676f3
+./bf16_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  decode: 65536/65536 bf16 patterns bit-exact
+  parity: 192 outputs vs the double CPU reference
+  accounting: 32896 bytes, no scale buffer charged
+  refresh: in-place update with NULL scales accepted
+  negative control: fmt=1 + NULL scales still refused
+bf16 (fmt=9) oracle: 0 failures
+ok
+# fmt=8 warp kernels (COLI_CUDA_F8_WARP): decode sweep, census + tail
+# shapes, S-invariance, NaN/denormal policy. Includes backend_cuda.cu
+# itself (kernel-level oracle), so only the test file is compiled.
+# Runs BEFORE the MXFP4 test: that one has a pre-existing exponent-255
+# failure on some hosts and would otherwise abort the recipe first.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_fp8_warp_cuda.cu -o fp8_warp_test
+already built and verified: fp8_warp_test 1ebc232e43c987ec43221e54577dfa973c2e70486d2e3afebd165ca8a02619c4
+./fp8_warp_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+decode sweep [shared-lut]: 0 mismatches
+decode sweep [hw-cvt]: 0 mismatches
+decode sweep [shared-lut, mutated entry (must bite)]: 1 mismatches
+tail 201x300 grouped vs CPU: relative RMS 3.71e-07, max ulp 2372
+tail async/take parity: bitwise OK
+census 6144x2048/2048x6144 grouped (warp) vs CPU: relative RMS 3.79e-07, max ulp 62123
+census grouped (old kernels) vs CPU: relative RMS 4.04e-07, max ulp 35856
+census grouped old vs new (informational): relative RMS 2.31e-07, max ulp 37284
+census dense fmt=8 vs CPU: relative RMS 2.19e-07, max ulp 15928
+S-invariance (S=64 vs 64x S=1): 0 mismatching rows
+grouped accumulation convention: down bitwise 2^-25, hidden 0x1p-26
+vec/byte load-path parity: bitwise OK
+mixed fmt=8/fmt=2 group falls back to per-expert MLP: bitwise OK
+NaN injection (0x7F in down row 3): 0 policy mismatches
+denormal-scale contribution: bit-exact (0x1p-129)
+dense accumulation convention: bitwise 2^-25
+OK
+# fmt=8 groups on the tensor cores (COLI_CUDA_F8_TC): within the CPU's bound, the warp kernels' bits off
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_fp8_tc_cuda.cu -o fp8_tc_test
+already built and verified: fp8_tc_test 2c87527eb53961d54d9c8fb951d9a0fefd829f9b04dbb8d9507cbeb17c5b149a
+./fp8_tc_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ fmt=8 groups on the tensor cores (COLI_CUDA_F8_TC)
+  2560 x 640 (Qwen3.8-Flash-Next): relative RMS against the CPU: warp 3.84e-07, tensor cores 4.90e-04; tensor cores against warp 4.90e-04
+  ok   2560 x 640 (Qwen3.8-Flash-Next): the tensor cores within 2e-3 of the CPU
+  ok   2560 x 640 (Qwen3.8-Flash-Next): under COLI_CUDA_F8_TC_MIN_ROWS the warp kernels' bits
+  ok   2560 x 640 (Qwen3.8-Flash-Next): COLI_CUDA_F8_TC unset, the warp kernels' bits
+  tail 320 x 192: relative RMS against the CPU: warp 3.77e-07, tensor cores 4.98e-04; tensor cores against warp 4.98e-04
+  ok   tail 320 x 192: the tensor cores within 2e-3 of the CPU
+  ok   tail 320 x 192: under COLI_CUDA_F8_TC_MIN_ROWS the warp kernels' bits
+  ok   tail 320 x 192: COLI_CUDA_F8_TC unset, the warp kernels' bits
+OK test_fp8_tc_cuda
+# The batch and ragged absorb kernels must reproduce their own output: they
+# reduce in a fixed tree order with no atomics, so two identical launches
+# that disagree have read shared memory another thread was still writing.
+# Needs both an oversubscribed grid and a token count in the affected band
+# (roughly 33..256 per block) to reach the output; the sweep covers both,
+# and one cell sits above the band on purpose. See the test's header.
+# Runs AFTER the fp8 test on purpose: this is the most schedule-sensitive
+# test in the recipe, and it should not cost the broader kernel suites if
+# it trips. It stays BEFORE MXFP4 so it still runs on the hosts where that
+# one is expected to fail.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_absorb_determinism.cu -o absorb_determinism_test
+already built and verified: absorb_determinism_test 640726916168c2563378fa76e1980a2cb5db9335892c2ec4bf04ecc66bb05052
+./absorb_determinism_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+absorb_determinism iters_per_cell=30 S_batch=128 S_ragged=128 batch_differing=0/145 batch_worst_pct_of_range=0 ragged_differing=0/29 ragged_worst_pct_of_range=0
+# fmt=8 (fp8-e4m3) kernel oracle + public API (LUT gate, dense, expert
+# group, byte accounting). Includes backend_cuda.cu itself, so only the
+# test file is compiled. Also runs BEFORE the MXFP4 test (same reason).
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_fp8_cuda.cu -o fp8_cuda_test
+already built and verified: fp8_cuda_test 194b31df705087f3b29dc24f4baf27348221822f30fba32a2fd8d3abc743c989
+./fp8_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] invalid device 1 (available: 0..0)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120
+fp8 oracle: 50 trials x 3 experts (128-blocks + row/col tails), 0 mismatches
+fp8 API: LUT gate + dense vs oracle + sync group vs oracle + async vs sync, 0 mismatches
+byte accounting: fmt=8 dense + fmt=4 grouped free() restores stats exactly
+tensor_bytes: fmt=8 dense + fmt=6 + fmt=4 grouped report exact footprint
+lut-gate lifecycle: shutdown clears; same-set re-init keeps; different-set re-init refused
+OK
+# Upload-failure ownership: a failed H2D weight copy must release the
+# bytes it allocated (weights_owned set by the malloc, not the copy).
+# Includes backend_cuda.cu itself to plant the memcpy failure, so only
+# the test file is compiled.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h tests/test_weights_owned_cuda.cu -o weights_owned_test
+already built and verified: weights_owned_test b4c7503e9e501eb805290602492f06eff4c79af5c36c5f96be2094139c63d56b
+./weights_owned_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+expecting 8 upload-failure lines next (deliberate injected H2D failures):
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+[CUDA] tensor upload: invalid argument
+control: 8 upload+free cycles of 64 MiB, free-mem delta 0 bytes
+fail-cycle 0: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 1: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 2: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 3: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 4: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 5: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 6: free 101390548992 bytes (cumulative delta 0)
+fail-cycle 7: free 101390548992 bytes (cumulative delta 0)
+weights_owned upload-failure test passed (8 fail cycles, 0 bytes cumulative)
+# MXFP4 (fmt=7) against the CPU decoder in quant.h. The reference is built
+# as C on purpose: quant.h uses _Thread_local, which nvcc's C++ front end
+# rejects, and re-implementing it for the test would defeat the comparison.
+# Built WITHOUT OpenMP (#971). This is a correctness oracle over matrices of
+# at most S=4 I=2048 O=64, so threading it buys nothing measurable, while the
+# dependency it creates has blocked this target on two hosts: a Linux box
+# whose libgomp is absent (undefined reference to GOMP_parallel, at this very
+# link step) and MSVC, whose OpenMP predates C99 loop declarations in C mode.
+# It was also the only reason the final nvcc/hipcc link here had to drag in
+# the host OpenMP runtime, so GPU_OMP_LINK goes with it.
+# The OpenMP flags are FILTERED OUT rather than overridden with -fno-openmp
+# alone: on macOS they arrive as `-Xclang -fopenmp`, which goes straight to
+# the frontend and is not necessarily undone by a driver-level -fno-openmp.
+# Getting that wrong would leave OpenMP symbols in the object while the link
+# below no longer pulls the runtime, and CI could not catch it because CI
+# never runs cuda-test. -Xclang appears nowhere else in CFLAGS.
+gcc-14 -O3 -march=native -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -MMD -MP -DCOLI_CUDA -fno-openmp -fPIC -c tests/mxfp4_ref.c -o tests/mxfp4_ref.o
+# -x none only under HIP: hip-test is `make cuda-test HIP=1`, so this
+# line also runs under nvcc for CUDA users, and nvcc accepts only c, c++
+# and cu for -x -- it fails the invocation on anything else. CI never
+# executes cuda-test, so that breakage would surface only on the next
+# CUDA box to run the suite.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_mxfp4_cuda.cu  tests/mxfp4_ref.o -o mxfp4_cuda_test
+already built and verified: mxfp4_cuda_test 175cebca0ab5cb1f44f00e1785158fa4277c337b9ceeca6df4978dbd31f25103
+./mxfp4_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  ok   resident upload              S=2   I=33    O=3    worst rel 0.00e+00
+  ok   resident refresh             S=2   I=33    O=3    worst rel 0.00e+00
+  ok   resident upload              S=2   I=257   O=5    worst rel 0.00e+00
+  ok   resident refresh             S=2   I=257   O=5    worst rel 0.00e+00
+  ok   all 16 e2m1 codes decode exactly (cpu == gpu == spec)
+  ok   decode + matmul              S=1   I=64    O=32   worst rel 2.43e-06
+  ok   recycled host slot           S=1   I=64    O=32   worst rel 6.49e-08
+  ok   multi-row batch              S=4   I=128   O=64   worst rel 1.59e-05
+  ok   recycled host slot           S=4   I=128   O=64   worst rel 1.14e-07
+  ok   wide rows (many groups)      S=1   I=2048  O=16   worst rel 8.41e-07
+  ok   recycled host slot           S=1   I=2048  O=16   worst rel 1.96e-06
+  ok   non-multiple-of-32 columns   S=1   I=96    O=8    worst rel 1.23e-07
+  ok   recycled host slot           S=1   I=96    O=8    worst rel 1.89e-07
+  ok   tail group (I%32 != 0)       S=1   I=80    O=8    worst rel 6.40e-06
+  ok   recycled host slot           S=1   I=80    O=8    worst rel 0.00e+00
+  ok   exponent 0 -> +0             S=1   I=64    O=16   worst rel 0.00e+00
+  ok   recycled host slot           S=1   I=64    O=16   worst rel 0.00e+00
+  ok   exponent 255 -> inf          S=1   I=65    O=16   worst rel 0.00e+00
+  ok   recycled host slot           S=1   I=65    O=16   worst rel 8.20e-08
+  ok   exp-255 mixed rows/groups    S=1   I=97    O=16   worst rel 2.30e-07
+  ok   exp-254+255 mixed groups     S=1   I=97    O=8    worst rel 0.00e+00
+  ok   exponent 127 -> unit scale   S=1   I=64    O=16   worst rel 8.63e-07
+  ok   recycled host slot           S=1   I=64    O=16   worst rel 0.00e+00
+  ok   after shutdown/reinit        S=2   I=128   O=32   worst rel 3.55e-06
+  ok   recycled host slot           S=2   I=128   O=32   worst rel 0.00e+00
+test_mxfp4_cuda: ok
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_mxfp4_expert_cuda.cu  tests/mxfp4_ref.o -o mxfp4_expert_cuda_test
+already built and verified: mxfp4_expert_cuda_test 77efba47455973aca46f18eb6dc6847611bac03496c08fedaa3005be2b44aa6c
+./mxfp4_expert_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ok SiTU expert S=1 D=64 I=128 b1=1.5 b2=2.5
+ok SiTU expert S=3 D=33 I=65 b1=4 b2=3
+ok SiTU expert S=2 D=129 I=31 b1=0.5 b2=0.75
+ok SiTU expert S=1 D=64 I=128 b1=1.5 b2=2.5
+# fmt=7 expert groups (grouped_hidden_mx4_dual / grouped_down_mx4): the sync, pinned and
+# issue/take calls against the expert MLP through quant.h, K%32==0 and short K, 1-9 rows
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_mxfp4_group_cuda.cu  tests/mxfp4_ref.o -o mxfp4_group_cuda_test
+already built and verified: mxfp4_group_cuda_test 2ea208e1a80582948cb7322d8d4dea9411a2da063afae4338f0b3ac7f0f88709
+./mxfp4_group_cuda_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+  ok   K%32==0 (64 x 96), 1/4/9 rows, sync: 14 rows x 64, worst |err|/row max 3.50e-07
+  ok   short K (48 x 40), 2/5 rows, sync: 7 rows x 48, worst |err|/row max 1.86e-07
+  ok   release 2560 x 640, 10 experts x 1 row, sync: 10 rows x 2560, worst |err|/row max 5.38e-07
+  ok   release 2560 x 640, 8 experts x 1-5 rows, sync: 19 rows x 2560, worst |err|/row max 4.32e-07
+  ok   short K, exponent 255 in down rows, sync: 7 rows x 48, worst |err|/row max 6.08e-08 (non-finite elements agree)
+  ok   a fmt 7 + fmt 2 group is refused (sync and issue)
+test_mxfp4_group_cuda: ok
+# Allocator footprint (#687): what a cudaMalloc really takes off the card,
+# which is what the expert tier has to be charged rather than the logical
+# byte count. Runs LAST on purpose - it is the only test here that
+# allocates in bulk to measure an amortised cost, so it should not leave
+# the card fragmented underneath a kernel test that follows it.
+"<run>/val/cc-final" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<build>/c/glibc_c23_math_compat.h backend_cuda.cu tests/test_alloc_footprint_cuda.cu -o alloc_footprint_test
+already built and verified: alloc_footprint_test 6508a8f4cb91d99f25703461370a194822cd0f8634acf5f319ba90ac60b89469
+./alloc_footprint_test
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+ok   footprint never below the request                        4096 -> 32768
+ok   footprint never below the request                        262144 -> 262144
+ok   footprint never below the request                        524288 -> 524288
+ok   footprint never below the request                        786432 -> 1048576
+ok   footprint never below the request                        786433 -> 1082401
+ok   footprint never below the request                        1048576 -> 1048576
+ok   footprint never below the request                        1048577 -> 2097152
+ok   footprint never below the request                        1572864 -> 2097152
+ok   footprint never below the request                        2097152 -> 2097152
+ok   footprint never below the request                        6291456 -> 6291456
+ok   footprint agrees with a live measurement                 786432: probe 1048576 vs measured 1048576
+ok   footprint agrees with a live measurement                 1572864: probe 2097152 vs measured 2097152
+ok   footprint agrees with a live measurement                 6291456: probe 6291456 vs measured 6291456
+ok   an aligned request is charged exactly, not inflated      6 MiB -> 6291456 (overhead 0)
+ok   repeat calls are cached, not re-probed                   500 repeat calls moved free VRAM by 0 B
+ok   tensor_vram is never below tensor_bytes                  logical 7077888, vram 7340032, padding 262144
+ok   the 0.75 MiB scale array's padding is counted            logical 7077888, vram 7340032, padding 262144
+     per-expert unaccounted (x3 matrices): 0.7500 MiB
+     #687 measured 0.741 MiB/expert, sigma 0.019
+
+test_alloc_footprint_cuda: ok

@@ -1,0 +1,25 @@
+"<run>/val/nvcc-dflash" -O3 -std=c++17 -ftz=false -arch=native -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<run>/extra-dflash/c/glibc_c23_math_compat.h backend_cuda.cu cuda_chain.cu tests/test_cuda_dflash.cu -o cuda_dflash_test
+./cuda_dflash_test
+  ok   the module has the op
+  ok   8-row blocks, Qwen3.8-27B's width, interleaved groups, added, pre: 0 of 122880 outputs differ from the CPU's bits
+  ok   8-row blocks, Qwen3.8-27B's width, interleaved groups, added, post: 0 of 122880 outputs differ from the CPU's bits
+  ok   8-row blocks, Flash-Next's width, offsets and strides, pre: 0 of 40960 outputs differ from the CPU's bits
+  ok   8-row blocks, Flash-Next's width, offsets and strides, post: 0 of 40960 outputs differ from the CPU's bits
+  ok   one block of 8, groups tiled, scaling, pre: 0 of 4096 outputs differ from the CPU's bits
+  ok   one block of 8, groups tiled, scaling, post: 0 of 4096 outputs differ from the CPU's bits
+  ok   rows alone (B 1: no predecessor), [group][tap] layout, pre: 0 of 2560 outputs differ from the CPU's bits
+  ok   rows alone (B 1: no predecessor), [group][tap] layout, post: 0 of 2560 outputs differ from the CPU's bits
+  ok   a block cut short (7 rows of an 8-row block), pre: 0 of 896 outputs differ from the CPU's bits
+  ok   a block cut short (7 rows of an 8-row block), post: 0 of 896 outputs differ from the CPU's bits
+  ok   a copy of 8 rows (Qwen3.8-27B, one stream): 0 of 40960 values differ
+  ok   Flash-Next's four streams summed, 33 rows: 0 of 84480 values differ
+  ok   top 16 of 7 rows of 248320 (a drafter's block): 0 of 112 picks differ
+  ok   top 16, the best planted at several columns: 0 of 112 picks differ
+  ok   top 16 of rows all equal: the lowest columns: 0 of 48 picks differ
+  ok   top 1 and top 32: 0 of 2 picks differ
+  ok   top 32: 0 of 64 picks differ
+  ok   a short row (V 40, K 16; slices empty past it): 0 of 64 picks differ
+  ok   one slice (splits 1): 0 of 48 picks differ
+  ok   the input as the output is refused
+  ok   a call past its buffers is refused
+all ok

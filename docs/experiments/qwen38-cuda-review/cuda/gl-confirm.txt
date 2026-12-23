@@ -1,0 +1,112 @@
+START prefix-gcc-14-native-build make -j2 -B CC=gcc-14 ARCH=native EXTRA_CFLAGS= glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:28:35 UTC 2026
+END prefix-gcc-14-native-build 0
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP  glm53
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -MMD -MP -UCOLI_
+START prefix-gcc-14-native-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:29:23 UTC 2026
+END prefix-gcc-14-native-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-14-native python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:29:23 UTC 2026
+END prefix-gcc-14-native 0
+
+OK
+START prefix-gcc-14-v3-build make -j2 -B CC=gcc-14 ARCH=x86-64-v3 EXTRA_CFLAGS= glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:29:24 UTC 2026
+END prefix-gcc-14-v3-build 0
+gcc-14 -O3 -march=x86-64-v3 -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP  gl
+gcc-14 -O3 -march=x86-64-v3 -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -MMD -MP -UCO
+START prefix-gcc-14-v3-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:29:44 UTC 2026
+END prefix-gcc-14-v3-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-14-v3 python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:29:44 UTC 2026
+END prefix-gcc-14-v3 0
+
+OK
+START prefix-gcc-14-off-build make -j2 -B CC=gcc-14 ARCH=native EXTRA_CFLAGS=-ffp-contract=off glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:29:45 UTC 2026
+END prefix-gcc-14-off-build 0
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=of
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=of
+START prefix-gcc-14-off-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:30:25 UTC 2026
+END prefix-gcc-14-off-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-14-off python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:30:25 UTC 2026
+END prefix-gcc-14-off 0
+
+OK
+START prefix-gcc-14-fast-build make -j2 -B CC=gcc-14 ARCH=native EXTRA_CFLAGS=-ffp-contract=fast glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:30:25 UTC 2026
+END prefix-gcc-14-fast-build 0
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=fa
+gcc-14 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=fa
+START prefix-gcc-14-fast-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:31:05 UTC 2026
+END prefix-gcc-14-fast-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-14-fast python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:31:05 UTC 2026
+END prefix-gcc-14-fast 0
+
+OK
+START prefix-gcc-15-native-build make -j2 -B CC=gcc-15 ARCH=native EXTRA_CFLAGS= glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:31:05 UTC 2026
+END prefix-gcc-15-native-build 0
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP  glm53
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -MMD -MP -UCOLI_
+START prefix-gcc-15-native-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:31:27 UTC 2026
+END prefix-gcc-15-native-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-15-native python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:31:27 UTC 2026
+END prefix-gcc-15-native 0
+
+OK
+START prefix-gcc-15-v3-build make -j2 -B CC=gcc-15 ARCH=x86-64-v3 EXTRA_CFLAGS= glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:31:27 UTC 2026
+END prefix-gcc-15-v3-build 0
+gcc-15 -O3 -march=x86-64-v3 -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP  gl
+gcc-15 -O3 -march=x86-64-v3 -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -MMD -MP -UCO
+START prefix-gcc-15-v3-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:31:48 UTC 2026
+END prefix-gcc-15-v3-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-15-v3 python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:31:48 UTC 2026
+END prefix-gcc-15-v3 0
+
+OK
+START prefix-gcc-15-off-build make -j2 -B CC=gcc-15 ARCH=native EXTRA_CFLAGS=-ffp-contract=off glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:31:48 UTC 2026
+END prefix-gcc-15-off-build 0
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=of
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=of
+START prefix-gcc-15-off-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:32:10 UTC 2026
+END prefix-gcc-15-off-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-15-off python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:32:10 UTC 2026
+END prefix-gcc-15-off 0
+
+OK
+START prefix-gcc-15-fast-build make -j2 -B CC=gcc-15 ARCH=native EXTRA_CFLAGS=-ffp-contract=fast glm53 tests/test_glm53_live_prefix
+Wed Dec 23 01:32:11 UTC 2026
+END prefix-gcc-15-fast-build 0
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=fa
+gcc-15 -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ffp-contract=fa
+START prefix-gcc-15-fast-check ./tests/test_glm53_live_prefix
+Wed Dec 23 01:32:33 UTC 2026
+END prefix-gcc-15-fast-check 0
+glm53 live-prefix policy: 12 checks passed
+START prefix-gcc-15-fast python3 -B -m unittest -v tests.test_glm53_prefix_store tests.test_glm53_prefill_batch
+Wed Dec 23 01:32:33 UTC 2026
+END prefix-gcc-15-fast 0
+
+OK

@@ -1,0 +1,15 @@
+Verified all files <prior>/gpu-int4/c/qwen38_tiny_int4
+Verified all files gpu-int4/c/qwen38_tiny_int4
+Verified all files direct-target/c/qwen38_tiny_int4
+788674b9274251dd085b5554c3b044b09c072f9f2d1aa79dde294e53b9cefc10  <run>/probe-new/c/qwen38-native
+Matching tokens: 8/8
+chain=1 slots=4 arena=1 OK <run>/probe-new/c/qwen38-native KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows
+chain=1 slots=4 arena=0 OK <run>/probe-new/c/qwen38-native KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows
+chain=1 slots=2 arena=1 OK <run>/probe-new/c/qwen38-native KV_SLOTS=2: 4 requests as they are alone, 11 decode steps, 17 rows
+chain=1 slots=2 arena=0 OK <run>/probe-new/c/qwen38-native KV_SLOTS=2: 4 requests as they are alone, 11 decode steps, 17 rows
+Matching tokens: 8/8
+chain=0 slots=4 arena=1 OK <run>/probe-new/c/qwen38-native KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows
+chain=0 slots=4 arena=0 OK <run>/probe-new/c/qwen38-native KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows
+chain=0 slots=2 arena=1 OK <run>/probe-new/c/qwen38-native KV_SLOTS=2: 4 requests as they are alone, 11 decode steps, 17 rows
+chain=0 slots=2 arena=0 OK <run>/probe-new/c/qwen38-native KV_SLOTS=2: 4 requests as they are alone, 11 decode steps, 17 rows
+PASS exact INT4 fixture. Both chain settings, 2/4 slots, with/without expert arena.

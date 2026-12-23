@@ -1,0 +1,2231 @@
+Step 17 on macOS arm64, Apple Clang 21
+67940b7443c3e4a3259898d98560c2a909c20343
+Tree fb0c571fc34466d13587e26f64afd5db05e3415c
+
+The C chain test uses a simulated CUDA backend. Device compiler invocations are syntax checks.
+make -n prints commands without running them. A zero exit also allows tests to report skips.
+
+== build ==
+make -s -j1 EXTRA_CFLAGS=-O1 tests/test_qwen38_cuda_chain tests/test_l7_slru_d2d tests/test_l8_prefill_verify qwen38
+Exit 0
+
+== test_qwen38_cuda_chain ==
+./tests/test_qwen38_cuda_chain
+Exit 0
+[chain] qwen38: 120.3 MiB shared across dense and expert passes, up to 4096 rows per group
+[dflash] unsupported Qwen4 target_hidden_reduction: unknown
+[dflash] next-layer mix requires a following target layer
+[dflash] the drafter's mixed rows failed: drafts off
+[chain] qwen38: a hybrid step's host shares on a thread of their own (COLI_CUDA_CHAIN_HOST_THREAD=0: the recording thread's)
+[chain] qwen38: the host's step refused layer 1's experts
+[chain] qwen38: the host's step refused layer 0's experts
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[chain] qwen38: the K/V mirrors' bits: 8 (the card holds the experts: 0.50 GiB left by the trunk, 0.00 GiB of experts, 0.00 GiB of mirrors in 8 bits at 64 positions; COLI_CUDA_KV_KBITS and COLI_CUDA_KV_VBITS set them)
+[place] auto: dev 0 holds 6.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.49 GB left for experts
+[qtier] dev 0: budget 0.49 GB for experts (~10783 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 13.0 MB of trunk (lmhead yes, 0 dnproj layers), 0.49 GB left for experts
+[qtier] dev 0: budget 0.49 GB for experts (~10644 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 19.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.48 GB left for experts
+[qtier] dev 0: budget 0.48 GB for experts (~10505 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 26.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.47 GB left for experts
+[qtier] dev 0: budget 0.47 GB for experts (~10366 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 32.6 MB of trunk (lmhead yes, 0 dnproj layers), 0.47 GB left for experts
+[qtier] dev 0: budget 0.47 GB for experts (~10227 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 39.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.46 GB left for experts
+[qtier] dev 0: budget 0.46 GB for experts (~10088 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=4/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 64 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 45.6 MB of trunk (lmhead yes, 0 dnproj layers), 0.46 GB left for experts
+[qtier] dev 0: budget 0.46 GB for experts (~9949 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 4/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 52.2 MB of trunk (lmhead yes, 0 dnproj layers), 0.45 GB left for experts
+[qtier] dev 0: budget 0.45 GB for experts (~9808 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.12 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.2 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.12 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.05 GB trunk + experts, budget 0.45 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 13.9% (hit=10 miss=62)
+Speed: 4232.80 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 81 frames (3546 ops, 0 matmuls), 0.0 ms waiting for the device, 1.3 ms of routed experts on the host, 0.8 MiB on the device; per decode step 0.00 ms waiting, 0.16 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 10 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 58.8 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9667 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.12 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+[chain] qwen38: a step of 1 rows at position 6 failed (the device lost to the chain, at line 9070); the CPU runs from here on
+[chain] qwen38: the device was lost; rebuilding the state of 6 positions on the CPU, which runs from here on
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.4 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.12 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 48 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 75.0 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.5% (hit=11 miss=85)
+Speed: 2155.75 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 2 forwards, 30 frames (4087 ops, 0 matmuls), 0.0 ms waiting for the device, 0.6 ms of routed experts on the host, 0.8 MiB on the device; per decode step 0.00 ms waiting, 0.23 ms of experts (2 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 2 decode steps after another, 10 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 58.9 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9666 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+resident weights loaded in 0.0s | RSS after load: 0.12 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.12 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 13.9% (hit=10 miss=62)
+Speed: 2659.57 tok/s (0.0s for 8 tokens)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 65.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.44 GB left for experts
+[qtier] dev 0: budget 0.44 GB for experts (~9524 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.12 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/11 drafts) | wiring b, Q38_MTP_FORCE=reject | fixed depth, by position: 1 0.0% (0/6) 2 0.0% (0/5) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.46 3:1.99, rho 0.44, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.12 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 128 | 0 tensors, 0.00 GB VRAM used (0.06 GB trunk + experts, budget 0.44 GB)
+[qtier] VRAM hit rate: 88.9 % | swaps 0 (0 in place)
+Expert cache hit rate: 10.2% (hit=19 miss=168)
+Speed: 1709.04 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 121 frames (6409 ops, 0 matmuls), 0.0 ms waiting for the device, 3.3 ms of routed experts on the host, 0.9 MiB on the device; per decode step 0.00 ms waiting, 0.35 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 117 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 16 MTP head rows and 11 drafts' logits on the card
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 72.1 MB of trunk (lmhead yes, 0 dnproj layers), 0.43 GB left for experts
+[qtier] dev 0: budget 0.43 GB for experts (~9383 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.12 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/11 drafts) | wiring b, Q38_MTP_FORCE=reject | fixed depth, by position: 1 0.0% (0/6) 2 0.0% (0/5) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.56 3:2.04, rho 0.53, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.13 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 128 | 0 tensors, 0.00 GB VRAM used (0.07 GB trunk + experts, budget 0.43 GB)
+[qtier] VRAM hit rate: 88.9 % | swaps 0 (0 in place)
+Expert cache hit rate: 10.2% (hit=19 miss=168)
+Speed: 1453.49 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 8 forwards, 82 frames (7953 ops, 0 matmuls), 0.0 ms waiting for the device, 2.5 ms of routed experts on the host, 1.0 MiB on the device; per decode step 0.00 ms waiting, 0.32 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 7 decode steps after another, 263 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 78.8 MB of trunk (lmhead yes, 0 dnproj layers), 0.42 GB left for experts
+[qtier] dev 0: budget 0.42 GB for experts (~9240 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.13 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 100.0% (4/4 drafts) | wiring b, Q38_MTP_FORCE=accept | fixed depth, by position: 1 100.0% (2/2) 2 100.0% (2/2) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.60 3:2.06, rho 0.51, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.13 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.08 GB trunk + experts, budget 0.42 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.2% (hit=10 miss=79)
+Speed: 3618.27 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 4 forwards, 60 frames (9112 ops, 0 matmuls), 0.0 ms waiting for the device, 1.4 ms of routed experts on the host, 1.1 MiB on the device; per decode step 0.00 ms waiting, 0.29 ms of experts (4 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 4 drafts from the draft list's lm_head rows on the card
+[chain] qwen38: 3 decode steps after another, 139 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 13 MTP head rows and 4 drafts' logits on the card
+[chain] qwen38: 3 greedy rows picked on the card, no logits down (COLI_CUDA_CHAIN_GREEDY_CARD=0: the logits)
+[env] QT_NO_WARMSTART is not read by qwen38 (it belongs to qwen36) -- it will have no effect
+== Qwen3.8-Flash-Next native text engine | cache=1/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_fp8_mtp/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=1/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qwen38] MTP head mtp.*: wiring b (a norm per stream, fc_hidden per stream), RoPE base 50000, 0.03 MiB resident; routed experts F8_E4M3 from the snapshot, cache 1 (Q38_MTP_CAP) x 0.00 MiB = 0.00 GiB full
+[qwen38] MTP norm weights, mean: embedding -0.0093, hidden -0.0028, mixer 0.0015 (q38_rms0 scales by 1+w; a plain norm's weights would sit near 1)
+[qtier] qwen38: 0.01 GiB asked for the CUDA chain (its mirrors at 8192 positions, its scratch and own matrices)
+[place] COLI_PLACE=auto
+[qtier] dev 0: 2.0 GB free, allowance 0.5 GB
+[place] auto: dev 0 holds 85.5 MB of trunk (lmhead yes, 0 dnproj layers), 0.42 GB left for experts
+[qtier] dev 0: budget 0.42 GB for experts (~9098 experts) after trunk
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: fp8 expert tier on (RAM LRU 1/layer stays; experts stream to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 76 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: the MTP head's layer on device 0 too (its routed experts the host's step; Q38_MTP_CHAIN=0: the head on the CPU)
+[chain] qwen38: the FP8 routed experts run in the host's step every layer (the tier's card and the CPU), not in the chain's frame
+[chain] qwen38: 4 layers on CUDA device 0 (3 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: native FP8, 768 bytes (0.00 MiB) per expert + 0.0 MiB resident scale bank; cache 1/layer x 4 layers = 0.00 GiB full; 1.6 GB available now holds 4/layer
+[qwen38 MTP] draft vocabulary: top 64 + 3/4 rule + conversation, no counts file at ./qwen38_tiny_fp8_mtp/.coli_vocab yet
+resident weights loaded in 0.0s | RSS after load: 0.13 GB
+[qwen38 expert I/O] parallel reads unavailable: cache holds 1 experts/layer but the route needs 2; lower --ctx/Q38_MAXT or raise --ram; using serial expert reads
+TTFT: 0.00 s (time to first token)
+[qwen38 MTP] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 100.0% (4/4 drafts) | wiring b, Q38_MTP_FORCE=accept | fixed depth, by position: 1 100.0% (2/2) 2 100.0% (2/2) 3 0.0% (0/0)
+[qwen38 spec gate] run: T(1) 0.3 ms, rows 2:1.63 3:2.06, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 2.33 tokens/forward (3 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+[qwen38 MTP] run: draft list 64 tokens on average, 100.0% of picks inside, 0 ids appended, 0 rebuilds
+
+PEAK RSS: 0.13 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 16 | q_skips 0
+[qtier]   dev 0: hits 40 | 0 tensors, 0.00 GB VRAM used (0.08 GB trunk + experts, budget 0.42 GB)
+[qtier] VRAM hit rate: 71.4 % | swaps 0 (0 in place)
+Expert cache hit rate: 11.2% (hit=10 miss=79)
+Speed: 3755.87 tok/s (0.0s for 8 tokens)
+[chain] qwen38: 4 forwards, 120 frames (10270 ops, 0 matmuls), 0.0 ms waiting for the device, 1.4 ms of routed experts on the host, 1.2 MiB on the device; per decode step 0.00 ms waiting, 0.27 ms of experts (4 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 4 drafts from the draft list's lm_head rows on the card
+[chain] qwen38: 3 decode steps after another, 134 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 13 MTP head rows and 4 drafts' logits on the card
+[chain] qwen38: device memory for 1 rows refused; the per-matrix path
+[chain] qwen38: device memory for 1 rows refused; the per-matrix path
+[chain] qwen38: the K/V mirrors grow from 32 to 64 positions (3 of 3 layers from free memory, 0.00 GiB of the expert arena) in 0 ms; the host's rows go up again
+[chain] qwen38: the K/V mirrors at 64 positions did not fit: 64 positions (0 MiB) refused, 3 of 3 layers in free memory (0 MiB of a long prompt's buffers given back), 0 MiB from the end of the prompt staging (0 MiB left to it)
+[chain] qwen38: device memory for the K/V mirrors at 64 positions refused (0 MiB, 2048 MiB free); the per-matrix path
+[chain] qwen38: a decode step's pooled experts on the CPU: 10.00 ms a step of 1 with the CPU's, 11.00 over the bus
+[chain] qwen38: a decode step's pooled experts read by the device over the bus: 11.00 ms a step of 1 with the CPU's, 10.00 over the bus
+[chain] qwen38: a decode step's pooled experts on the CPU: 10.00 ms a step of 1 with the CPU's, 9.90 over the bus
+[chain] qwen38: a decode step's pooled experts read by the device over the bus: 10.00 ms a step of 1 with the CPU's, 9.00 over the bus
+  ok   integrated device without ATS keeps the ordinary path
+  ok   integrated device with ATS accepts late GGUF experts
+  ok   a discrete device stays off the late path
+  ok   weights outside a GGUF stay off the late path
+  ok   a native int4 sidecar stays off the late path
+  ok   a compact group grows only when both the workspace and the row buffers fit
+  ok   slice allocation failure keeps both KV buffers and releases every new allocation
+  ok   never replace a live attention cache
+  ok   disjoint dense phases share storage while both KV views stay outside the dense slices
+  ok   the owner and its views give back the original budget
+  ok   paged one-row read uses the paired projections once
+  ok   unsupported weights retry through the original multi-projection
+  ok   a failed paired launch propagates without retry
+  ok   a batch or a missing injection skips the pair
+  ok   nonpaged reads keep the previous dispatch
+  ok   a row with published activation codes keeps the consuming multi-projection
+  ok   an earlier backend without the paired callback uses the original launch
+  ok   no compact exchanges without enough uncommitted host memory
+  ok   compact transfers round down to whole slots and stop at one batch
+  ok   preserve the original compact queue for uncertain or slow transfers
+  ok   compute the transfer window from the actual expert size and measured link
+  ok   rank only repeated pooled routes from active layers, breaking ties by layer
+  ok   an empty step schedules no compact exchanges
+  ok   a larger route set falls back before reading any ids
+  ok   compact decoding compares the sampled slots past the first eligible resident
+  ok   equally frequent residents keep the stronger prior
+  ok   a pending copy and a mirror never become compact victims
+  ok   an already free slot wins over a sample of occupied slots
+  ok   no candidate when every slot is pending or the class is empty
+  ok   no CUDA history for a missing chain
+  ok   the profile requires a supported device
+  ok   a compatible paged chain shares the CUDA expert profile
+  ok   a failed paged chain retains the ordinary history
+  ok   the nonpaged general chain keeps the ordinary history
+  ok   Qwen4 cannot inherit a Flash-Next prior
+  ok   a different expert geometry keeps the ordinary history
+  ok   non-GGUF weights keep their existing initialization
+  ok   PLE zero dot product passes half the value
+  ok   PLE small nonzero dots retain the signed floor
+  ok   chain PLE gate agrees at zero
+  ok   released RadixArk capture
+  ok   declared sum overrides layout
+  ok   other causal layout keeps sum
+  ok   declared mix independent of causal mask
+  ok   unsupported reduction refused
+  ok   last-layer mix refused before loading weights
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen3.8 stream sum, source and feature strides
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   Qwen4 next mix copied with C=1 and preceding layer id
+  ok   legacy tap, first layer and multiplexed rows do not overwrite next-mix features
+  ok   feature capacity failure disables drafting
+  ok   rows another prompt's: not saved
+  ok   more rows than the cache holds: not saved
+  ok   rows [0, 3) saved, their bytes counted
+  ok   rows [0, 3) back at every layer and head, the rest untouched
+  ok   the drafter's place: 3 rows of the prompt, ready to draft at 3
+  ok   another drafter's shape: refused
+  ok   drafter off: neither
+  ok   default confidence uses the chosen token's raw logit
+  ok   selector confidence uses the adjusted winner at temperature two
+  ok   second position follows the selected predecessor
+  ok   equal scores keep the first candidate
+ a decode step's hybrid layers' host shares while the recording thread's launches wait for the stream
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   every expert on the card: no share, the thread not even started
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   two hybrid layers, the next layer's launches past the queue: the host's word comes
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   six hybrid layers in a row
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   the first layer hybrid, the layers after it all the card's
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   a share the host refuses: its word still comes, the device does not wait out its bound, the forward is lost
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   the first layer's share refused, the layers after it all the card's: the forward still hears of it
+       the device waited 0.000 s at most, gave up 0 time(s); the forward failed
+  ok   a frame lost after a hybrid wait: the device let go, the forward lost
+       the device waited 0.000 s at most, gave up 0 time(s); the forward ok
+  ok   a forward after a lost one: the thread's books start clean
+  ok   prompt chunk (n > Q38CC_DM_ROWS) uses the host-share thread
+       the device waited 0.250 s at most, gave up 2 time(s); the forward ok
+  ok   COLI_CUDA_CHAIN_HOST_THREAD=0, the share served once the next layer is recorded: the device waits out its bound (the stall)
+  ok   seven draft positions
+  ok   auto depth and wide counters
+  ok   native MTP keeps three positions
+  ok   gate includes sixth and seventh conditional rates
+ a prompt chunk's rows
+  ok   2048 rows a chunk unset: a 1628-token prompt's pooled experts over the bus once
+  ok   COLI_CUDA_CHAIN_ROWS=512 the rows before
+  ok   within 1..8192
+ the chain on the fake card
+  ok   GGUF with a Flash-capable backend keeps the exact schedule
+  ok   disabling KV compression keeps Flash
+  ok   compressed mirrors use the paged chain
+  ok   Qwen4 uses the general chain
+  ok   MXFP4 uses the general chain
+  ok   multiple conversations use the chain with places
+  ok   a shorter ops table does not expose the new callback
+  ok   a backend without the Flash schedule keeps its own ABI
+  ok   ordinary forward fills both mixed feature taps
+  ok   two-lane forward matches ordinary feature rows
+  ok   layer-major forward matches ordinary feature rows
+ a picture's 3D positions on the chain
+  logits against the CPU's: the chain 0.000948 with the picture's positions, 0.000478 without; the positions move them 0.0142
+  ok   the forwards with and without a picture's positions ran on the chain's frames
+  ok   with a picture's positions the chain is as near the CPU as without them
+  ok   the picture's positions move the logits well past the chain's distance from the CPU
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   engine with every layer on the chain stays within the oracle's limits
+  ok   the forwards ran through the chain's frames
+ a frame that fails mid-run
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998309 max_abs=0.000794828 (limit 0.01) PASS
+  ok   the state rebuilt on the CPU, the run within the oracle's limits
+  ok   the fault fired
+ the same without the chain
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998231 max_abs=0.000790715 (limit 0.01) PASS
+  ok   the per-matrix run stays within the oracle's limits
+  ok   no frame reached the card
+ MTP draft rejection with the chain on the fake card
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   rejected MTP drafts roll back and remain within the oracle's limits
+  ok   rejected MTP verification ran through chain frames
+  ok   MTP verification wrote DeltaNet chain snapshots
+  ok   the MTP head's layer ran on the card
+ the MTP head on the CPU beside the chain (Q38_MTP_CHAIN=0)
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   the head on the CPU, the drafts within the oracle's limits
+ a greedy run's verify rows picked on the card
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   the drafts the card picked stand, within the oracle's limits
+  ok   a verify's rows picked on the card, no logits down
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998191 max_abs=0.00078176 (limit 0.01) PASS
+  ok   COLI_CUDA_CHAIN_GREEDY_CARD=0: the logits down, the same tokens
+ a refusal of the card's memory gives the K/V mirrors back
+  ok   the second layer's mirrors refused: the per-matrix path
+  ok   the first layer's mirrors and the second's half given back
+  ok   the scratch refused: every mirror given back
+  ok   the chain stays off: a later forward takes nothing from the card
+  ok   a refused growth leaves no mirror on the card
+ the promotions' brake
+  ok   unset: the default threshold
+  ok   the threshold clamped to 0-100
+  ok   no routes yet: no brake
+  ok   90 % of the routes on the card: the frame promotes nothing
+  ok   the window at 80 %: promotions again
+  ok   a prompt chunk weighs its rows: 97.6 % over the window
+  ok   the braked frames counted
+  ok   just under the threshold: no brake
+  ok   a frame of misses holds the window while it is in it
+  ok   past the window it is forgotten
+  ok   COLI_CUDA_CHAIN_PROMOTE_HITS=0: never
+ a prompt chunk's pooled slots on the CPU, by expert
+  ok   unset: a prompt of up to Q38CC_PC_ROWS rows computes its pooled experts on the CPU
+  ok   the grouped kernel ran over every expert
+  ok   an expert of up to four rows: each slot the decode step's bits
+       the nine-row expert against the decode step's kernel: 0.00e+00 of the row's norm
+  ok   an expert of more rows: the unpack's arithmetic, within 1e-3 of the row's norm
+  ok   mixed up pitch independent of slot padding in both CUDA schedules
+  ok   the grouped kernel ran over every expert
+  ok   an expert of up to four rows: each slot the decode step's bits
+       the nine-row expert against the decode step's kernel: 0.00e+00 of the row's norm
+  ok   an expert of more rows: the unpack's arithmetic, within 1e-3 of the row's norm
+ a decode step's pooled slots on the server's threads
+  ok   the server: one thread up
+  ok   each job's rows: q38cc_dm_serve's bits, decode and verify rows
+  ok   a verify's slots of one expert went through its matrices together
+  ok   the forward closed, its jobs and slots in the books
+  ok   a failed frame: the jobs skipped, the host's word past them
+  ok   and the next forward served
+  ok   a job without a pooled slot the device went on from: no rows, no word
+  ok   one with pooled slots: served, its word written
+  ok   the server: four threads up
+  ok   each job's rows: q38cc_dm_serve's bits, decode and verify rows
+  ok   a verify's slots of one expert went through its matrices together
+  ok   the forward closed, its jobs and slots in the books
+  ok   a failed frame: the jobs skipped, the host's word past them
+  ok   and the next forward served
+  ok   a job without a pooled slot the device went on from: no rows, no word
+  ok   one with pooled slots: served, its word written
+ the int4-g64 sidecar's pool: its records' slots on the CPU's pairs and on the server
+       the pairs against the dequantized reference: 1.55e-07 of the row's norm
+  ok   the int4 pool's pairs: the records' gate, up and down at i4_off, within 1e-5 of f64
+  ok   the server: four threads up for the int4 pool
+  ok   each int4 job's rows: the CPU's pairs' bits, decode and verify rows
+  ok   the int4 forward closed, its jobs in the books
+ a decode step's pooled experts: the CPU's or the bus's, measured (q38cc_pd_*)
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the CPU faster: the CPU's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus faster: the bus's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus 1 % faster: still the CPU's
+  ok   the paths by turns, the decode table only on the CPU's
+  ok   the bus 10 % faster: the bus's
+  ok   the decided path until the next round, which measures again
+  ok   a prompt's rows: not measured, the CPU's
+  ok   COLI_CUDA_CHAIN_POOL_READ=0: not measured
+ the MTP head's experts in Q2_0 for the card (q38cc_q2_0_block)
+  ok   random blocks within the grid's error
+  ok   a block of zeros decodes to zeros
+  ok   a flat block, positive or negative, decodes to itself
+ a prompt chunk's staging: the layers it runs in the frame
+  ok   the framed layers' pooled experts have their copies
+  ok   a layer that can miss: no places, no copies
+  ok   its entries in the chunk's table the same as the decode's
+  ok   paged prefill shares one workspace for whole chunks and sorted groups
+  ok   compact paged plan covers a deficit, preserves an existing fit and rejects impossible budgets
+the chain's reserve as a plan (Qwen4-35B-A3B's geometry, no card)
+  ok   the defaults at 32768 positions ask 3.675 GiB: the state once, the MTP head's 3 copies, a group's f16 copies, the DeltaNet prep's scratch
+  ok   a DFlash drafter asks every copy, 67 MiB each more than the head's 3
+  ok   a prompt row is 0.71 MiB of the reserve
+  ok   the head off the card asks for less
+  ok   a shorter segment asks for less
+  486 plans, 194 rooms with none, 194 of them a plan with the staging or the mirrors' start lowered
+  ok   the table has rooms that fit a plan and rooms that fit none
+  ok   where none fits, the staging or the mirrors' first capacity lowered, within the room
+  ok   a plan's reserve is within the room, and is the reserve of that plan
+  ok   less room never gives an earlier step
+  ok   room for what was asked leaves the plan as it is
+  ok   the rows first, then the segment, the head last
+  ok   the positions, the staging and what the user set are kept
+  ok   32768 positions: the room of 1024 rows is short of the defaults'
+  ok   32768 positions on the 8 GB card: 1024 rows, the segment and the head kept
+  ok   65536 positions: the room of a 4096-row segment is short of 8192's
+  ok   65536 positions on the 8 GB card: 256 rows and 4096 a segment, the head kept
+  ok   a byte short of 256 rows and a 256-row segment: the head off, and the largest rows and segment that fit without it
+  ok   COLI_CUDA_CHAIN_ROWS set: its rows or no plan
+  ok   65536 positions into 1 GiB, the staging and the mirrors' start kept: no plan
+  ok   65536 positions into 1 GiB: the mirrors start lower, 256 rows, the head off
+ Lotto 1: ws_arena, dn_arena, lazy KV16 sync, pool r16 read, round-robin hysteresis & fused settle
+  ok   ws_arena overlaps sub-layer scratch in fewer CC_DEV bytes
+  ok   q38fx_scratch keeps ch->rows stride on smaller steps
+  ok   dn_arena slices DeltaNet layers into one allocation
+  ok   prefix save synchronizes the active Flash chain
+  ok   q38fx_sync_kv unpacks/packs lazy mirrors into host FP16 K/V and FP32 IK
+  ok   q38fx_pool_expert_raw locates expert matrix in pool_buf
+  ok   warm window (>=80% hit): PROMOTE_MIN=2 blocks single-hit eviction while advancing round-robin cursor
+  ok   round-robin cursor promotes layer 1 instead of starving behind layer 0
+  ok   SETTLE_FUSED queues table update without an extra synchronous submit
+  ok   q38fx_frame_begin flushes settled entries inside the main frame
+  ok   POOL_READ=1 decode step stays on GPU bus
+  ok   POOL_READ=1 prefill chunk keeps pool_cpu when POOL_READ_PREFILL=0
+OK test_qwen38_cuda_chain: Qwen3.8's chain on the card gives the oracle's tokens
+
+== test_l7_slru_d2d ==
+./tests/test_l7_slru_d2d
+Exit 0
+[chain] qwen38: PROMOTE_D2D audit: expert 10's staged bytes differ from the pool's; it comes over the bus
+  ok   grouped prompt counts keep empty slots, heat saturation, wrapping counts and every residence class
+  ok   per-row prompt respects Q38_HIST_PROMPT
+  ok   grouped prompt respects Q38_HIST_PROMPT
+Lotto 7: 16-bucket LFU-Main + 5% Window SLRU and D2D promotions
+ caps, 16-bucket Main, recency Window and cold-boot fast admit
+  ok   6 slots in one class: Main cap 5 (95%, 1 Window), all in PROB before decode rebuild
+  ok   probation starts in key order
+  ok   first use: back of Window, not Main
+  ok   second use inside 16 frames: Main bucket 2
+  ok   Main fills to cap 5 (0,1,2,3,4), slot 5 stays in Window
+  ok   hotter Window hit (heat 10) demotes coldest Main slot (key 2, heat 2) to Window and enters bucket 9
+  ok   16-bucket lists consistent after promotions and demotion
+  ok   cold-boot slot (conv_used==0) fast-admits first sight over head
+  ok   one slot in a class: Main cap 0
+  ok   no pool copy: slot pinned, Main cap 4 from 5 eligible
+  ok   a hit on a pinned slot counts no miss
+ admission: direct-to-Main LFU, W-TinyLFU rescue, seed, recency, pressure
+  ok   warm Window, first sight colder than Main and equal pre-bucket: refused
+  ok   second sight inside 16 frames: admitted over Window head (slot 2)
+  ok   direct-to-Main LFU: hotter candidate (heat 50) evicts Main coldest directly with land_st=PROT
+  ok   settled newcomers: Window recruit lands in PROB, direct-LFU recruit lands in Main bucket 13
+  ok   W-TinyLFU rescue: hot Window head rescued to Main, Main coldest evicted instead
+  ok   t<=16, bucket greater: seed
+  ok   t<=16, equal bucket: refused
+  ok   t>16, pressure and +3 buckets: seed
+  ok   t>16, pressure but +1 bucket (b=2 vs b=1): refused
+  ok   t>16, +3 buckets but no pressure: refused
+  ok   recent: admitted whatever the buckets
+  ok   not first, not recent: refused
+  ok   a Window head used in this very frame is not taken
+  ok   lists consistent after the rule's table
+ prefill top-pre batch, begin_decode, heat_tick decay and state hash
+  ok   prefill top-pre batch picks highest pre[k] (14 over 15) into coldest slot (0) tagged PROT
+  ok   begin_decode puts warm slots in Main while preserving busy slot's PROT tag
+  ok   settled prefill winner (heat 80) enters Main bucket 14 and demotes colder slot to Window
+  ok   heat_tick halves heat and re-buckets Main slots cleanly
+  ok   two rebuilds in a row leave the same state hash
+  ok   the hash follows the bucket/list layout
+ D2D promotions from the retained stage
+  ok   decode can promote a live retained image
+  ok   layer-major prefill retires host offsets and device tags together
+  ok   a short prompt tail cannot promote overwritten decode bytes
+  ok   an idle unbind keeps the binding
+  ok   binding wrap skips the invalid zero tag
+  ok   mode 0: both over the bus
+  ok   lists consistent after the planner
+  ok   mode 1: the survivor by scatter (bytes equal the pool's), the other over the bus
+  ok   lists consistent after the planner
+  ok   the survivor's slot holds its bytes, not the poison
+  ok   mode 2: a promotion the stage cannot serve is deferred before any slot is taken
+  ok   lists consistent after the planner
+  ok   the survivor's slot holds its bytes, not the poison
+  ok   mode 3: stage bytes equal the pool's, still by scatter
+  ok   lists consistent after the planner
+  ok   the survivor's slot holds its bytes, not the poison
+  ok   scatter refused: the D2D entry is dropped, the bus entry stays queued
+  ok   the refused slot is free again, its expert still the pool's
+  ok   no slot left busy without an owner
+  ok   mode 3: a corrupted staged byte is counted and the bus serves the expert
+ the retained stage's logs: which experts survive
+  ok   prefix layer: both survive, at their offsets
+  ok   an expert that ends at the cut survives, in a layer that is not the last
+  ok   the next one, in the tail of a layer that is not of the last serial, does not
+  ok   a tail layer of the last serial survives
+  ok   wrong binding and stale epoch are ignored
+  ok   four survivors counted (keys 1, 2, 17, 19)
+  ok   after a reset (binding changed) the old logs say nothing
+  ok   a key marked twice is rewritten once
+  ok   clear takes the marks off
+ the policy switch
+  ok   default: the class policy
+  ok   legacy: the old picker
+  ok   0: the old picker
+  ok   class: the class policy
+  ok   a multiplexed step keeps the old picker
+ warm-hit backbone guard, STAGE_RING per-layer floor, and CUDA dev_rolled rollback
+  ok   low-resident (<35%) at warm >=85%: 1-hit decode miss still fast-admits over cold-boot slot
+  ok   high-resident (>=35%) at warm >=85%: 1-hit decode miss refused over cold-boot slot
+  ok   high-resident (>=35%) at warm >=85%: recurring miss (recent=1) admitted over cold-boot slot
+  ok   STAGE_RING floor blocks cross-layer eviction when off in [sc-4, sc]
+  ok   STAGE_RING floor allows same-layer replacement
+  ok   STAGE_RING floor does not block layers already above stage_cap
+  ok   CUDA dev_rolled=2: device buffers swap, host DN_rec/DN_conv/PLE pointers stay untouched, ple_history restored
+  ok   host fallback (dn_where!=DEV): host DN_rec/DN_conv/PLE pointers swap as before
+ Lotto 1: VERIFY_BANKS=8/16, P2 vb_reuse/copied_u, PROMOTE_HITS=99 hi_res, and SLRU_ADAPT ghost
+  ok   low-residency (<35%): default VERIFY_BANKS=8 and PROMOTE_HITS=97
+  ok   high-residency (>=35%): default VERIFY_BANKS=4 and PROMOTE_HITS=99
+  ok   VERIFY_BANKS=16 override rounds to 16
+  ok   VERIFY_BANKS=12 rounds down to power-of-two 8
+  ok   P2 frame 1: first Region B placement is a fill (0 reuse)
+  ok   P2 frame 2: same expert in same bank counts 1 true reuse hit
+  ok   P2 frame 3: binding change clears bank occupancy (no stale hit)
+  ok   SLRU_ADAPT stays off on hi_res (>=35%)
+  ok   SLRU_ADAPT activates on low-residency (<35%)
+  ok   20 warm slots: Main cap 19, prot_n 19
+  ok   10/32 (<35%): Main full at 9 (1..9), Window holds slot 0
+  ok   SLRU_ADAPT=1 admits cold miss over Window victim (key 0) and records Window ghost
+  ok   Window ghost hit on key 0 raises win_pm 190->200, shrinks Main cap 9->8 and demotes Main coldest so prot_n <= cap
+  ok   SLRU_ADAPT=2 stays off on Turn 1 (had_prior_turn==0)
+  ok   SLRU_ADAPT=2 stays off on >=1024-row prefill turn (e.g. p2048/32K)
+  ok   SLRU_ADAPT=2 resets widened win_pm back to 5% on >=1024-row prefill turn
+  ok   SLRU_ADAPT=2 activates on incremental multi-turn turn (had_prior_turn==1, turn_pre_rows=504 < 1024)
+OK test_l7_slru_d2d: the class policy and the D2D promotions keep their books
+
+== test_l8_prefill_verify ==
+./tests/test_l8_prefill_verify
+Exit 0
+OMP: Warning #96: Cannot form a team with 4 threads, using 3 instead.
+OMP: Hint Consider unsetting KMP_DEVICE_THREAD_LIMIT (KMP_ALL_THREADS), KMP_TEAMS_THREAD_LIMIT, and OMP_THREAD_LIMIT (if any are set).
+Lotto 8: STAGE_FIFO 3-phase partitioning, 4-bank verify cache & SNAP_UP
+  ok   both lanes preserve supplied streams at a nonzero chunk offset
+  ok   both lanes embed the correct token and absolute position without host streams
+  ok   an older backend keeps its original options
+  ok   query the device selected by the chain
+  ok   a preview never allocates a vocabulary buffer
+  ok   a preview must fit a whole normalized HC row
+  ok   a full host pool on Ada can preview the router input
+  ok   a compatible Ampere pool reuses the idle output for the preview
+  ok   a compatible Blackwell pool can preview before the attention residual
+  ok   a small resident fraction still benefits from the router preview
+  ok   a large resident fraction keeps the original prediction
+  ok   temporary eviction cannot change the captured predictor
+  ok   Ada retains its existing prediction schedule
+  ok   an older backend keeps its existing expert prediction
+  ok   a split pool keeps its existing transfer schedule
+  ok   drafts cannot lend their output buffer
+  ok   the preview is disabled on unrecognized devices
+  ok   respect the automatic policy opt-out
+  ok   keep the ordinary router on untested HC layouts
+  ok   a covered Ada split shares idle storage below ten movable steps
+  ok   share the ordinary decode stage on a covered, host-heavy split only
+  ok   Ampere may use the same idle space
+  ok   keep the short bank available for shared KV windows
+  ok   the compact chunk still has its own layout
+  ok   older devices keep the ordinary transfer bank
+  ok   a partial file cache cannot lend device slots
+  ok   low traffic preserves the ordinary split admission policy
+  ok   a covered split can rank the movable class at sustained pressure
+  ok   rank uses observed demand without a file prior
+  ok   a split with less than one replaceable step keeps its existing banks
+  ok   a small mapped split ranks scarce movable slots independently of SM
+  ok   no ranking when every slot is pinned
+  ok   one movable mapped slot can still rank its candidates
+  ok   multiplexed rows keep their existing admission policy
+  ok   a slow link keeps its original admission policy
+  ok   low traffic does not enable ranking on a small mapped split
+  ok   never rank a file-backed split
+  ok   split prefetch shares the window without changing grouped or explicit limits
+  ok   only a split with a wider bank can retain the route map during a prompt
+  ok   speculative execution keeps its own transfer map
+  ok   a complete host pool keeps its existing transfer schedule
+  ok   a partial file cache must keep its own staging policy
+  ok   a slow link keeps demand staging
+  ok   a slow link retains the original projection batches
+  ok   a partial file cache cannot lend host pointers or qualify for a wider stage
+  ok   an unknown transfer capacity cannot enable wider prefetch
+  ok   unknown device occupancy keeps demand transfer
+  ok   both lookahead banks leave more than a batch for routed misses on a fast split
+  ok   a wide bank does not override the slow-link fallback
+  ok   a one-byte shortfall keeps the ordinary prefetch policy
+  ok   an Ampere split can use two banks without shrinking the routed batch
+  ok   a streaming layer uses demand copies once the prompt outgrows its bank
+  ok   keep early fetches only while the routed rows fit beside both banks
+  ok   one bank on a large backed split can retain a complete prompt but not a suffix
+  ok   a prompt larger than the expert count keeps demand batches
+  ok   a large device-only area leaves the map to demand batches
+  ok   a small resident set limits map retention to the actual bank width
+  ok   a second temporary bank keeps its own projection slots
+  ok   with no lookahead a small turn can use the whole routed slot map
+  ok   short rows never override the link fallback
+  ok   exactly half a layer keeps lookahead and its routed slot map
+  ok   a truncated slot does not increase coverage
+  ok   fixed slots keep their dedicated projection policy
+  ok   a missing transfer layout keeps the existing schedule
+  ok   host backups of resident experts do not require speculative copies
+  ok   Ada keeps its existing split policy
+  ok   extra staging room does not enable prefetch on legacy devices
+  ok   the staging map is never counted as a weight slot
+  ok   fixed experts keep the bank chosen by the loan planner
+  ok   three passes can cover the widest layer of fixed weights
+  ok   dense fixed prompts prefer projection batches beyond three passes
+  ok   short whole prompts still overlap copies in a narrow bank
+  ok   the narrow path applies above one row per expert
+  ok   whole prompts may overlap copies on a fixed split with spare demand slots
+  ok   one reused prefix row keeps the existing fixed-weight batching schedule
+  ok   small fixed banks always use projection batches
+  ok   a fixed split keeps prefetch after widening the small transfer bank
+  ok   fixed weights on a fast Blackwell split permit prefetch without changing allocation
+  ok   a partial bank on Ampere may prefetch from the registered pool
+  ok   a constrained link keeps demand reads even with a partial bank
+  ok   an outstanding promotion keeps both banks out of prefetch
+  ok   legacy devices keep demand reads with a partial bank
+  ok   unknown devices keep the original transfer schedule and allocation order
+  ok   absent capability query is safe
+  ok   automatic CUDA preset
+  ok   float reference opts out
+  ok   block float path opts out
+  ok   explicit per-kernel opt-out wins
+  ok   an unrelated model has no automatic profile
+  ok   bundled Qwen3.8 CUDA profile
+  ok   no built-in CUDA seed when disabled
+  ok   individual profile opt-out
+  ok   an invalid explicit profile keeps the ordinary path
+  ok   no arena loan keeps the small limit
+  ok   profiled cold prompt can borrow a 32k group
+  ok   MTP keeps its existing group limit
+  ok   explicit group limit wins
+  ok   an accepted overlap leaves Z to the side stream
+  ok   never retry after the backend reports an execution failure
+  ok   a declined overlap projects Z once and keeps the fused convolution
+  ok   a failed serial Z cannot advance recurrent state
+  ok   a partial GGUF source retains its host matrix
+  ok   different device strides keep the original CPU layout
+  ok   only proved GGUF device copies can replace the host matrix
+  ok   device readback restores the exact original CPU bytes
+  ok   the CPU keeps the restored matrix through repeated reads
+  ok   a partial GGUF source retains its host matrix
+  ok   different device strides keep the original CPU layout
+  ok   only proved GGUF device copies can replace the host matrix
+  ok   device readback restores the exact original CPU bytes
+  ok   the CPU keeps the restored matrix through repeated reads
+  ok   a standalone group preserves graph space and cannot strand one chunk
+  ok   a standalone segment preserves graph space after the residuals and both row buffers
+  ok   the last reader still owns its layer while earlier copies finish
+  ok   a completed layer releases its read reservation exactly once
+  ok   stage exactly one complete layer when the available score workspace covers the gap
+  ok   a complete device mirror or a short context keeps all the extra staging
+  ok   only the growth beyond the base mirror comes out of optional staging, down to zero
+  ok   use the smaller of free RAM and unused decimal RAM_GB, without charging RSS twice
+  ok   no overcommit on an exhausted or unknown host
+  ok   small deficits keep the full transfer bank at the loan boundary
+  ok   only replace a sorted bank when two full projection batches still fit
+  ok   widening within the original staging budget keeps both scratch and the minimum bank
+  ok   an oversized fixed table or missing budget keeps the small transfer bank
+  ok   a partial layer fits the sorted transfer limit at every expert stride
+  ok   the smaller mapped bank has to save space and leave seven eighths of a top-k pass
+  ok   a mapped bank changes staging without changing chunk rows
+  ok   a later ordinary placement uses the regular bank
+  ok   small batches keep the larger of the minimum stage and the widest layer's share
+  ok   one upload buffer fits the widest selected expert across mixed layer sizes
+  ok   refuse an incomplete first or second slot and an invalid deficit
+  ok   the staging limit admits only complete slots in heat order
+  ok   leave the original pool intact without a shortfall or a viable split
+  ok   misses alone fit exactly and explicit loan opt-out wins
+  ok   back a contiguous device tail without replacing the order of misses or skipping a large expert
+  ok   actual per-layer strides and padded slots have different limits
+  ok   a missing slot map declines the loan
+  ok   an unbacked device expert survives a refused loan
+  ok   a promotion cannot evict the only copy
+  ok   backed slots alone can be lent, including the boundary slot
+  ok   only a complete unified pool with multiple blocks can overlap reads
+  ok   the pool read override keeps separate allocation and read passes
+  ok   write the mock expert tensors
+  ok   parallel expert reads preserve the matrices and leave padding intact
+  ok   mixed up file stride and padded pool slot are independent
+  ok   one contiguous logit copy preserves the selected row and its bounds
+  ok   greedy output remains on the device
+  ok   direct mapped logits use a separate graph key
+  ok   a later chunk respects the destination offset
+  ok   a short device buffer leaves multi-row host logits intact
+  ok   no allocation is needed when the greedy buffer is absent
+  ok   manual setup leaves the prompt stage alone
+  ok   manual setup keeps normal staging
+  ok   partial chunks need compute beyond the bank transfer
+  ok   allow for half a MiB of rounding
+  ok   a slower transfer hides the arithmetic at the same row count
+  ok   override still requires the 256-row tile
+  ok   the largest projection must fit beyond the two banks
+  ok   ordinary staging may still own the slice
+  ok   no dense pass with a missing slice
+  ok   honor the dense cache opt-out
+  ok   separate single-chunk opt-out
+  ok   grouped and ordinary staging keep their schedule
+  ok   one chunk with early copies on a fast link
+  ok   faster interconnect can sustain more copy blocks
+  ok   cap the grid before converting to an integer
+  ok   slow or unknown link keeps the original dense pass
+  ok   slow or unknown link keeps the original copy grid
+  ok   slow or unknown link keeps the original dense pass
+  ok   slow or unknown link keeps the original copy grid
+  ok   slow or unknown link keeps the original dense pass
+  ok   slow or unknown link keeps the original copy grid
+  ok   slow or unknown link keeps the original dense pass
+  ok   slow or unknown link keeps the original copy grid
+  ok   slow or unknown link keeps the original dense pass
+  ok   slow or unknown link keeps the original copy grid
+  ok   an older backend gets the ordinary binding
+  ok   pass a hint only on a tuned prompt binding
+  ok   backend without the optional callback
+  ok   manual setup keeps normal fetch ordering
+  ok   a complete prompt stage on a fast link can reuse the placement tail
+  ok   first, final, short and undersized stages keep the original transfer lists
+  ok   split hints reset predictions without granting placement or rollback rights
+  ok   a previous mirror alone cannot re-enable prediction
+  ok   split hints leave no device allocation
+  ok   router prefetch opt-out
+  ok   slow links keep the original transfer lists
+  ok   no estimates without the two prefetch banks
+  ok   a first turn keeps normal placement
+  ok   fetch without admission is limited to one eligible chunk
+  ok   a reused prefix retains the conversation policy
+  ok   normal replacement remains available under pressure
+  ok   warm fetch stays off on slower links
+  ok   warm fetch opt-out
+  ok   router opt-out also disables warm fetch
+  ok   the CPU must be able to wait for the estimates
+  ok   count free slots below the floor, excluding pending promotions
+  ok   released slots reduce the pressure expected in decode
+  ok   an empty, hot or inconsistent routing window cannot enable advance copies
+  ok   pressure uses the observed share of host routes
+  ok   returned prompt slots still predict pressure when most routes have been streamed
+  ok   unknown capacity or an empty step cannot enable speculative copies
+  ok   both transfer sizes fit on the fast link
+  ok   skip slow links, unknown rates, padded buffers and transfers that outlast the projections
+  ok   the same route frequencies have the same weight after different prompt lengths
+  ok   bounded history handles full counters and an untouched layer
+  ok   a complete normalized history keeps its distribution
+  ok   a mapped window alone does not change promotion
+  ok   a sparse cache uses bounded history under sustained transfer pressure
+  ok   larger resident sets keep their promotion policy
+  ok   half or fewer streamed routes keep the original history
+  ok   a reset cannot turn into a large unsigned count
+  ok   the ordinary arena uses its existing step threshold
+  ok   reserve CPUs for the device and limit the width of the worker team
+  ok   reject a slow CPU, a slow bus and unknown measurements
+  ok   only send CPU work when enough independent transfers remain
+  ok   a prefix hit keeps the conversation
+  ok   a decode row never starts another turn
+  ok   do not reclassify a partly processed prompt
+  ok   slower links keep the old replacement policy
+  ok   a partial pool keeps its replacement policy
+  ok   explicitly disabled prompt placement stays off
+  ok   a fresh request can use placement without erasing the earlier turn
+  ok   a short follow-up keeps useful residents
+  ok   preserve a set serving at least 95 percent of routes
+  ok   a fresh prompt can adapt under pressure
+  ok   a prefix hit supersedes the earlier fresh request
+  ok   open a scratch profile
+  ok   incomplete layer is rejected
+  ok   read full profile, signed margin and both endpoints
+  ok   reject a usage counter over 1024
+  ok   reject trailing bytes after the last expert
+  ok   unprofiled routing keeps the ordinary transfer policy
+  ok   group bank shares a byte budget by default and respects explicit counts
+  ok   single-chunk transfer budget is bounded
+  ok   one interrupted copy cannot skew link tuning
+  ok   an isolated peak or failed timing cannot enable fast-link tuning
+  ok   consistent high bandwidth survives one outlier on any generation
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   fallback estimate survives a slow or unknown link
+  ok   an existing decode probe remains authoritative
+  ok   slow or unknown link keeps transfer budgets
+  ok   slow link keeps the turn policy
+  ok   measured link uses a time budget
+  ok   faster links use the real rate with the same memory and override limits
+  ok   verification uses measured upload throughput
+  ok   fast link respects the staging bank capacity
+  ok   an explicit count overrides calibration
+  ok   automatic FIFO stays within a two-chunk group
+  ok   a long prompt can use suffix scores on a fast sparse card
+  ok   turn history keeps precedence
+  ok   explicit staging policy keeps precedence
+  ok   explicit staging policy keeps precedence
+  ok   explicit staging policy keeps precedence
+  ok   packed quant size and rows determine the transfer budget
+  ok   a s[chain] qwen38: shared KV needs 0.211 GB outside the arena including graph headroom, 0.009 GB free
+[chain] qwen38: shared KV at 4353 positions, 0.011 GB of host rows, 0.009 GB device window and pooled keys
+lower link keeps routing and placement unchanged
+  ok   skip FIFO when a layer spills
+  ok   no adaptive fetch without a profile
+  ok   a small arena retains the generated frequency longer
+  ok   the bank budget is independent of the number of resident experts
+  ok   new turn clears the old scores and uses the larger arena
+  ok   a narrative without suffix scores uses the ordinary history
+  ok   suffix scores are normalized
+  ok   the default keeps the conversation policy
+  ok   allocate turn counters
+  ok   allocate prompt histogram
+  ok   first completed answer initializes the conversation history
+  ok   the configured weight blends observations with calibrated reuse
+  ok   the prompt histogram is independent of the generated rows
+  ok   the warm transfer budget scales with fresh rows and honours explicit settings
+  ok   a warm tail can use the full group path
+  ok   explicit tail overrides the warm policy
+  ok   a later turn can rank residents by the earlier answer
+  ok   two turns of different lengths have equal influence
+  ok   the prompt estimate favours the most recent request
+  ok   reused KV state retains the prior estimate
+  ok   a cold prompt drops the preceding conversation
+  ok   reset drops earlier observations
+  ok   zero disables the blend
+  ok   out-of-range percentage rejected
+  ok   wrong expert count rejected
+  ok   MTP retains its own policy
+  ok   an empty answer leaves placement unchanged
+  ok   a slow link keeps the normal expert floor
+  ok   partial host pools cannot lend the extra slots
+  ok   a smaller complete group fits the temporary loan
+  ok   return the group before decode and retain the permanent floor
+  ok   the group left no live device storage
+  ok   the original KV arena estimate applies before the host window
+  ok   a shared KV cannot evict device-only residents
+  ok   incomplete coverage cannot prove a device residency floor
+  ok   a few device-only slots do not activate high residency
+  ok   a legacy backend keeps the original exchange limit
+  ok   the fastest links respect the exchange batch bound
+  ok   budget exchanges using the configured slot size and measured link
+  ok   a slow link keeps its original exchange count
+  ok   ignore a missing or invalid bandwidth estimate
+  ok   rank single-copy replacements across layers while preserving the number of slots per layer
+  ok   a short turn can still promote a retained expert
+  ok   a quarter of host misses needs ordinary replacements
+  ok   a current per-layer bank hit does not evict a pinned peer
+  ok   the linear transfer tail is not a retained bank
+  ok   a stale offset does not suppress an exchange
+  ok   a narrow bank keeps its existing exchange policy
+  ok   slow links keep the original retained policy
+  ok   leave busy slots alone and require repeated use above the incumbent
+  ok   a pending upload cannot be exchanged a second time
+  ok   both sides of an exchange must be in bounds
+  ok   reject a layout mismatch or a truncated pool block before writing anything
+  ok   a temporary buffer shorter than one weight preserves every stripe
+  ok   replacing a slot twice keeps its boot image and the most recent requested bytes
+  ok   a temporary buffer shorter than one weight preserves every stripe
+  ok   replacing a slot twice keeps its boot image and the most recent requested bytes
+  ok   a displaced boot owner remains available for reset
+  ok   reset restores boot ownership and preserves every other weight at its recorded host offset
+  ok   repeating the reset does not exchange a restored slot again
+  ok   exclusive weights use existing scratch without allocating another slot
+  ok   a normal device mirror leaves the original stage in place
+  ok   room for one exact layer
+  ok   a movable pool keeps its staging policy between the two coverage thresholds
+  ok   fixed experts can borrow a complete layer when the full pair still does not fit
+  ok   an incomplete transfer bank on a fixed split can borrow within one segment
+  ok   a half-full second chunk can share the layer while a small tail stays on its usual path
+  ok   the final partial segment does not split a long prompt into pairs
+  ok   a slower link does not acquire a new prompt loan
+  ok   a slower link cannot borrow for a short fixed split
+  ok   a bank that already supports a full pair keeps its original allocation
+  ok   a full pair keeps its original buffer for short prompts
+  ok   a permanent bank leaves pair routing alone
+  ok   the transfer plan must be available before using the loan FIFO
+  ok   an isolated pair can use both chunks of a complete fixed-weight loan
+  ok   the split FIFO only targets a pair of full groups
+  ok   a partial pool retains its own routing path
+  ok   explicit routing keeps priority over the split FIFO
+  ok   a larger cache keeps its original staging plan
+  ok   a fast link can serve two chunks from a full stage
+  ok   a slow link keeps its original path for a larger cache
+  ok   overflow excludes the full staging option
+  ok   returning the down bank invalidates its addresses without releasing the original stage
+  ok   an overflowing layer size cannot trigger a loan
+  ok   an explicit staging request is preserved
+  ok   a tight tail never displaces a device-only expert
+  ok   refusing a stage loan restores the original segment length
+  ok   a short group uses an aligned partial stage without crossing the expert floor
+  ok   grouped intermediate can take the idle stage without another device allocation
+  ok   return views on the old and new staging buffers together
+  ok   a failed replacement cannot leave the old stage bound as hidden scratch
+  ok   an active decode staging binding excludes the recycled buffer
+  ok   a seven-chunk tail fits the full stage with four chunks together
+  ok   prompt staging uses only view descriptors, leaving decode untouched
+  ok   prompt staging follows the last scratch allocation and ends at the permanent boundary
+  ok   release returns all slots to decode and invalidates addresses from the previous prompt
+  ok   a larger group can keep one complete layer and all its inputs without a new allocation
+  ok   returning the input view restores the prior group limit and decode bank
+  ok   a small decode bank leaves the full input and transfer stage in the arena
+  ok   a group that would displace a staged weight keeps the original routing limit
+  ok   a split pool with device KV can route a complete segment in the arena
+  ok   less usable arena space restores the original split groups without shortening the segment
+  ok   device KV retains the original group limit on a slower link
+  ok   a slower link keeps its original group plan
+  ok   a larger input group cannot consume the bytes reserved for weights
+  ok   six chunks and a full layer fit exactly with the intermediate in the idle bank
+  ok   the narrow slice and temporary views end before the next request
+  ok   a smaller arena, a slow link or an opt-out retains four chunks
+  ok   a smaller arena, a slow link or an opt-out retains four chunks
+  ok   a smaller arena, a slow link or an opt-out retains four chunks
+  ok   eight chunks can use a wider slice within the original idle bank
+  ok   a smaller idle bank still holds eight chunks at the minimum stripe width
+  ok   a short final tile fits two balanced groups without a third layer fetch
+  ok   one block less space for weights selects six chunks and a wider slice
+  ok   a large partial bank keeps eight chunks at the pair coverage boundary
+  ok   the next request regains its untrimmed bank
+  ok   below the coverage boundary prefer a smaller group with a complete layer
+  ok   the down slice uses spare bytes only after a complete layer and the inputs fit
+  ok   the down slice uses spare bytes only after a complete layer and the inputs fit
+  ok   three chunks must fit above the last device-only expert
+  ok   a fourth chunk without staging pressure retains the original planner
+  ok   the three-chunk plan needs a complete output slice
+  ok   three chunks borrow only backed bytes and keep all staging
+  ok   the next request regains its ordinary buffers and group width
+  ok   a narrow remainder with little mapped traffic keeps a complete routed group
+  ok   return the group without moving fixed slots or keeping an output view
+  ok   room for the four inputs keeps the ordinary scratch planner
+  ok   a bank covering the pair keeps its wider grouping
+  ok   fixed weights retain their existing staging plan at the eight-chunk boundary
+  ok   a small mapped share does not displace resident experts
+  ok   larger resident sets keep their ordinary pair
+  ok   a high-pressure pair shares its output and keeps the remaining gate/up area
+  ok   a high-pressure pair shares its output and keeps the remaining gate/up area
+  ok   eight residuals alone do not cover the routed inputs of a mapped group
+  ok   a single row matrix cannot hold both the routed inputs and outputs
+  ok   one missing output block keeps the staged output plan
+  ok   a complete eight-chunk input and output keeps the ordinary planner
+  ok   disabling two-pass staging preserves the down bank
+  ok   four chunks leave a disjoint gate/up tail above the pinned experts
+  ok   ending the group restores the full arena and releases its tail view
+  ok   the full pool needs room for residuals and inputs above the decode floor
+  ok   an active placement keeps its input and staging tables
+  ok   a slow connection keeps its ordinary full-pool groups
+  ok   full-pool groups keep the bank and use disjoint activation slices
+  ok   releasing a full-pool group restores the original widths and ownership
+  ok   one chunk keeps the single-pass output buffer
+  ok   an incomplete group reserves only its live chunks
+  ok   an incomplete group reserves only its live chunks
+  ok   an incomplete group reserves only its live chunks
+  ok   partial-layer batches retain their own grouping
+  ok   a slow link keeps its ordinary staging
+  ok   four chunks use a full bank before its table is rebuilt
+  ok   ending a full staged group returns its borrowed output and width
+  ok   the transient staging view owns no device memory
+  ok   the temporary bank fits its aligned suffix and at least three complete strides
+  ok   a captured graph keeps its original bank
+  ok   an undersized or overflowing combined window is declined
+  ok   a refused block preserves the original stage
+  ok   decode, key and value slices own one block without overlapping
+  ok   compact rows reuse the idle bank and both windows without a second allocation
+  ok   decode gets the same bank and KV windows back
+  ok   a tight arena keeps the separate window layout
+  ok   the compact window owner is released exactly once
+  ok   refill rejects both sides of the actual scratch interval
+  ok   a small cache leaves slots free when the final copy budget is below one expert
+  ok   without a placement prior only the backed hot row lands, with ownership still unpublished
+  ok   the refill uses no persistent device storage
+  ok   manual mode leaves grouping alone
+  ok   an unsupported device does not allocate a route mirror
+  ok   an inactive placement can mirror the current segment independently of a stale layer
+  ok   a smaller group uses the same mirror
+  ok   a larger group can publish all route IDs
+  ok   an existing placement keeps its original join path
+  ok   the route mirror needs no extra device memory
+  ok   group accounting stops at the last live route in a partial chunk
+  ok   the mirror starts with the final chunk and leaves its padding alone
+  ok   a complete final chunk still replaces the entire mirror
+  ok   old backend keeps full QSA scratch
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   only a known compatible device can batch long QSA scores
+  ok   multiplexing keeps full QSA scratch
+  ok   bound only large prompt score planes
+  ok   bound the extra stage by the workspace difference, retaining PLE segments
+  ok   short contexts and narrow lanes do not lend score memory
+  ok   no credit when another workspace user is larger
+  ok   an incompatible device keeps all score rows
+  ok   score stride follows lane and verification views
+  ok   starting the service before KV allocation leaves the QSA plan pending
+  ok   the first real capacity sets the QSA start
+  ok   later requests keep the established capacity
+  ok   resident and general chains start at the same capacity
+  ok   QSA batches keep the correct input, output and causal offsets
+  ok   narrow score planes preserve the last partial batch
+  ok   QSA capacity follows growth, clipping and later reuse of the same mirror
+  ok   the same score budget and block stride determine the logical launch size
+  ok   only a logical tail below 32 gets separate FP32 scores, including unaligned output rows
+  ok   a resident prompt takes its full score capacity only when the mirror hint is enabled
+  ok   a wider prefill starts with the first ordinary segment when the experts do not fit
+  ok   all prompt sizes through 8192 keep the scorer of every row in wide and narrow workspaces
+  ok   QSA views leave no live storage
+  ok   appending does not advance the released index prefix
+  ok   rewriting a suffix reopens its raw index pages
+  ok   a fresh prompt can release the same raw index pages again
+  ok   private KV cannot lend its working windows
+  ok   compact prefill checks each mapped window and leaves the wider prefetch path alone
+  ok   a live decode cache keeps both windows
+  ok   verification cannot lend the windows
+  ok   prefill transfers only live rows at each KV head stride
+  ok   a contiguous chunk retains its device prefix and preserves half bits
+  ok   rewinding a layer reloads the mapped prefix
+  ok   a layer change cannot reuse its predecessor's keys or values
+  ok   publish the new device rows to both mapped planes without changing earlier or later rows
+  ok   release both planes and invalidate the window
+  ok   a recurrent layer can lend the value window when there is no prefix transfer
+  ok   the next prefix transfer and the current attention layer keep their value windows
+  ok   consecutive recurrent layers can reuse the value window
+  ok   pending mirror setup blocks the window loan
+  ok   placement keeps its existing workspace
+  ok   a private value plane cannot be borrowed
+  ok   skip empty, invalid or not yet written prefixes
+  ok   the current attention layer still owns the window
+  ok   the two planes retain head strides and stop before the new rows
+  ok   a failed copy cannot publish a valid window
+  ok   prefetch reuses the existing device window
+  ok   a short window cannot cache per-layer rows
+  ok   the selector, layer slots and metadata fit without aliasing
+  ok   the last partial block fits without changing the offload threshold
+  ok   a backend without dense staging leaves the original planes active
+  ok   an older operations table keeps ordinary selected rows
+  ok   metadata reuses the tail of the key plane
+  ok   releasing the window drops the tags and their contiguous prefix
+  ok   an ordinary or mandatory mirror stays on its original path
+  ok   the whole list must fit the measured cold transfer budget
+  ok   the optional mirror reserves room for the embedding table and system
+  ok   compact prefill requires a real saving, a backed arena and sufficient combined memory
+  ok   a small arena can lend slots if every expert is backed on the host
+  ok   a partial promotion table cannot offer a small full pool
+  ok   ordinary arenas retain the existing mirror growth policy
+  ok   small unbacked slots cannot be used for KV growth
+  ok   prefer a device bank that fits the backed tail exactly
+  ok   never replace live host rows
+  ok   leave unlike host and device KV formats separate
+  ok   preserve graph headroom outside the loan
+  ok   a refused pooled-key allocation returns all new pages and preserves the host
+  ok   map the host cache once without changing the half-word or index strides
+  ok   the last position survives host resume without a self-copy
+  ok   the CPU keeps the only KV copy after CUDA fallback
+  ok   serve shutdown releases every shared allocation exactly once
+  ok   as the context grows, lend a smaller whole group within the available host rows
+  ok   late segments keep the ordinary layout when the suffix is too small
+  ok   a warm suffix can overflow even with a valid initial estimate
+  ok   retry the smaller group and retain its whole boundary slot
+  ok   a retry resets every span before laying out its slots
+  ok   a fast Ada split can use future KV space within the first segment
+  ok   only complete groups of four through sixteen standard chunks qualify
+  ok   other devices keep their short-prompt policy
+  ok   the original long-prompt threshold still applies
+  ok   keep the standard plan on a slow link
+  ok   a partial stage needs its existing transfer space
+  ok   a fixed split must fit the whole pair and its layer in the available KV suffix
+  ok   a wider fixed bank keeps its pair policy when the link is slow
+  ok   a fast fixed-expert bank can cover an incomplete final chunk
+  ok   a pair requires two full chunks and sufficient unused mapped space
+  ok   an incomplete loan must pay for its copies on the link
+  ok   multi-segment prompts retain their loan policy
+  ok   a long fixed-bank prompt can use four complete chunks without splitting into pairs
+  ok   only shorten a fixed-bank segment for a complete layer, never for scratch alone
+  ok   a slow link keeps the long segment intact
+  ok   a complete transfer stage needs only the group workspace from the arena
+  ok   a slow link keeps its direct group layout
+  ok   a partial stage cannot be treated as a full layer
+  ok   an arena with enough free slots never moves weights
+  ok   a loan that cannot fit a layer can still cover all four chunks of activations
+  ok   activation loans are bounded by the usable host suffix after packing
+  ok   a loan cannot consume the resident floor
+  ok   count the idle bank only once when it can cover eight chunks
+  ok   a smaller bank falls back to four chunks with separate scratch
+  ok   a live transfer must keep its buffer
+  ok   aliasing cannot lower the resident floor
+  ok   a full context and a live host prefix cannot lend rows
+  ok   a longer device prefix cannot lend live rows
+  ok   each KV head and the raw index have separate suffix bounds
+  ok   the last expert cannot cross a head boundary
+  ok   overlap is not a capacity failure
+  ok   pack both experts into distinct free rows
+  ok   copy complete slots to the reserved host rows
+  ok   both live prefixes are intact and both backup rows are exact
+  ok   cancel restores owners, bytes and tables exactly once
+  ok   the KV loan leaves no additional device allocations
+  ok   the ordinary allocation policy skips registration
+  ok   a registered KV plane is a mapped download buffer
+  ok   registration failure retries the same plane and uses ordinary buffers for the rest
+  ok   count only matching reserved planes in the host memory budget
+  ok   a refused registration stops preparation without losing completed planes
+  ok   the mirror takes ownership of an exact-size index plane once
+  ok   a different size takes the normal allocation path
+  ok   cancellation releases only unclaimed host pages
+  ok   a complete reservation is bounded by the layer count
+  ok   chain teardown drops unfinished preparations
+  ok   a large future KV plane can be populated during registration
+  ok   declining the optional mapping retries the same size in the ordinary pool
+  ok   routed scratch fits in PLE after every live shared-expert buffer
+  ok   smaller and larger workspaces keep separate expert scratch
+  ok   insufficient PLE space prevents sharing
+  ok   absent PLE prevents sharing
+  ok   unknown shared projection keeps separate storage
+  ok   mixing and shared experts keep disjoint workspace from normalization
+  ok   ordinary pools keep normalization separate
+  ok   a full layer on a split pool can share normalization
+  ok   verify snapshots keep their own layout
+  ok   detect the current workspace view
+  ok   remove the view without freeing the backing buffer
+  ok   growth removes only the parked view during a loan
+  ok   returning a loan cannot restore an invalidated slice
+  ok   return a grouped loan to an unchanged workspace
+  ok   all workspace and loan allocations released
+  ok   rank by predicted reuse, break ties by ID, then order by pool offset
+  ok   coalesce adjacent weights without disturbing a different layer's requests
+  ok   gate, up and down land in the chosen bank with no alias of a skipped expert
+  ok   a tighter mapped window can still fit eleven chunks when twelve no longer fit
+  ok   eleven chunks keep the same resident floor and require room for every byte
+  ok   a full 32K pass retains the default segmentation when it fits
+  ok   an oversized window cannot wrap the scratch allowance
+  ok   a large partial segment keeps full 128-row expert tiles
+  ok   a partial expert tile or a tiny final chunk retains the original segmentation
+  ok   the terminal chunk respects the arena budget
+  ok   the larger group leaves one third of the original arena
+  ok   both the next KV growth and the current floor limit the group
+  ok   the arena checks reject invalid capacities before subtracting
+  ok   a manual group size alone cannot release a large workspace
+  ok   each group width preserves the final expert offsets
+  ok   each group width preserves the final expert offsets
+  ok   each group width preserves the final expert offsets
+  ok   a group without placement needs an independent final pass
+  ok   preserve all inputs before the final layer
+  ok   a complete group keeps the right trailing activations and routes
+  ok   a partial extra chunk keeps the full workspace
+  ok   a declined short MLP discards every unpublished copy
+  ok   complete terminal groups can reuse the host route rows
+  ok   a short final chunk supplies only the rows retired by the grouped router
+  ok   an eighth chunk with a complete suffix counts even when the last tile ends early
+  ok   an earlier segment, short group or partial tile does not consume suffix scores
+  ok   a slow link keeps the original fill policy
+  ok   an incomplete pool cannot supply suffix fills
+  ok   avoid extra transfers with enough ordinary slots
+  ok   a wide group can rank the already scheduled copies
+  ok   a large expert budget keeps the ordinary scores
+  ok   both suffix windows count live routes and skip invalid IDs
+  ok   a reused route mirror ignores stale IDs after the final live row
+  ok   single final logit remains eligible
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   saved answer and its full logit suffix fit in a sorted group
+  ok   mismatched answer boundary keeps full prefill
+  ok   ordinary multi-row request keeps full prefill
+  ok   incomplete or oversized logit requests keep full prefill
+  ok   non-profiled prompt keeps every expert row
+  ok   preserve explicit fetch count
+  ok   answer suffix keeps the existing final fetch fence
+  ok   other layers and ordinary prompts keep their budget
+  ok   full MLP keeps its fetch budget
+  ok   other consumers keep every row
+  ok   earlier layers remain intact
+  ok   last sorted group retains the right input, output and route offsets
+  ok   ragged 640-wide down keeps the full prompt
+  ok   unknown quant keeps full prefill arithmetic
+  ok   disabled HCM keeps full prefill arithmetic
+  ok   short rows remain intact
+  ok   separate sum pass keeps original layout
+  ok   last complete sorted slot at the end of staging
+  ok   neither CPU batch leaves a complete down matrix on the card
+  ok   neither CPU batch leaves a complete down matrix on the card
+  ok   a stale reverse map cannot admit another expert
+  ok   FIFO may place down in a different bank
+  ok   a single copy cannot span two FIFO banks
+  ok   FIFO down crossing the staging boundary is rejected
+  ok   cancellation completes without publishing the replacement
+  ok   cancellation restores only the evicted slot
+ L8.2: STAGE_FIFO binary search, exact layout & 3-phase disjoint partitioning
+  ok   a complete group, an odd chunk and a short prefill tail share the same split kernel
+  ok   an unaligned group cannot lend a chunk to a decode-sized tail
+  ok   all prompt tails fit the existing buffers without splitting an attention chunk
+  ok   5 experts (60 KiB) fit in 64 KiB stage from pos 0
+  ok   negative: 6 experts (72 KiB) do NOT fit in 64 KiB stage
+  ok   5 experts fit with single wrap starting at 44 KiB
+  ok   r=0 wrap resets a0=0 cleanly
+  ok   negative: 2 experts needing 80 KiB rejected in 64 KiB stage
+  ok   pool_types valid for Q8_0 test geometry
+  ok   q38fx_stage_table builds FIFO layout
+  ok   FIFO traffic counts the packed off-card weights once
+  ok   dm_staged_ord assigns sequential alternating parity 0, 1, 2
+  ok   emit phase 0 GU
+  ok   emit phase 0 D
+  ok   emit phase 1 GU
+  ok   emit phase 1 D
+  ok   emit phase 2 GU
+  ok   emit phase 2 D
+  ok   emit phase 0 GU
+  ok   emit phase 0 D
+  ok   emit phase 1 GU
+  ok   emit phase 1 D
+  ok   emit phase 2 GU
+  ok   emit phase 2 D
+  ok   3-phase fetch sub-batches are pairwise byte-disjoint
+  ok   Phase 0 avoids cur GU+D, Phase 1 overlaps only cur GU, Phase 2 overlaps cur D
+  ok   all 3 phases (0, 1, 2) exercised non-trivially
+  ok   staged GU+D bytes match pool 100% bit-for-bit with zero 0xEE poison surviving
+  ok   empty Phase 0 skips cc_fetch_stage completely (preserves ev_fetched ordering)
+  ok   COLI_CUDA_CHAIN_STAGE_FIFO=0 toggles dynamically without static cache
+  ok   STAGE_FIFO=0 falls back cleanly to legacy ring
+  ok   legacy staging invalidates the complete FIFO estimate
+  ok   a partial layer is ineligible for automatic whole-layer copies
+  ok   an oversized three-chunk tail fits a pair plus a disjoint down bank
+  ok   the split tail releases scratch without evicting device-only weights
+  ok   three full chunks fit the extra down bank where four leave too little room
+  ok   a complete staging allocation keeps three chunks together if four just miss
+  ok   the slow-link planner still halves a group with a full staging allocation
+  ok   the down bank only borrowed existing storage
+  ok   an independent down bank fits the two extra experts per layer
+  ok   initial fetch populates both banks
+  ok   each layer reads the exact gate, up and down bytes in the separate banks
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   each layer reads the exact gate, up and down bytes in the separate banks
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   emit the next layer in two disjoint banks
+  ok   each full bank waits for its own readers
+  ok   each layer reads the exact gate, up and down bytes in the separate banks
+  ok   an incomplete FIFO with substantial mapped traffic can share its stage
+  ok   slow links keep the existing buffers
+  ok   a slow link keeps pair prefetch
+  ok   short groups keep placement until the incomplete bank has enough routed work
+  ok   only an entire two-chunk prompt can avoid the partial layer prefetch
+  ok   a cached turn uses one bank once its rows cover the bank's expert slots
+  ok   a slower link keeps speculative copies
+  ok   fetch-only passes keep their transfer order
+  ok   a fresh request keeps the two-bank lookahead
+  ok   a split pool keeps its own transfer schedule
+  ok   a split pool retains its existing single-chunk schedule
+  ok   an arena loan keeps its own output
+  ok   a partial output tile cannot extend the group
+  ok   the group-fit opt-out keeps ordinary chunk storage
+  ok   the output borrows exactly one existing chunk allocation
+  ok   all four chunks use one pair of weight transfers
+  ok   ending the prompt releases the view and preserves its owner
+  ok   a complete FIFO on a slower link keeps the original group width
+  ok   an explicit group limit also covers a complete FIFO
+  ok   a complete FIFO routes all four chunks in one pass using the original scratch
+  ok   returning the standalone output also restores the ordinary slice width
+  ok   a nearly complete FIFO groups four chunks using the idle output buffer
+  ok   an independent pair can use early routing with a short second chunk
+  ok   an arena loan keeps its own routing schedule
+  ok   an active verification cannot lend its workspace
+  ok   insufficient pair coverage keeps demand transfers
+  ok   a partial bank below pair coverage keeps the original staging schedule
+  ok   a fixed batch still needs its separate transfer passes
+  ok   a partial FIFO on a slow link must retain its old schedule
+  ok   an unbuilt FIFO cannot borrow the output buffer
+  ok   near-complete staging returns every borrowed view
+  ok   both phases use the existing device allocation
+  ok   only gate/up is copied before the first consumer
+  ok   each gate/up pair matches its source, including the mapped tail
+  ok   down can reuse the retired gate/up bytes
+  ok   down covers extra experts without crossing the stage boundary
+  ok   only gate/up is copied before the first consumer
+  ok   each gate/up pair matches its source, including the mapped tail
+  ok   down can reuse the retired gate/up bytes
+  ok   down covers extra experts without crossing the stage boundary
+  ok   only gate/up is copied before the first consumer
+  ok   each gate/up pair matches its source, including the mapped tail
+  ok   down can reuse the retired gate/up bytes
+  ok   down covers extra experts without crossing the stage boundary
+  ok   extra gate/up pairs need no new allocation
+  ok   the route fence protects both borrowers and only whole pairs fit
+  ok   down stays exact after both temporary gate/up copies are overwritten
+  ok   the route fence protects both borrowers and only whole pairs fit
+  ok   down stays exact after both temporary gate/up copies are overwritten
+  ok   the route fence protects both borrowers and only whole pairs fit
+  ok   down stays exact after both temporary gate/up copies are overwritten
+  ok   a failed copy aborts the group before gate/up
+  ok   the arena tail, output and normalization buffers each receive a distinct complete pair
+  ok   normalization sharing expert scratch never receives gate/up pairs
+  ok   only whole pairs use the value window and a prefetched layer keeps it
+  ok   a concurrent prefix fetch keeps its rows and watermark
+  ok   borrowing a published window invalidates its position without crossing the buffer
+  ok   the key window adds down slots outside the tag area and preserves a live prefetch
+  ok   the early down copies leave both gate/up and the decode tags untouched
+  ok   both parts reconstruct the exact down projection for every expert
+  ok   a shared split without fixed weights can borrow the same idle windows
+  ok   failed early down copies abort the group
+  ok   a private attention plane is never staging storage
+  ok   workspace growth retires the normalization slice
+  ok   disabling ex[chain] qwen38: the single-step stage can reuse 161280 bytes of prompt scratch
+[chain] qwen38: the single-step stage can reuse 161280 bytes of prompt scratch
+[chain] qwen38: the single-step stage can reuse 4394752 bytes of prompt scratch
+[chain] qwen38: the single-step stage can reuse 4517632 bytes of prompt scratch
+[chain] qwen38: the single-step stage can reuse 4517632 bytes of prompt scratch
+[chain] qwen38: the single-step stage can reuse 6614784 bytes of prompt scratch
+tra staging clears the temporary fetch lists
+  ok   a nearly complete layer keeps the overlapping FIFO
+  ok   a short shared KV window leaves the graph margin while both allocations exist
+  ok   a larger window sets the overlap margin and overflowing requests are rejected
+  ok   a failed initial pack leaves all allocations to the ordinary path
+  ok   decode views leave the total allocation unchanged
+  ok   a full snapshot store retains its original layout
+  ok   all live decode views begin beyond the last retained expert
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   decode views leave the total allocation unchanged
+  ok   a full snapshot store retains its original layout
+  ok   all live decode views begin beyond the last retained expert
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   decode views leave the total allocation unchanged
+  ok   low free space and an already bound stage keep their original buffers
+  ok   the owner and its views are released once
+  ok   decode views leave the total allocation unchanged
+  ok   low free space and an already bound stage keep their original buffers
+  ok   the owner and its views are released once
+  ok   decode views leave the total allocation unchanged
+  ok   compact views never expose a partial snapshot store
+  ok   all live decode views begin beyond the last retained expert
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   a refused compact allocation leaves the old transfer buffer alone
+  ok   decode views leave the total allocation unchanged
+  ok   compact views never expose a partial snapshot store
+  ok   all live decode views begin beyond the last retained expert
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   a refused compact allocation leaves the old transfer buffer alone
+  ok   decode views leave the total allocation unchanged
+  ok   compact views never expose a partial snapshot store
+  ok   all live decode views begin beyond the last retained expert
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   decode views leave the total allocation unchanged
+  ok   compact views never expose a partial snapshot store
+  ok   all live decode views begin beyond the last retained expert
+  ok   both ordinary prompt buffers survive a decode-only pack
+  ok   a multi-row verify cannot use a partial snapshot layout
+  ok   low host traffic keeps the ordinary scratch layout
+  ok   a prompt, snapshot or arena loan forbids reuse
+  ok   one decode row may reuse idle snapshot storage
+  ok   even a full transfer leaves compact activations intact
+  ok   the next prompt recovers both original views
+  ok   the owner and its views are released once
+  ok   a failed initial pack leaves all allocations to the ordinary path
+  ok   a short first group keeps the decode headroom without exceeding the mapped window
+  ok   insufficient space and invalid layer counts keep the ordinary mirror
+  ok   later groups, ordinary segments and short requests do not borrow the window
+  ok   a single row can retain two banks and still spill a full layer
+  ok   a partial bank cannot eat into the single-row tail
+  ok   a third bank requires a single row, all its bytes and a high enough limit
+  ok   the single-row layout respects the configured bank limit
+  ok   ten banks require a full row in addition to the promotion and spill areas
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   retain only whole additional banks without shrinking either linear area
+  ok   bound the automatic layout by the warp and keep multi-row verification unchanged
+  ok   use this turn's host traffic and the original arena
+  ok   at most half the routes require host transfers
+  ok   an arena holding eight full steps keeps direct placement
+  ok   early transfers require a full host pool for associative retention
+  ok   the full-pool predictor can reuse any retained expert
+  ok   a full pool alone does not imply pressure
+  ok   drafting keeps direct placement
+  ok   the explicit bank layout wins
+  ok   a reset cannot wrap the route counters
+  ok   half of the rotatable fraction still fits
+  ok   account for non-replaceable slots in a single demand bank
+  ok   a device-only region above the normal floor keeps its policy
+  ok   two passes can cover this layer without retaining its bank
+  ok   a slow link keeps its original retention boundary
+  ok   eight complete steps keep the ordinary promotion path
+  ok   a split pool with fewer than one replaceable step uses the cache
+  ok   weights outside the arena do not pin any of its slots
+  ok   few host reads keep direct placement on a tight split
+  ok   two steps fit exactly in the replaceable slots
+  ok   two steps exceed a small split cache even below 25 percent misses
+  ok   a private KV mirror keeps its original retention policy
+  ok   inconsistent ownership and empty steps cannot admit extra cache entries
+  ok   a multi-row or draft layout keeps its original reserve
+  ok   tiny stages and invalid bank strides fall back without arithmetic wrap
+ L8.4: 4-bank verify cache ret_ingest parity, partial-frame invalidation & Region B survival
+  ok   full L-layer frame flips ret_vpar (0->1) and preserves ret_binding
+  ok   Region B bank slot (off >= ret_total) survives for D2D promotion at exact byte offset
+  ok   negative: stale Region A tail slot (serial != last) does NOT survive
+  ok   Region A prefix slot (< cut) survives
+  ok   last-serial Region A tail slot survives
+  ok   promo_rate==0 still flips ret_vpar (1->0) on full frame
+  ok   partial frame (reserved=2 < L=4) increments ret_binding (7->8) and does NOT flip ret_vpar
+  ok   partial frame still ingests valid survivors using pre-increment fbind=7
+  ok   missing/mismatched ends binding invalidates ret_binding (8->9)
+  ok   a frame reusing bank space for linear copies invalidates the previous layout
+ L8.1: SNAP_UP device-to-device restore, allow_dev_up=0 guard & error propagation
+  ok   a completed host reset can be remembered
+  ok   reusing a clean CPU matrix still invalidates device state and clears both rings
+  ok   a different CPU state gets its own clear
+  ok   copying device state to the CPU invalidates the remembered clear
+  ok   clears every copied state element before a new request
+  ok   CPU fallback invalidates the clean matrix
+  ok   an explicit opt-out restores unconditional clearing
+  ok   allow_dev_up=1 restores directly via q38fx_snap_up
+  ok   SNAP_UP keeps ch->ps_valid=1 and g_q38_prefix.dev=1 reusable across turns
+  ok   device rec, ring, and ple_ring match pinned ps bytes exactly
+  ok   SNAP_UP restores ple_history metadata
+  ok   SNAP_UP does NOT copy into pageable host DN_rec
+  ok   COLI_CUDA_CHAIN_SNAP_UP=0 disables q38fx_snap_up dynamically
+  ok   allow_dev_up=0 settles pinned ps into host DN_rec instead of taking SNAP_UP
+  ok   allow_dev_up=0 clears dev=0 and ps_valid=0 after host settle
+  ok   restoring a host prefix must invalidate the remembered clear
+  ok   negative: failed snap settle returns 0, invalidates prefix cache, and leaves m->kv_len/kvp.len untouched
+OK test_l8_prefill_verify: ALL Lotto 8 host-side invariants verified
+
+== history-default ==
+./tests/test_qwen38_cuda_chain --history default
+Exit 0
+  ok   hybrid layer saves only requested routes
+  ok   prompt and decode still reach the route trace
+ general prompt rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general prompt rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=1 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=1 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=1 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=1 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+
+== history-0 ==
+./tests/test_qwen38_cuda_chain --history 0
+Exit 0
+  ok   hybrid layer saves only requested routes
+  ok   prompt and decode still reach the route trace
+ general prompt rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general prompt rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=1 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=1 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=127 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=1 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=1 grouped=0 counted=0 expected=0
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+
+== history-1 ==
+./tests/test_qwen38_cuda_chain --history 1
+Exit 0
+  ok   hybrid layer saves only requested routes
+  ok   prompt and decode still reach the route trace
+ general prompt rows=127 grouped=0 counted=1204 expected=1204
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general prompt rows=128 grouped=0 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=127 grouped=0 counted=1204 expected=1204
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=128 grouped=0 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general frame rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+ general decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=127 grouped=0 counted=1204 expected=1204
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=0 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+  ok   retire all prompt rows
+ Flash prompt rows=128 grouped=1 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=127 grouped=0 counted=1204 expected=1204
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=0 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=128 grouped=1 counted=1213 expected=1213
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash frame rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=1 grouped=0 counted=10 expected=10
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+  ok   expected Flash counting path
+ Flash decode rows=4 grouped=0 counted=38 expected=38
+  ok   hit map, step map, routes, pool reads and misses
+  ok   persistent counts for every expert
+
+== history-files ==
+python3.12 -B tests/qwen38_history.py
+Exit 0
+test_custom_weight (__main__.HistoryFiles.test_custom_weight) ... ok
+test_custom_weight_at_integer_boundary (__main__.HistoryFiles.test_custom_weight_at_integer_boundary) ... ok
+test_default_weight_at_integer_boundary (__main__.HistoryFiles.test_default_weight_at_integer_boundary) ... ok
+test_empty_start (__main__.HistoryFiles.test_empty_start) ... ok
+test_explicit_path (__main__.HistoryFiles.test_explicit_path) ... ok
+test_fractional_weight (__main__.HistoryFiles.test_fractional_weight) ... ok
+test_incompatible_dimensions (__main__.HistoryFiles.test_incompatible_dimensions) ... ok
+test_maximum_integer_weight (__main__.HistoryFiles.test_maximum_integer_weight) ... ok
+test_migrate_once (__main__.HistoryFiles.test_migrate_once) ... ok
+test_nonintegral_quota_keeps_the_small_expert (__main__.HistoryFiles.test_nonintegral_quota_keeps_the_small_expert) ... ok
+test_prompt_opt_in (__main__.HistoryFiles.test_prompt_opt_in) ... ok
+test_read_only (__main__.HistoryFiles.test_read_only) ... ok
+test_smaller_history_is_not_inflated (__main__.HistoryFiles.test_smaller_history_is_not_inflated) ... ok
+test_start_profile_precedes_legacy_history (__main__.HistoryFiles.test_start_profile_precedes_legacy_history) ... ok
+test_strict_cpu_start (__main__.HistoryFiles.test_strict_cpu_start) ... ok
+test_zero_disables_scaling (__main__.HistoryFiles.test_zero_disables_scaling) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.422s
+
+OK
+
+== unittest ==
+COLI_PREFIX_STORE_MB=64 python3.12 -B -m unittest -v tests.test_qwen38_prefix_serve tests.test_qwen38_prefix_store tests.test_qwen38_prefix_disk
+Exit 0
+test_a_cancel_stops_the_prompt_at_once (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_cancel_stops_the_prompt_at_once) ... <tree>/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_cancel_stops_the_prompt_midway (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_cancel_stops_the_prompt_midway) ... <tree>/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_diverging_prompt_starts_over (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_diverging_prompt_starts_over) ... <tree>/c/tests/test_qwen38_prefix_serve.py:212: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(other), "a diverging prompt was answered from the old state")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:212: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(other), "a diverging prompt was answered from the old state")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_new_conversation_reuses_the_system_prompt (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_new_conversation_reuses_the_system_prompt)
+An agent's conversations share a long system prompt and part right after it (Hermes: ... <tree>/c/tests/test_qwen38_prefix_serve.py:194: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise from the system prompt's pin")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:194: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise from the system prompt's pin")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_new_shorter_conversation_keeps_its_own_state (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_new_shorter_conversation_keeps_its_own_state)
+#2703: a new conversation shorter than the last parked the old one at every turn and ... <tree>/c/tests/test_qwen38_prefix_serve.py:172: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the new conversation's second turn answered otherwise")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:172: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the new conversation's second turn answered otherwise")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_prompt_read_in_segments_answers_as_one (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_prompt_read_in_segments_answers_as_one)
+A served prompt is read in segments of COLI_PROMPT_SEGMENT rows so that a CANCEL ... <tree>/c/tests/test_qwen38_prefix_serve.py:97: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(prompt))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:97: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(prompt))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_regenerated_answer_comes_from_the_snapshot (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_regenerated_answer_comes_from_the_snapshot)
+Asking the same prompt again (regenerate) cannot use the live state, ... ok
+test_a_short_request_between_two_turns_keeps_the_conversation (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_short_request_between_two_turns_keeps_the_conversation)
+A client's short request between two turns of a conversation (Hermes asks for its ... <tree>/c/tests/test_qwen38_prefix_serve.py:151: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(side, self.cold(side_prompt), "the short request answered otherwise beside a parked conversation")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:151: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(side, self.cold(side_prompt), "the short request answered otherwise beside a parked conversation")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:152: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise after it was parked")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:152: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise after it was parked")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_no_system_prompt_pin_when_off (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_no_system_prompt_pin_when_off) ... ok
+test_reuse_matches_the_same_engine_with_reuse_disabled (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_reuse_matches_the_same_engine_with_reuse_disabled) ... /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_the_next_turn_reuses_the_answer (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_the_next_turn_reuses_the_answer)
+The chat shape: prompt, the reply, a new question. The second turn ... <tree>/c/tests/test_qwen38_prefix_serve.py:77: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "reusing the answer changed the next one")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:77: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "reusing the answer changed the next one")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_three_turns_keep_reusing (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_three_turns_keep_reusing) ... <tree>/c/tests/test_qwen38_prefix_serve.py:107: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self.assertEqual(last, self.cold(transcript), "three reused turns changed the answer")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<tree>/c/tests/test_qwen38_prefix_serve.py:107: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+  self.assertEqual(last, self.cold(transcript), "three reused turns changed the answer")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_back_after_another_system_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_back_after_another_system_prompt) ... ok
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_mtp_head_on (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_mtp_head_on) ... sys:1: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_mtp_head_row_where_the_slot_parts_from_the_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_mtp_head_row_where_the_slot_parts_from_the_prompt)
+The slot's record parts from the prompt exactly at a block's start (token 32: another system ... ok
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_new_conversation_on_the_same_system_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_new_conversation_on_the_same_system_prompt) ... sys:1: ResourceWarning: unclosed file <_io.FileIO name=11 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=13 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_nothing_kept_or_taken (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_nothing_kept_or_taken) ... ok
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=14 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=12 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=17 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=15 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_read_out_reads_everything (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_read_out_reads_everything) ... ok
+test_the_same_prompt_asked_again (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_the_same_prompt_asked_again)
+A prompt asked again after another conversation had the slot: its answer-start checkpoint (COLI_PS_ANSWER) serves ... ok
+test_two_slots_the_other_slot (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_two_slots_the_other_slot) ... ok
+test_another_model_or_layout_does_not_load (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_another_model_or_layout_does_not_load)
+The same directory under another identity: the weights' time changed (another download of ... ok
+test_cap_evicts_the_least_recently_used (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_cap_evicts_the_least_recently_used)
+A cap that holds where the system prompt ends and one deeper file, not two deeper ones. A ... sys:1: ResourceWarning: unclosed file <_io.FileIO name=16 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=19 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_corrupt_or_truncated_file_is_dropped (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_corrupt_or_truncated_file_is_dropped) ... ok
+test_mtp_head_file_holds_nothing_the_engine_did_not_write (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_mtp_head_file_holds_nothing_the_engine_did_not_write)
+With the MTP head a file carries the head's pending rows and the head's own rows whatever ... ok
+test_off_by_default (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_off_by_default) ... ok
+test_restart_takes_the_system_prompt_from_disk (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_restart_takes_the_system_prompt_from_disk)
+Run 1 writes where the system prompt ends; run 2, a fresh process, takes it for a new ... sys:1: ResourceWarning: unclosed file <_io.FileIO name=22 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=20 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=18 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=25 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=21 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=23 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_state_out_of_range_under_a_right_hash_is_dropped (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_state_out_of_range_under_a_right_hash_is_dropped)
+A file of the right length and hash is still refused when the state in it is not one the ... sys:1: ResourceWarning: unclosed file <_io.FileIO name=50 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=48 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=53 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=51 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=46 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=44 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=49 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=47 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=42 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=40 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=43 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=45 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=38 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=36 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=41 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=39 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=32 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=34 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=35 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=37 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=28 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=31 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=30 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=33 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=26 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=29 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=24 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+sys:1: ResourceWarning: unclosed file <_io.FileIO name=27 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 1.481s
+
+OK
+
+== check-env ==
+python3 -B tools/check_env_registry.py
+Exit 0
+check-env: 1441 variables, registry matches the sources; 115 still to describe (tools/env_undocumented.txt)
+
+== qwen38 ==
+make -s -n TRIPLET=x86_64-unknown-linux-gnu CUDA=1 CUDA_ARCH=portable NVCC=no-nvcc-installed qwen38 cuda-dll hip-dll tests/test_qwen38_cuda_chain
+Exit 0
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c qwen36_tier.c -o qwen36_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -DCOLI_Q38_LT -c backend_cuda.cu -o backend_cuda.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cuda_chain.cu -o cuda_chain.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cu_xb.cu -o cu_xb.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c cu_tier.c -o cu_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -gencode arch=compute_120a,code=sm_120a  -DCOLI_FP4_SM120A -c cuda_fp4.cu -o cuda_fp4.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA   qwen38.c qwen36_tier.o backend_cuda.o cuda_chain.o cu_xb.o cu_tier.o cuda_fp4.o    -o qwen38 -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }
+command -v cl >/dev/null 2>&1 || { echo "cl.exe (MSVC) not in PATH — run vcvars64.bat first" >&2; exit 1; }
+# The banner is localized ("for x64" / "per x64" / "pour x64"): match the arch token only (#1531).
+cl 2>&1 | grep -qE "x64|AMD64" || { echo "cl.exe is the 32-bit (x86) compiler: nvcc then fails inside cuda_fp16.hpp with 'asm operand type size(8)'. Open 'x64 Native Tools Command Prompt for VS 2022' (or run vcvars64.bat), not the generic Developer Command Prompt (#1405)" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -shared -DCOLI_CUDA_BUILDING_DLL \
+		-L"/usr/local/cuda/lib/x64" -lcudart \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_cuda.dll
+test -x "/opt/rocm/bin/hipcc" || command -v "/opt/rocm/bin/hipcc" >/dev/null 2>&1 || { echo "hipcc not found at \"/opt/rocm/bin/hipcc\": set HIP_SDK_ROOT=<path>, HIP_BIN_DIR=<path> or HIPCC=<path>" >&2; exit 1; }
+test -d "" || { echo "HIP include dir not found: \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+test -f "/hip/hip_runtime.h" || { echo "hip/hip_runtime.h missing under \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+case "-O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE" in *COLI_HIP_NO_WMMA*) ;; *) test -f "/rocwmma/rocwmma.hpp" || { echo "rocwmma/rocwmma.hpp missing under \"\": install the rocWMMA component, or set HIP_INCLUDE_DIR=<path>" >&2; exit 1; } ;; esac
+test -d "" || { echo "HIP lib dir not found: \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -f "/amdhip64.lib" || { echo "amdhip64.lib missing under \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -d "" || { echo "device bitcode dir not found: \"\" — set HIP_DEVICE_LIB_PATH=<path>" >&2; exit 1; }
+"/opt/rocm/bin/hipcc" -O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE -shared -DCOLI_CUDA_BUILDING_DLL \
+		--hip-path="" \
+		-I"" \
+		--rocm-device-lib-path="" \
+		-L"" -lamdhip64 \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_hip.dll
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -DCOLI_CUDA tests/test_qwen38_cuda_chain.c  -o tests/test_qwen38_cuda_chain -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+
+== cpu ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 qwen38.c
+Exit 0
+
+== cuda-client ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA qwen38.c
+Exit 0
+
+== fake ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA tests/test_qwen38_cuda_chain.c
+Exit 0

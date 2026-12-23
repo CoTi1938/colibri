@@ -1,0 +1,62 @@
+/* Private one-pass telemetry. The engine's greedy and prefix decisions remain intact. */
+#include "evidence_digest.h"
+#include <stdio.h>
+#include <stdlib.h>
+extern float *b21_allocate(void);
+extern void b21_copy(const void *,void *,size_t);
+typedef struct {
+    int n,card,ids[128];
+    float *rows;
+    double overhead,first_copy;
+} G0Turn;
+static G0Turn g0_begin(const char *mode) {
+    (void)mode;
+    G0Turn t={0};t.rows=b21_allocate();
+    return t;
+}
+static void g0_pick(G0Turn *t,int token,int card,const float *lo,int vocab,CcBuf *buf) {
+    if (t->n>=128 || token<0 || token>=vocab || vocab!=248320 || sizeof(float)!=4) abort();
+    double start=now_s();
+    float *row=t->rows+(size_t)t->n*vocab;
+    size_t bytes=(size_t)vocab*sizeof(float);
+    if(card) {
+        if (!buf || cc_bytes(buf)<bytes || !cc_dev_addr(buf)) abort();
+        b21_copy(cc_dev_addr(buf),row,bytes);
+    } else {
+        if(!lo) abort();
+        memcpy(row,lo,bytes);
+    }
+    t->ids[t->n++]=token;
+    t->card+=card;
+    double dt=now_s()-start;
+    t->overhead+=dt;
+    if(t->n==1)t->first_copy=dt;
+}
+static void g0_report(G0Turn *t,const char *id,int vocab,double wall,double decode) {
+    const char *path=getenv("BENCH21_VECTORS");
+    FILE *f=NULL;
+    if (path && *path && !strcmp(id,"profile")) {
+        f=fopen(path,"ab");
+        if(!f)abort();
+    }
+    for(int i=0;i<t->n;++i){
+        const float *row=t->rows+(size_t)i*vocab;
+        int any=0,finite=1;
+        float maxval=row[0];
+        for(int z=0;z<vocab;z++){
+            finite &= isfinite(row[z]);any |= row[z]!=row[0];
+            if(row[z]>maxval)maxval=row[z];
+        }
+        if(!any||!finite||row[t->ids[i]]!=maxval){
+            fprintf(stderr,"[tap21] invalid row %d id=%d selected=%.10g max=%.10g finite=%d\n",i,t->ids[i],row[t->ids[i]],maxval,finite);
+            abort();
+        }
+        char hex[65];evidence_sha256_hex(row,(size_t)vocab*4,hex);
+        fprintf(stderr,"[g0 fp32] %s %d %d %d %s\n",id,i,t->ids[i],vocab,hex);
+        if(f && fwrite(row,4,(size_t)vocab,f)!=(size_t)vocab)abort();
+    }
+    if(f && fclose(f))abort();
+    fprintf(stderr,"[tap21] %s card=%d copies=%.9f first=%.9f wall=%.9f decode=%.9f\n",
+        id,t->card,t->overhead,t->first_copy,wall,decode);
+    fflush(stderr);
+}

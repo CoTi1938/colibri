@@ -1,0 +1,470 @@
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+Q8_0     [   300 x  2048] integer form: within 7.2e-09 of the CPU's
+Q8_0     [   300 x  2048] 40 rows (tiles): within 1.8e-05 of the dequantized rows
+Q8_0     [    70 x  4096] integer form: within 5.6e-09 of the CPU's
+Q8_0     [  1000 x   768] integer form: within 1.5e-08 of the CPU's
+Q8_0     [    40 x 12288] integer form: within 3.5e-09 of the CPU's
+Q8_0     [    33 x  2816] integer form: within 6.2e-09 of the CPU's
+Q2_K     [   300 x  2048] integer form: within 8.3e-09 of the CPU's
+Q2_K     [   300 x  2048] 40 rows (tiles): within 2.3e-05 of the dequantized rows
+Q2_K     [    70 x  4096] integer form: within 4.6e-09 of the CPU's
+Q2_K     [  1000 x   768] integer form: within 1.6e-08 of the CPU's
+Q2_K     [    40 x 12288] integer form: within 2.5e-09 of the CPU's
+Q2_K     [    33 x  2816] integer form: within 5.7e-09 of the CPU's
+Q3_K     [   300 x  2048] integer form: within 1e-08 of the CPU's
+Q3_K     [   300 x  2048] 40 rows (tiles): within 2e-05 of the dequantized rows
+Q3_K     [    70 x  4096] integer form: within 6.9e-09 of the CPU's
+Q3_K     [  1000 x   768] integer form: within 1.6e-08 of the CPU's
+Q3_K     [    40 x 12288] integer form: within 3.7e-09 of the CPU's
+Q3_K     [    33 x  2816] integer form: within 8.5e-09 of the CPU's
+Q4_K     [   300 x  2048] integer form: within 1.1e-08 of the CPU's
+Q4_K     [   300 x  2048] 40 rows (tiles): within 4e-05 of the dequantized rows
+Q4_K     [    70 x  4096] integer form: within 7.3e-09 of the CPU's
+Q4_K     [  1000 x   768] integer form: within 1.8e-08 of the CPU's
+Q4_K     [    40 x 12288] integer form: within 4.3e-09 of the CPU's
+Q4_K     [    33 x  2816] integer form: within 8.1e-09 of the CPU's
+Q5_K     [   300 x  2048] integer form: within 1e-08 of the CPU's
+Q5_K     [   300 x  2048] 40 rows (tiles): within 2.9e-05 of the dequantized rows
+Q5_K     [    70 x  4096] integer form: within 5.8e-09 of the CPU's
+Q5_K     [  1000 x   768] integer form: within 1.8e-08 of the CPU's
+Q5_K     [    40 x 12288] integer form: within 3.6e-09 of the CPU's
+Q5_K     [    33 x  2816] integer form: within 6e-09 of the CPU's
+Q6_K     [   300 x  2048] integer form: within 7.7e-09 of the CPU's
+Q6_K     [   300 x  2048] 40 rows (tiles): within 3.2e-05 of the dequantized rows
+Q6_K     [    70 x  4096] integer form: within 7.5e-09 of the CPU's
+Q6_K     [  1000 x   768] integer form: within 1.9e-08 of the CPU's
+Q6_K     [    40 x 12288] integer form: within 3.9e-09 of the CPU's
+Q6_K     [    33 x  2816] integer form: within 5.9e-09 of the CPU's
+IQ2_XXS  [   300 x  2048] integer form: within 1e-08 of the CPU's
+IQ2_XXS  [   300 x  2048] 40 rows (tiles): within 3.9e-05 of the dequantized rows
+IQ2_XXS  [    70 x  4096] integer form: within 7.2e-09 of the CPU's
+IQ2_XXS  [  1000 x   768] integer form: within 2.4e-08 of the CPU's
+IQ2_XXS  [    40 x 12288] integer form: within 4.3e-09 of the CPU's
+IQ2_XXS  [    33 x  2816] integer form: within 6.2e-09 of the CPU's
+IQ2_XS   [   300 x  2048] integer form: within 9.2e-09 of the CPU's
+IQ2_XS   [   300 x  2048] 40 rows (tiles): within 3.8e-05 of the dequantized rows
+IQ2_XS   [    70 x  4096] integer form: within 5.9e-09 of the CPU's
+IQ2_XS   [  1000 x   768] integer form: within 2.1e-08 of the CPU's
+IQ2_XS   [    40 x 12288] integer form: within 3.8e-09 of the CPU's
+IQ2_XS   [    33 x  2816] integer form: within 7.3e-09 of the CPU's
+IQ3_XXS  [   300 x  2048] integer form: within 1.1e-08 of the CPU's
+IQ3_XXS  [   300 x  2048] 40 rows (tiles): within 3.1e-05 of the dequantized rows
+IQ3_XXS  [    70 x  4096] integer form: within 8.6e-09 of the CPU's
+IQ3_XXS  [  1000 x   768] integer form: within 1.9e-08 of the CPU's
+IQ3_XXS  [    40 x 12288] integer form: within 4.1e-09 of the CPU's
+IQ3_XXS  [    33 x  2816] integer form: within 6e-09 of the CPU's
+IQ1_S    [   300 x  2048] integer form: within 9.9e-09 of the CPU's
+IQ1_S    [   300 x  2048] 40 rows (tiles): within 2.3e-05 of the dequantized rows
+IQ1_S    [    70 x  4096] integer form: within 5.6e-09 of the CPU's
+IQ1_S    [  1000 x   768] integer form: within 2e-08 of the CPU's
+IQ1_S    [    40 x 12288] integer form: within 3.9e-09 of the CPU's
+IQ1_S    [    33 x  2816] integer form: within 6.6e-09 of the CPU's
+IQ4_NL   [   300 x  2048] integer form: within 1e-08 of the CPU's
+IQ4_NL   [   300 x  2048] 40 rows (tiles): within 1.8e-05 of the dequantized rows
+IQ4_NL   [    70 x  4096] integer form: within 6.4e-09 of the CPU's
+IQ4_NL   [  1000 x   768] integer form: within 1.9e-08 of the CPU's
+IQ4_NL   [    40 x 12288] integer form: within 4.3e-09 of the CPU's
+IQ4_NL   [    33 x  2816] integer form: within 6.3e-09 of the CPU's
+IQ3_S    [   300 x  2048] integer form: within 1.2e-08 of the CPU's
+IQ3_S    [   300 x  2048] 40 rows (tiles): within 3e-05 of the dequantized rows
+IQ3_S    [    70 x  4096] integer form: within 7.4e-09 of the CPU's
+IQ3_S    [  1000 x   768] integer form: within 2.1e-08 of the CPU's
+IQ3_S    [    40 x 12288] integer form: within 3.9e-09 of the CPU's
+IQ3_S    [    33 x  2816] integer form: within 9.1e-09 of the CPU's
+IQ2_S    [   300 x  2048] integer form: within 1.3e-08 of the CPU's
+IQ2_S    [   300 x  2048] 40 rows (tiles): within 4e-05 of the dequantized rows
+IQ2_S    [    70 x  4096] integer form: within 6.7e-09 of the CPU's
+IQ2_S    [  1000 x   768] integer form: within 1.5e-08 of the CPU's
+IQ2_S    [    40 x 12288] integer form: within 3.8e-09 of the CPU's
+IQ2_S    [    33 x  2816] integer form: within 6e-09 of the CPU's
+IQ4_XS   [   300 x  2048] integer form: within 1.2e-08 of the CPU's
+IQ4_XS   [   300 x  2048] 40 rows (tiles): within 3.1e-05 of the dequantized rows
+IQ4_XS   [    70 x  4096] integer form: within 8.1e-09 of the CPU's
+IQ4_XS   [  1000 x   768] integer form: within 2e-08 of the CPU's
+IQ4_XS   [    40 x 12288] integer form: within 3.8e-09 of the CPU's
+IQ4_XS   [    33 x  2816] integer form: within 6.5e-09 of the CPU's
+IQ1_M    [   300 x  2048] integer form: within 1.2e-08 of the CPU's
+IQ1_M    [   300 x  2048] 40 rows (tiles): within 3.8e-05 of the dequantized rows
+IQ1_M    [    70 x  4096] integer form: within 5.9e-09 of the CPU's
+IQ1_M    [  1000 x   768] integer form: within 2.1e-08 of the CPU's
+IQ1_M    [    40 x 12288] integer form: within 3.8e-09 of the CPU's
+IQ1_M    [    33 x  2816] integer form: within 6.4e-09 of the CPU's
+Q2_0     [   300 x  2048] integer form: within 9e-09 of the CPU's
+Q2_0     [   300 x  2048] 40 rows (tiles): within 2.1e-05 of the dequantized rows
+Q2_0     [    70 x  4096] integer form: within 5.3e-09 of the CPU's
+Q2_0     [  1000 x   768] integer form: within 1.4e-08 of the CPU's
+Q2_0     [    40 x 12288] integer form: within 3.8e-09 of the CPU's
+Q2_0     [    33 x  2816] integer form: within 7.5e-09 of the CPU's
+Q4_0     [   300 x  2048] float form  : within 9.3e-09 of the CPU's
+Q4_0     [   300 x  2048] 40 rows (tiles): within 2e-05 of the dequantized rows
+Q4_0     [    70 x  4096] float form  : within 6.9e-09 of the CPU's
+Q4_0     [  1000 x   768] float form  : within 1.9e-08 of the CPU's
+Q4_0     [    40 x 12288] float form  : within 3.4e-09 of the CPU's
+Q4_0     [    33 x  2816] float form  : within 6.9e-09 of the CPU's
+Q4_1     [   300 x  2048] float form  : within 1e-08 of the CPU's
+Q4_1     [   300 x  2048] 40 rows (tiles): within 1.4e-05 of the dequantized rows
+Q4_1     [    70 x  4096] float form  : within 6.3e-09 of the CPU's
+Q4_1     [  1000 x   768] float form  : within 1.6e-08 of the CPU's
+Q4_1     [    40 x 12288] float form  : within 3.8e-09 of the CPU's
+Q4_1     [    33 x  2816] float form  : within 8.2e-09 of the CPU's
+Q5_0     [   300 x  2048] integer form: within 7.3e-09 of the CPU's
+Q5_0     [   300 x  2048] 40 rows (tiles): within 1.9e-05 of the dequantized rows
+Q5_0     [    70 x  4096] integer form: within 5.6e-09 of the CPU's
+Q5_0     [  1000 x   768] integer form: within 1.6e-08 of the CPU's
+Q5_0     [    40 x 12288] integer form: within 2.9e-09 of the CPU's
+Q5_0     [    33 x  2816] integer form: within 5.3e-09 of the CPU's
+Q5_1     [   300 x  2048] integer form: within 3.5e-09 of the CPU's
+Q5_1     [   300 x  2048] 40 rows (tiles): within 1.7e-05 of the dequantized rows
+Q5_1     [    70 x  4096] integer form: within 1.9e-09 of the CPU's
+Q5_1     [  1000 x   768] integer form: within 7.4e-09 of the CPU's
+Q5_1     [    40 x 12288] integer form: within 1.3e-09 of the CPU's
+Q5_1     [    33 x  2816] integer form: within 3e-09 of the CPU's
+TQ1_0    [   300 x  2048] float form  : within 9.2e-09 of the CPU's
+TQ1_0    [   300 x  2048] 40 rows (tiles): within 2.4e-05 of the dequantized rows
+TQ1_0    [    70 x  4096] float form  : within 7.3e-09 of the CPU's
+TQ1_0    [  1000 x   768] float form  : within 1.8e-08 of the CPU's
+TQ1_0    [    40 x 12288] float form  : within 3.8e-09 of the CPU's
+TQ1_0    [    33 x  2816] float form  : within 6.3e-09 of the CPU's
+TQ2_0    [   300 x  2048] float form  : within 9.1e-09 of the CPU's
+TQ2_0    [   300 x  2048] 40 rows (tiles): within 2.2e-05 of the dequantized rows
+TQ2_0    [    70 x  4096] float form  : within 8.5e-09 of the CPU's
+TQ2_0    [  1000 x   768] float form  : within 1.8e-08 of the CPU's
+TQ2_0    [    40 x 12288] float form  : within 4.7e-09 of the CPU's
+TQ2_0    [    33 x  2816] float form  : within 7.8e-09 of the CPU's
+MXFP4    [   300 x  2048] float form  : within 1.4e-08 of the CPU's
+MXFP4    [   300 x  2048] 40 rows (tiles): within 3e-05 of the dequantized rows
+MXFP4    [    70 x  4096] float form  : within 9.4e-09 of the CPU's
+MXFP4    [  1000 x   768] float form  : within 2.7e-08 of the CPU's
+MXFP4    [    40 x 12288] float form  : within 4.8e-09 of the CPU's
+MXFP4    [    33 x  2816] float form  : within 8e-09 of the CPU's
+NVFP4    [   300 x  2048] float form  : within 2.9e-08 of the CPU's
+NVFP4    [   300 x  2048] 40 rows (tiles): within 4.5e-05 of the dequantized rows
+NVFP4    [    70 x  4096] float form  : within 2.1e-08 of the CPU's
+NVFP4    [  1000 x   768] float form  : within 5.7e-08 of the CPU's
+NVFP4    [    40 x 12288] float form  : within 8.8e-09 of the CPU's
+NVFP4    [    33 x  2816] float form  : within 2.2e-08 of the CPU's
+Q1_0     [   300 x  2048] float form  : within 1e-08 of the CPU's
+Q1_0     [   300 x  2048] 40 rows (tiles): within 2.3e-05 of the dequantized rows
+Q1_0     [    70 x  4096] float form  : within 6.5e-09 of the CPU's
+Q1_0     [  1000 x   768] float form  : within 1.6e-08 of the CPU's
+Q1_0     [    40 x 12288] float form  : within 3.3e-09 of the CPU's
+Q1_0     [    33 x  2816] float form  : within 7.2e-09 of the CPU's
+F16      [   300 x  2048] float form  : within 1.2e-08 of the CPU's
+F16      [   300 x  2048] 40 rows (tiles): within 2.7e-05 of the dequantized rows
+F16      [    70 x  4096] float form  : within 1e-08 of the CPU's
+F16      [  1000 x   768] float form  : within 2.1e-08 of the CPU's
+F16      [    40 x 12288] float form  : within 4.6e-09 of the CPU's
+F16      [    33 x  2816] float form  : within 9.7e-09 of the CPU's
+BF16     [   300 x  2048] float form  : within 1.9e-08 of the CPU's
+BF16     [   300 x  2048] 40 rows (tiles): within 2.8e-05 of the dequantized rows
+BF16     [    70 x  4096] float form  : within 1.1e-08 of the CPU's
+BF16     [  1000 x   768] float form  : within 2.7e-08 of the CPU's
+BF16     [    40 x 12288] float form  : within 7.4e-09 of the CPU's
+BF16     [    33 x  2816] float form  : within 9.6e-09 of the CPU's
+IQ2_XXS  [  2304 x  5120] integer form: within 1.2e-08 of the CPU's
+IQ2_XXS  [  5120 x  2304] integer form: within 1.7e-08 of the CPU's
+IQ2_XS   [  2304 x  5120] integer form: within 9e-09 of the CPU's
+IQ2_XS   [  5120 x  2304] integer form: within 1.3e-08 of the CPU's
+IQ3_XXS  [  2304 x  5120] integer form: within 8e-09 of the CPU's
+IQ3_XXS  [  5120 x  2304] integer form: within 1.3e-08 of the CPU's
+IQ1_S    [  2304 x  5120] integer form: within 8.9e-09 of the CPU's
+IQ1_S    [  5120 x  2304] integer form: within 1.2e-08 of the CPU's
+IQ2_S    [  2304 x  5120] integer form: within 8.4e-09 of the CPU's
+IQ2_S    [  5120 x  2304] integer form: within 1.3e-08 of the CPU's
+Q2_K     [  2304 x  5120] integer form: within 6.4e-09 of the CPU's
+Q2_K     [  5120 x  2304] integer form: within 1e-08 of the CPU's
+Q8_0     [  2304 x  5120] integer form: within 8e-09 of the CPU's
+Q8_0     [  5120 x  2304] integer form: within 1.2e-08 of the CPU's
+Q6_K     [  2304 x  5120] integer form: within 7.3e-09 of the CPU's
+Q6_K     [  5120 x  2304] integer form: within 1.5e-08 of the CPU's
+glu: 106 types and shapes, gate and up of 1 to 4 rows in one pass, the bits of the two GEMVs and the SwiGLU
+moe Q4_K   /Q6_K    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q4_K   /Q6_K    8 experts: within 1.6e-07 of the CPU's integer form
+moe Q4_K   /Q6_K    S 1 K 8 E 16 [2048 x 512]: within 3e-07 of the CPU's integer form
+moe Q4_K   /Q6_K    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q4_K   /Q6_K    S 3 K 8 E 16 [1024 x 768]: within 5.9e-07 of the CPU's integer form
+moe Q4_K   /Q6_K    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /Q6_K    S 40 K 8 E 16 [1024 x 768]: within 0.0043 of the dequantized rows (f16 tiles)
+moe IQ2_XXS/IQ3_XXS S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XXS/IQ3_XXS 8 experts: within 2.2e-07 of the CPU's integer form
+moe IQ2_XXS/IQ3_XXS S 1 K 8 E 16 [2048 x 512]: within 3.1e-07 of the CPU's integer form
+moe IQ2_XXS/IQ3_XXS S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XXS/IQ3_XXS S 3 K 8 E 16 [1024 x 768]: within 5.4e-07 of the CPU's integer form
+moe IQ2_XXS/IQ3_XXS S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XXS/IQ3_XXS S 40 K 8 E 16 [1024 x 768]: within 0.0028 of the dequantized rows (f16 tiles)
+moe IQ2_XS /IQ2_XS  S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XS /IQ2_XS  8 experts: within 1.4e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XS  S 1 K 8 E 16 [2048 x 512]: within 3.4e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XS  S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XS /IQ2_XS  S 3 K 8 E 16 [1024 x 768]: within 4.5e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XS  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XS /IQ2_XS  S 40 K 8 E 16 [1024 x 768]: within 0.0027 of the dequantized rows (f16 tiles)
+moe IQ2_S  /IQ4_XS  S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_S  /IQ4_XS  8 experts: within 1.3e-07 of the CPU's integer form
+moe IQ2_S  /IQ4_XS  S 1 K 8 E 16 [2048 x 512]: within 4.8e-07 of the CPU's integer form
+moe IQ2_S  /IQ4_XS  S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /IQ4_XS  S 3 K 8 E 16 [1024 x 768]: within 3.2e-07 of the CPU's integer form
+moe IQ2_S  /IQ4_XS  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /IQ4_XS  S 40 K 8 E 16 [1024 x 768]: within 0.0046 of the dequantized rows (f16 tiles)
+moe Q3_K   /Q5_K    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q3_K   /Q5_K    8 experts: within 1.5e-07 of the CPU's integer form
+moe Q3_K   /Q5_K    S 1 K 8 E 16 [2048 x 512]: within 3.3e-07 of the CPU's integer form
+moe Q3_K   /Q5_K    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q3_K   /Q5_K    S 3 K 8 E 16 [1024 x 768]: within 2.6e-07 of the CPU's integer form
+moe Q3_K   /Q5_K    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q3_K   /Q5_K    S 40 K 8 E 16 [1024 x 768]: within 0.002 of the dequantized rows (f16 tiles)
+moe Q2_K   /Q4_K    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q2_K   /Q4_K    8 experts: within 1.3e-07 of the CPU's integer form
+moe Q2_K   /Q4_K    S 1 K 8 E 16 [2048 x 512]: within 1.6e-07 of the CPU's integer form
+moe Q2_K   /Q4_K    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q2_K   /Q4_K    S 3 K 8 E 16 [1024 x 768]: within 2.3e-07 of the CPU's integer form
+moe Q2_K   /Q4_K    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q2_K   /Q4_K    S 40 K 8 E 16 [1024 x 768]: within 0.004 of the dequantized rows (f16 tiles)
+moe IQ1_S  /IQ1_M   S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ1_S  /IQ1_M   8 experts: within 2.1e-07 of the CPU's integer form
+moe IQ1_S  /IQ1_M   S 1 K 8 E 16 [2048 x 512]: within 2.7e-07 of the CPU's integer form
+moe IQ1_S  /IQ1_M   S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ1_S  /IQ1_M   S 3 K 8 E 16 [1024 x 768]: within 6.3e-07 of the CPU's integer form
+moe IQ1_S  /IQ1_M   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ1_S  /IQ1_M   S 40 K 8 E 16 [1024 x 768]: within 0.0043 of the dequantized rows (f16 tiles)
+moe IQ3_S  /IQ4_NL  S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ3_S  /IQ4_NL  8 experts: within 1.8e-07 of the CPU's integer form
+moe IQ3_S  /IQ4_NL  S 1 K 8 E 16 [2048 x 512]: within 6e-07 of the CPU's integer form
+moe IQ3_S  /IQ4_NL  S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ3_S  /IQ4_NL  S 3 K 8 E 16 [1024 x 768]: within 3.7e-07 of the CPU's integer form
+moe IQ3_S  /IQ4_NL  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_S  /IQ4_NL  S 40 K 8 E 16 [1024 x 768]: within 0.0017 of the dequantized rows (f16 tiles)
+moe Q8_0   /Q8_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q8_0   /Q8_0    8 experts: within 1.5e-07 of the CPU's integer form
+moe Q8_0   /Q8_0    S 1 K 8 E 16 [2048 x 512]: within 4.3e-07 of the CPU's integer form
+moe Q8_0   /Q8_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q8_0   /Q8_0    S 3 K 8 E 16 [1024 x 768]: within 3.7e-07 of the CPU's integer form
+moe Q8_0   /Q8_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q8_0   /Q8_0    S 40 K 8 E 16 [1024 x 768]: within 0.0019 of the dequantized rows (f16 tiles)
+moe Q2_0   /Q2_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q2_0   /Q2_0    8 experts: within 1.3e-07 of the CPU's integer form
+moe Q2_0   /Q2_0    S 1 K 8 E 16 [2048 x 512]: within 2.2e-07 of the CPU's integer form
+moe Q2_0   /Q2_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q2_0   /Q2_0    S 3 K 8 E 16 [1024 x 768]: within 2.1e-07 of the CPU's integer form
+moe Q2_0   /Q2_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q2_0   /Q2_0    S 40 K 8 E 16 [1024 x 768]: within 0.0013 of the dequantized rows (f16 tiles)
+moe IQ2_S  /Q2_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_S  /Q2_0    8 experts: within 2.6e-07 of the CPU's integer form
+moe IQ2_S  /Q2_0    S 1 K 8 E 16 [2048 x 512]: within 5.9e-07 of the CPU's integer form
+moe IQ2_S  /Q2_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /Q2_0    S 3 K 8 E 16 [1024 x 768]: within 5e-07 of the CPU's integer form
+moe IQ2_S  /Q2_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /Q2_0    S 40 K 8 E 16 [1024 x 768]: within 0.0029 of the dequantized rows (f16 tiles)
+moe IQ2_S  /Q8_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_S  /Q8_0    8 experts: within 1.5e-07 of the CPU's integer form
+moe IQ2_S  /Q8_0    S 1 K 8 E 16 [2048 x 512]: within 2.8e-07 of the CPU's integer form
+moe IQ2_S  /Q8_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /Q8_0    S 3 K 8 E 16 [1024 x 768]: within 3.3e-07 of the CPU's integer form
+moe IQ2_S  /Q8_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /Q8_0    S 40 K 8 E 16 [1024 x 768]: within 0.0032 of the dequantized rows (f16 tiles)
+moe IQ2_S  /Q5_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_S  /Q5_0    8 experts: within 1.3e-07 of the CPU's integer form
+moe IQ2_S  /Q5_0    S 1 K 8 E 16 [2048 x 512]: within 3.3e-07 of the CPU's integer form
+moe IQ2_S  /Q5_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /Q5_0    S 3 K 8 E 16 [1024 x 768]: within 3.7e-07 of the CPU's integer form
+moe IQ2_S  /Q5_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /Q5_0    S 40 K 8 E 16 [1024 x 768]: within 0.0041 of the dequantized rows (f16 tiles)
+moe Q4_K   /Q5_1    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q4_K   /Q5_1    8 experts: within 1.4e-07 of the CPU's integer form
+moe Q4_K   /Q5_1    S 1 K 8 E 16 [2048 x 512]: within 3.6e-07 of the CPU's integer form
+moe Q4_K   /Q5_1    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q4_K   /Q5_1    S 3 K 8 E 16 [1024 x 768]: within 3.7e-07 of the CPU's integer form
+moe Q4_K   /Q5_1    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /Q5_1    S 40 K 8 E 16 [1024 x 768]: within 0.0037 of the dequantized rows (f16 tiles)
+moe Q5_0   /Q5_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q5_0   /Q5_0    8 experts: within 1.9e-07 of the CPU's integer form
+moe Q5_0   /Q5_0    S 1 K 8 E 16 [2048 x 512]: within 4.5e-07 of the CPU's integer form
+moe Q5_0   /Q5_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q5_0   /Q5_0    S 3 K 8 E 16 [1024 x 768]: within 5e-07 of the CPU's integer form
+moe Q5_0   /Q5_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q5_0   /Q5_0    S 40 K 8 E 16 [1024 x 768]: within 0.0019 of the dequantized rows (f16 tiles)
+moe IQ2_XXS/Q2_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XXS/Q2_0    8 experts: within 1.6e-07 of the CPU's integer form
+moe IQ2_XXS/Q2_0    S 1 K 8 E 16 [2048 x 512]: within 3.2e-07 of the CPU's integer form
+moe IQ2_XXS/Q2_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XXS/Q2_0    S 3 K 8 E 16 [1024 x 768]: within 6e-07 of the CPU's integer form
+moe IQ2_XXS/Q2_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XXS/Q2_0    S 40 K 8 E 16 [1024 x 768]: within 0.0029 of the dequantized rows (f16 tiles)
+moe IQ2_XS /Q2_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XS /Q2_0    8 experts: within 1.2e-07 of the CPU's integer form
+moe IQ2_XS /Q2_0    S 1 K 8 E 16 [2048 x 512]: within 3.1e-07 of the CPU's integer form
+moe IQ2_XS /Q2_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XS /Q2_0    S 3 K 8 E 16 [1024 x 768]: within 3.3e-07 of the CPU's integer form
+moe IQ2_XS /Q2_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XS /Q2_0    S 40 K 8 E 16 [1024 x 768]: within 0.0044 of the dequantized rows (f16 tiles)
+moe IQ2_XXS/IQ4_NL  S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XXS/IQ4_NL  8 experts: within 1.6e-07 of the CPU's integer form
+moe IQ2_XXS/IQ4_NL  S 1 K 8 E 16 [2048 x 512]: within 3.2e-07 of the CPU's integer form
+moe IQ2_XXS/IQ4_NL  S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XXS/IQ4_NL  S 3 K 8 E 16 [1024 x 768]: within 3.3e-07 of the CPU's integer form
+moe IQ2_XXS/IQ4_NL  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XXS/IQ4_NL  S 40 K 8 E 16 [1024 x 768]: within 0.004 of the dequantized rows (f16 tiles)
+moe IQ2_XS /IQ2_XXS S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ2_XS /IQ2_XXS 8 experts: within 1.7e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XXS S 1 K 8 E 16 [2048 x 512]: within 2.4e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XXS S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XS /IQ2_XXS S 3 K 8 E 16 [1024 x 768]: within 4.2e-07 of the CPU's integer form
+moe IQ2_XS /IQ2_XXS S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XS /IQ2_XXS S 40 K 8 E 16 [1024 x 768]: within 0.0032 of the dequantized rows (f16 tiles)
+moe Q5_1   /Q5_1    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group Q5_1   /Q5_1    8 experts: within 1.4e-07 of the CPU's integer form
+moe Q5_1   /Q5_1    S 1 K 8 E 16 [2048 x 512]: within 3.8e-07 of the CPU's integer form
+moe Q5_1   /Q5_1    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe Q5_1   /Q5_1    S 3 K 8 E 16 [1024 x 768]: within 3.6e-07 of the CPU's integer form
+moe Q5_1   /Q5_1    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q5_1   /Q5_1    S 40 K 8 E 16 [1024 x 768]: within 0.0029 of the dequantized rows (f16 tiles)
+moe IQ3_XXS/IQ4_NL  S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ3_XXS/IQ4_NL  8 experts: within 1.4e-07 of the CPU's integer form
+moe IQ3_XXS/IQ4_NL  S 1 K 8 E 16 [2048 x 512]: within 2.5e-07 of the CPU's integer form
+moe IQ3_XXS/IQ4_NL  S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ3_XXS/IQ4_NL  S 3 K 8 E 16 [1024 x 768]: within 6.9e-07 of the CPU's integer form
+moe IQ3_XXS/IQ4_NL  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_XXS/IQ4_NL  S 40 K 8 E 16 [1024 x 768]: within 0.0029 of the dequantized rows (f16 tiles)
+moe IQ3_XXS/Q5_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ3_XXS/Q5_0    8 experts: within 1.4e-07 of the CPU's integer form
+moe IQ3_XXS/Q5_0    S 1 K 8 E 16 [2048 x 512]: within 4.5e-07 of the CPU's integer form
+moe IQ3_XXS/Q5_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ3_XXS/Q5_0    S 3 K 8 E 16 [1024 x 768]: within 3.9e-07 of the CPU's integer form
+moe IQ3_XXS/Q5_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_XXS/Q5_0    S 40 K 8 E 16 [1024 x 768]: within 0.0023 of the dequantized rows (f16 tiles)
+moe IQ4_XS /Q5_0    S 1: the host's experts read over the bus, staged, one place staged: the device's bits
+moe group IQ4_XS /Q5_0    8 experts: within 1.8e-07 of the CPU's integer form
+moe IQ4_XS /Q5_0    S 1 K 8 E 16 [2048 x 512]: within 3.2e-07 of the CPU's integer form
+moe IQ4_XS /Q5_0    S 3: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ4_XS /Q5_0    S 3 K 8 E 16 [1024 x 768]: within 4e-07 of the CPU's integer form
+moe IQ4_XS /Q5_0    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ4_XS /Q5_0    S 40 K 8 E 16 [1024 x 768]: within 0.002 of the dequantized rows (f16 tiles)
+moe IQ2_S  /Q2_0    S 2: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /Q2_0    S 2 K 10 E 24 [2560 x 640]: within 4e-07 of the CPU's integer form
+moe IQ2_S  /Q2_0    S 4: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_S  /Q2_0    S 4 K 10 E 24 [2560 x 640]: within 4e-07 of the CPU's integer form
+moe IQ2_XXS/Q2_0    S 2: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XXS/Q2_0    S 2 K 10 E 24 [2560 x 640]: within 3.8e-07 of the CPU's integer form
+moe IQ2_XXS/Q2_0    S 4: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ2_XXS/Q2_0    S 4 K 10 E 24 [2560 x 640]: within 3.6e-07 of the CPU's integer form
+moe IQ1_M  /Q2_0    S 2: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ1_M  /Q2_0    S 2 K 10 E 24 [2560 x 640]: within 4.5e-07 of the CPU's integer form
+moe IQ1_M  /Q2_0    S 4: the host's experts read over the bus, staged, one place staged: the device's bits
+moe IQ1_M  /Q2_0    S 4 K 10 E 24 [2560 x 640]: within 3.6e-07 of the CPU's integer form
+moe IQ3_S  /IQ3_S   S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_S  /IQ3_S   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_S  /IQ3_S   S 40 K 8 E 16 [2048 x 512]: within 1.2e-06 of the CPU's integer form (int8 tiles)
+moe IQ3_S  /IQ3_S   S 300: 4 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_S  /IQ3_S   S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_S  /IQ3_S   S 300 K 8 E 16 [2048 x 512]: within 0.0034 of the CPU's integer form (int8 tiles)
+moe IQ2_S  /IQ3_S   S 40: 1 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_S  /IQ3_S   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /IQ3_S   S 40 K 8 E 16 [2048 x 512]: within 0.00017 of the CPU's integer form (int8 tiles)
+moe IQ2_S  /IQ3_S   S 300: 3 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_S  /IQ3_S   S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /IQ3_S   S 300 K 8 E 16 [2048 x 512]: within 0.0011 of the CPU's integer form (int8 tiles)
+moe IQ2_XXS/IQ3_S   S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_XXS/IQ3_S   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XXS/IQ3_S   S 40 K 8 E 16 [2048 x 512]: within 1.9e-06 of the CPU's integer form (int8 tiles)
+moe IQ2_XXS/IQ3_S   S 300: 1 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_XXS/IQ3_S   S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XXS/IQ3_S   S 300 K 8 E 16 [2048 x 512]: within 0.0011 of the CPU's integer form (int8 tiles)
+moe IQ2_XS /IQ3_XXS S 40: 1 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_XS /IQ3_XXS S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XS /IQ3_XXS S 40 K 8 E 16 [2048 x 512]: within 0.0039 of the CPU's integer form (int8 tiles)
+moe IQ2_XS /IQ3_XXS S 300: 6 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_XS /IQ3_XXS S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_XS /IQ3_XXS S 300 K 8 E 16 [2048 x 512]: within 0.0032 of the CPU's integer form (int8 tiles)
+moe IQ3_XXS/IQ2_S   S 40: 1 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_XXS/IQ2_S   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_XXS/IQ2_S   S 40 K 8 E 16 [2048 x 512]: within 0.00042 of the CPU's integer form (int8 tiles)
+moe IQ3_XXS/IQ2_S   S 300: 9 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_XXS/IQ2_S   S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_XXS/IQ2_S   S 300 K 8 E 16 [2048 x 512]: within 0.004 of the CPU's integer form (int8 tiles)
+moe IQ3_S  /IQ2_XXS S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_S  /IQ2_XXS S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_S  /IQ2_XXS S 40 K 8 E 16 [2048 x 512]: within 2e-06 of the CPU's integer form (int8 tiles)
+moe IQ3_S  /IQ2_XXS S 300: 4 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ3_S  /IQ2_XXS S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ3_S  /IQ2_XXS S 300 K 8 E 16 [2048 x 512]: within 0.0046 of the CPU's integer form (int8 tiles)
+moe IQ2_S  /IQ2_XS  S 40: 1 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_S  /IQ2_XS  S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /IQ2_XS  S 40 K 8 E 16 [2048 x 512]: within 0.0068 of the CPU's integer form (int8 tiles)
+moe IQ2_S  /IQ2_XS  S 300: 6 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ2_S  /IQ2_XS  S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ2_S  /IQ2_XS  S 300 K 8 E 16 [2048 x 512]: within 0.0014 of the CPU's integer form (int8 tiles)
+moe IQ1_M  /IQ2_XXS S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ1_M  /IQ2_XXS S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ1_M  /IQ2_XXS S 40 K 8 E 16 [2048 x 512]: within 2e-06 of the CPU's integer form (int8 tiles)
+moe IQ1_M  /IQ2_XXS S 300: 10 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ1_M  /IQ2_XXS S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ1_M  /IQ2_XXS S 300 K 8 E 16 [2048 x 512]: within 0.0037 of the CPU's integer form (int8 tiles)
+moe Q4_K   /Q4_K    S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe Q4_K   /Q4_K    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /Q4_K    S 40 K 8 E 16 [2048 x 512]: within 1.1e-06 of the CPU's integer form (int8 tiles)
+moe Q4_K   /Q4_K    S 300: 3 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe Q4_K   /Q4_K    S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /Q4_K    S 300 K 8 E 16 [2048 x 512]: within 0.00054 of the CPU's integer form (int8 tiles)
+moe IQ1_M  /Q4_K    S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ1_M  /Q4_K    S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ1_M  /Q4_K    S 40 K 8 E 16 [2048 x 512]: within 1.7e-06 of the CPU's integer form (int8 tiles)
+moe IQ1_M  /Q4_K    S 300: 7 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe IQ1_M  /Q4_K    S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe IQ1_M  /Q4_K    S 300 K 8 E 16 [2048 x 512]: within 0.006 of the CPU's integer form (int8 tiles)
+moe Q4_K   /IQ1_M   S 40: 0 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe Q4_K   /IQ1_M   S 40: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /IQ1_M   S 40 K 8 E 16 [2048 x 512]: within 2.1e-06 of the CPU's integer form (int8 tiles)
+moe Q4_K   /IQ1_M   S 300: 6 rows past 1e-4 of the integer form (a hidden code rounded the other way)
+moe Q4_K   /IQ1_M   S 300: two lanes' sums over the chunk's parts 1, the chunk's bits
+moe Q4_K   /IQ1_M   S 300 K 8 E 16 [2048 x 512]: within 0.0018 of the CPU's integer form (int8 tiles)
+moe SiTU NVFP4  /NVFP4   S 1 K 8, the scales outside the blocks: within 0.0027 of the dequantized rows (the NVFP4 row's half sums)
+moe SiTU NVFP4  /NVFP4   S 1 K 8: within 0.0036 of the dequantized rows (the NVFP4 row's half sums)
+moe SiTU NVFP4  /NVFP4   S 1 K 8, the scales outside the blocks: within 0.003 of the dequantized rows (the NVFP4 row's half sums)
+moe SiTU IQ2_XXS/IQ2_XXS S 1 K 8: within 1.9e-07 of the CPU's integer form
+moe SiTU Q8_0   /Q8_0    S 1 K 8, the scales outside the blocks: within 2.2e-07 of the CPU's integer form
+moe SiTU NVFP4  /NVFP4   S 3 K 8, the scales outside the blocks: within 4.1e-07 of the CPU's integer form
+moe SiTU IQ2_XXS/IQ2_XXS S 3 K 8: within 9.9e-05 of the CPU's integer form
+moe SiTU Q8_0   /Q8_0    S 3 K 8, the scales outside the blocks: within 3.4e-07 of the CPU's integer form
+moe SiTU NVFP4  /NVFP4   S 40 K 8, the scales outside the blocks: within 0.004 of the dequantized rows (f16 tiles)
+moe SiTU IQ2_XXS/IQ2_XXS S 40 K 8: within 0.0041 of the dequantized rows (f16 tiles)
+moe SiTU Q8_0   /Q8_0    S 40 K 8, the scales outside the blocks: within 0.0025 of the dequantized rows (f16 tiles)
+moe SiTU IQ1_S  /Q2_0    S 40 K 8: within 0.0033 of the dequantized rows (f16 tiles)
+moe SiTU Q4_K   /Q6_K    S 300 K 8, the scales outside the blocks: within 0.0071 of the dequantized rows (f16 tiles)
+moe clamped IQ2_XXS/IQ3_XXS S 1 K 8: within 3.8e-07 of the CPU's integer form
+moe clamped IQ2_XXS/IQ3_XXS S 2 K 8: within 6.1e-07 of the CPU's integer form
+moe clamped IQ2_XXS/IQ3_XXS S 8 K 8: within 6.1e-07 of the CPU's integer form
+moe clamped IQ2_XXS/IQ3_XXS S 40 K 8: within 0.0044 of the dequantized rows (f16 tiles)
+moe clamped IQ2_S  /IQ4_XS  S 2 K 8: within 3.6e-07 of the CPU's integer form
+moe clamped IQ4_XS /IQ4_XS  S 1 K 8: within 0.00023 of the CPU's integer form
+moe clamped IQ2_XS /MXFP4   S 1 K 6: within 3.3e-07 of the CPU's integer form
+moe clamped IQ2_XS /MXFP4   S 2 K 6: within 2.7e-06 of the CPU's integer form
+moe clamped IQ2_XS /MXFP4   S 8 K 6: within 4.4e-07 of the CPU's integer form
+moe clamped IQ2_XS /MXFP4   S 40 K 6: within 0.0067 of the dequantized rows (f16 tiles)
+moe clamped IQ3_XXS/MXFP4   S 3 K 6: within 4.9e-07 of the CPU's integer form
+  moe Q2_0/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 128 outputs, the bits of one call
+  moe Q2_0/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 896 outputs, the bits of one call
+  moe Q2_0/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 2560 outputs, the bits of one call
+  moe_cols: host rows or a decode step's rows not taken
+  moe_cols: a slice not of 128s not taken
+  moe Q2_0/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 128 outputs, the bits of one call
+  moe Q2_0/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 896 outputs, the bits of one call
+  moe Q2_0/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 2560 outputs, the bits of one call
+  moe_cols: host rows or a decode step's rows not taken
+  moe_cols: a slice not of 128s not taken
+  moe IQ2_XXS/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 128 outputs, the bits of one call
+  moe IQ2_XXS/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 896 outputs, the bits of one call
+  moe IQ2_XXS/Q2_0 S 100 K 10 E 40 [2560 x 640]: down by 2560 outputs, the bits of one call
+  moe_cols: host rows or a decode step's rows not taken
+  moe_cols: a slice not of 128s not taken
+  moe IQ2_XXS/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 128 outputs, the bits of one call
+  moe IQ2_XXS/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 896 outputs, the bits of one call
+  moe IQ2_XXS/Q2_0 S 2100 K 10 E 40 [2560 x 640]: down by 2560 outputs, the bits of one call
+  moe_cols: host rows or a decode step's rows not taken
+  moe_cols: a slice not of 128s not taken
+mmq: 56 types and shapes, 1 to 8 rows on the tensor cores, each the bits of the GEMV's row alone
+mmq: a matmul without the chain's word forgets the scratch's x, the next one with it quantizes again
+the batched launch checked bit for bit on 106 shapes
+moe SiTU NVFP4  /NVFP4   S 40 K 8, the scales outside the blocks: within 0.004 of the dequantized rows (f16 tiles)
+moe SiTU NVFP4  /NVFP4   S 300 K 8, the scales outside the blocks: within 0.004 of the dequantized rows (f16 tiles)
+moe SiTU NVFP4  /NVFP4   S 1100 K 8, the scales outside the blocks: within 0.0066 of the dequantized rows (f16 tiles)
+OK

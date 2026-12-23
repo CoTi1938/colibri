@@ -1,0 +1,57 @@
+test_client_that_never_finishes_a_message_is_dropped (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_client_that_never_finishes_a_message_is_dropped)
+A client that connects and sends nothing, or stalls inside a ... ok
+test_cluster_is_bit_identical_to_local (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_cluster_is_bit_identical_to_local)
+One, two and three workers print exactly what the local run prints, ... ok
+test_cluster_prefills_the_whole_prompt_in_one_chunk (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_cluster_prefills_the_whole_prompt_in_one_chunk)
+With workers, a prefill chunk is the unit of disk reads on every ... ok
+test_established_coordinator_may_idle (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_established_coordinator_may_idle)
+The deadline bounds a message, not the pause between requests: a ... ok
+test_no_reachable_worker_is_fatal (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_no_reachable_worker_is_fatal) ... ok
+test_stranger_is_dropped (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_stranger_is_dropped)
+A client that does not speak the protocol is disconnected and the ... ok
+test_unreachable_worker_fails_within_the_deadline (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_unreachable_worker_fails_within_the_deadline)
+A worker address that drops packets (TEST-NET-1, 192.0.2.1) is ... ok
+test_verbose_two_prints_each_layers_worker_times (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_verbose_two_prints_each_layers_worker_times)
+GLM53_VERBOSE=2 prints, per MoE layer, what each worker was asked ... ok
+test_weights_override_and_route_everything_to_one_worker (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_weights_override_and_route_everything_to_one_worker)
+COLI_CLUSTER_WEIGHTS wins over the probes; a lopsided split still ... ok
+test_worker_loss_is_an_error_not_a_wrong_answer (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_worker_loss_is_an_error_not_a_wrong_answer)
+A worker that dies mid-run stops the coordinator with a named ... ok
+test_worker_readahead_at_every_cache_size (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_worker_readahead_at_every_cache_size)
+The worker computes one block while it reads the next into the ... ok
+test_worker_that_never_answers_is_a_named_error (tests.test_glm53_cluster.Glm53ClusterEngineTest.test_worker_that_never_answers_is_a_named_error)
+A worker that completes the handshake and then never replies to a ... ok
+test_owner_is_not_the_mirror_split (tests.test_glm53_cluster.Glm53ClusterRoutingTest.test_owner_is_not_the_mirror_split)
+A worker's own mirror split must not see only one side of its ... ok
+test_reference_matches_source (tests.test_glm53_cluster.Glm53ClusterRoutingTest.test_reference_matches_source)
+The Python reference hashes with the constants the engine uses. ... ok
+test_weights_set_the_shares (tests.test_glm53_cluster.Glm53ClusterRoutingTest.test_weights_set_the_shares)
+A 3:2:1 split over the real model's 42 MoE layers x 288 experts ... ok
+test_back_after_another_system_prompt (tests.test_glm53_prefix_store.Glm53PrefixStoreTest.test_back_after_another_system_prompt) ... ok
+test_new_conversation_on_the_same_system_prompt (tests.test_glm53_prefix_store.Glm53PrefixStoreTest.test_new_conversation_on_the_same_system_prompt) ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_nothing_kept_or_taken (tests.test_glm53_prefix_store.Glm53PrefixStoreTest.test_nothing_kept_or_taken) ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=12 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=13 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_read_out_reads_everything (tests.test_glm53_prefix_store.Glm53PrefixStoreTest.test_read_out_reads_everything) ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=11 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_two_slots_the_other_slot (tests.test_glm53_prefix_store.Glm53PrefixStoreTest.test_two_slots_the_other_slot) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 12.158s
+
+OK

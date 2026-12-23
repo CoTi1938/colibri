@@ -1,0 +1,313 @@
+test_independent (tests.test_benchmark_qwen38_curve.CurveTest.test_independent) ... ok
+test_mixed_chat (tests.test_benchmark_qwen38_curve.CurveTest.test_mixed_chat) ... ok
+test_native_boundaries (tests.test_benchmark_qwen38_curve.CurveTest.test_native_boundaries) ... [tok] loaded 3 base pieces + 0 added tokens (max id 2) from <run><tmp>/bpe.json
+[tok] loaded 3 base pieces + 0 added tokens (max id 2) from <run><tmp>/bpe.json
+expected increasing lengths up to 4 tokens, got 5
+ok
+test_restore_and_replay (tests.test_benchmark_qwen38_curve.CurveTest.test_restore_and_replay) ... ok
+test_reuse_is_verified (tests.test_benchmark_qwen38_curve.CurveTest.test_reuse_is_verified) ... ok
+test_steps (tests.test_benchmark_qwen38_curve.CurveTest.test_steps) ... ok
+test_rewrite_releases_source_shard_before_unlink (tests.test_make_qwen38_tiny_fp8.RewriteFp8ShardWindowsTest.test_rewrite_releases_source_shard_before_unlink) ... ok
+test_nested_pins_and_sibling_branches (tests.test_qwen38_brio.Qwen38Brio.test_nested_pins_and_sibling_branches) ... ok
+test_shorter_branch_drops_old_tail (tests.test_qwen38_brio.Qwen38Brio.test_shorter_branch_drops_old_tail) ... ok
+test_stale_pin_after_unrelated_generation (tests.test_qwen38_brio.Qwen38Brio.test_stale_pin_after_unrelated_generation) ... ok
+<run>/ci-q38/c/tests/test_qwen38_dashboard.py:72: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  cls.boot, cls.turn, cls.after = one_turn()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_dashboard.py:72: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  cls.boot, cls.turn, cls.after = one_turn()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_grid_after_ready_and_stat (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_grid_after_ready_and_stat)
+The boot reader consumes READY then STAT; EMAP must come after ... ok
+test_grid_refreshed_after_the_turn_shows_residents (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_grid_refreshed_after_the_turn_shows_residents)
+Tier bit 6: after a turn the cache holds experts, so the grid is no ... ok
+test_hits_matches_the_grid (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_hits_matches_the_grid) ... ok
+test_live_frames_during_the_turn (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_live_frames_during_the_turn)
+HITL frames come with the tokens, before DONE: four hex digits an expert ... ok
+test_live_frames_off (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_live_frames_off) ... <run>/ci-q38/c/tests/test_qwen38_dashboard.py:125: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  _, turn, _ = one_turn(COLI_HITS_LIVE="0")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_dashboard.py:125: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  _, turn, _ = one_turn(COLI_HITS_LIVE="0")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_prof_is_still_there (tests.test_qwen38_dashboard.Qwen38DashboardTest.test_prof_is_still_there) ... ok
+test_a_lost_frame_gives_the_jobs_up_and_lets_the_device_go (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_a_lost_frame_gives_the_jobs_up_and_lets_the_device_go) ... ok
+test_route_hands_the_share_over_at_the_signal (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_route_hands_the_share_over_at_the_signal) ... ok
+test_serve_makes_no_chain_op_and_stops_on_a_give_up (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_serve_makes_no_chain_op_and_stops_on_a_give_up) ... ok
+test_the_forward_serves_only_what_nobody_took (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_the_forward_serves_only_what_nobody_took) ... ok
+test_the_results_wait_for_the_join (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_the_results_wait_for_the_join) ... ok
+test_the_switch_is_read_once_and_registered (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_the_switch_is_read_once_and_registered) ... ok
+test_the_thread_writes_the_word_of_a_failed_job (tests.test_qwen38_host_share_source.Qwen38HostShareSourceTest.test_the_thread_writes_the_word_of_a_failed_job) ... ok
+test_cov_factor (tests.test_qwen38_int2_convert.Int2Convert.test_cov_factor) ... ok
+test_dump_rows_and_exact_quantizer (tests.test_qwen38_int2_convert.Int2Convert.test_dump_rows_and_exact_quantizer) ... ok
+test_gptq_lowers_output_error (tests.test_qwen38_int2_convert.Int2Convert.test_gptq_lowers_output_error) ... ok
+test_lowbit_g16_layouts (tests.test_qwen38_int2_convert.Int2Convert.test_lowbit_g16_layouts) ... ok
+test_pack_layout (tests.test_qwen38_int2_convert.Int2Convert.test_pack_layout) ... ok
+test_quantizer_ranges_and_error (tests.test_qwen38_int2_convert.Int2Convert.test_quantizer_ranges_and_error) ... ok
+test_record_geometry (tests.test_qwen38_int2_convert.Int2Convert.test_record_geometry) ... ok
+test_sequential_targets (tests.test_qwen38_int2_convert.Int2Convert.test_sequential_targets) ... ok
+test_unpack_and_output_rescale (tests.test_qwen38_int2_convert.Int2Convert.test_unpack_and_output_rescale) ... ok
+test_vq1 (tests.test_qwen38_int2_convert.Int2Convert.test_vq1) ... ok
+test_vq2 (tests.test_qwen38_int2_convert.Int2Convert.test_vq2) ... ok
+test_weights_protect_heavy_channels (tests.test_qwen38_int2_convert.Int2Convert.test_weights_protect_heavy_channels) ... ok
+test_layout_quantizer_and_error (tests.test_qwen38_int4_convert.ConvertQwen38ExpertsInt4.test_layout_quantizer_and_error) ... ok
+test_matches_the_engine_table (tests.test_qwen38_int4_convert.ConvertQwen38ExpertsInt4.test_matches_the_engine_table) ... ok
+test_resume (tests.test_qwen38_int4_convert.ConvertQwen38ExpertsInt4.test_resume) ... ok
+test_without_pread (tests.test_qwen38_int4_convert.ConvertQwen38ExpertsInt4.test_without_pread)
+Windows has no os.pread: the converter reads with a seek and a read ... ok
+test_e8m0_nan (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_e8m0_nan) ... ok
+test_layout_and_bytes (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_layout_and_bytes) ... ok
+test_missing_expert (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_missing_expert) ... ok
+test_release_record (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_release_record) ... ok
+test_resume (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_resume) ... ok
+test_swapped_nibbles (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_swapped_nibbles) ... ok
+test_wrong_dtype (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_wrong_dtype) ... ok
+test_wrong_shape (tests.test_qwen38_mxfp4_convert.ConvertQwen38ExpertsMxfp4.test_wrong_shape) ... ok
+test_another_model_or_layout_does_not_load (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_another_model_or_layout_does_not_load)
+The same directory under another identity: the weights' time changed (another download of ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=12 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=9 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_cap_evicts_the_least_recently_used (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_cap_evicts_the_least_recently_used)
+A cap that holds where the system prompt ends and one deeper file, not two deeper ones. A ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=20 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=18 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=16 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=14 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=13 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=11 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=15 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=17 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_corrupt_or_truncated_file_is_dropped (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_corrupt_or_truncated_file_is_dropped) ... ok
+test_mtp_head_file_holds_nothing_the_engine_did_not_write (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_mtp_head_file_holds_nothing_the_engine_did_not_write)
+With the MTP head a file carries the head's pending rows and the head's own rows whatever ... ok
+test_off_by_default (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_off_by_default) ... ok
+test_restart_takes_the_system_prompt_from_disk (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_restart_takes_the_system_prompt_from_disk)
+Run 1 writes where the system prompt ends; run 2, a fresh process, takes it for a new ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=26 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=24 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=22 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=21 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=23 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=19 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_state_out_of_range_under_a_right_hash_is_dropped (tests.test_qwen38_prefix_disk.Qwen38PrefixDiskTest.test_state_out_of_range_under_a_right_hash_is_dropped)
+A file of the right length and hash is still refused when the state in it is not one the ... <sys>:0: ResourceWarning: unclosed file <_io.FileIO name=54 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=51 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=52 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=49 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=50 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=48 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=47 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=45 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=46 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=44 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=43 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=41 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=40 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=42 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=37 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=39 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=36 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=38 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=33 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=35 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=32 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=29 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=34 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=31 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=30 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=28 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=25 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<sys>:0: ResourceWarning: unclosed file <_io.FileIO name=27 mode='rb' closefd=True>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_cancel_stops_the_prompt_at_once (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_cancel_stops_the_prompt_at_once) ... <run>/ci-q38/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:515: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self._cancel_scenario(0)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_cancel_stops_the_prompt_midway (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_cancel_stops_the_prompt_midway) ... <run>/ci-q38/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/prefix_serve_harness.py:518: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self._cancel_scenario(self.CANCEL_AFTER)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_diverging_prompt_starts_over (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_diverging_prompt_starts_over) ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:212: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(other), "a diverging prompt was answered from the old state")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:212: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(other), "a diverging prompt was answered from the old state")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.14/unittest/case.py:615: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  result = method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.14/unittest/case.py:615: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  result = method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_new_conversation_reuses_the_system_prompt (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_new_conversation_reuses_the_system_prompt)
+An agent's conversations share a long system prompt and part right after it (Hermes: ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:194: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise from the system prompt's pin")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:194: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise from the system prompt's pin")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_new_shorter_conversation_keeps_its_own_state (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_new_shorter_conversation_keeps_its_own_state)
+#2703: a new conversation shorter than the last parked the old one at every turn and ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:172: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the new conversation's second turn answered otherwise")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:172: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the new conversation's second turn answered otherwise")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_prompt_read_in_segments_answers_as_one (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_prompt_read_in_segments_answers_as_one)
+A served prompt is read in segments of COLI_PROMPT_SEGMENT rows so that a CANCEL ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:97: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(prompt))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:97: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(prompt))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_a_regenerated_answer_comes_from_the_snapshot (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_regenerated_answer_comes_from_the_snapshot)
+Asking the same prompt again (regenerate) cannot use the live state, ... ok
+test_a_short_request_between_two_turns_keeps_the_conversation (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_a_short_request_between_two_turns_keeps_the_conversation)
+A client's short request between two turns of a conversation (Hermes asks for its ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:151: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(side, self.cold(side_prompt), "the short request answered otherwise beside a parked conversation")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:151: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(side, self.cold(side_prompt), "the short request answered otherwise beside a parked conversation")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:152: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise after it was parked")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:152: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "the conversation answered otherwise after it was parked")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_no_system_prompt_pin_when_off (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_no_system_prompt_pin_when_off) ... ok
+test_reuse_matches_the_same_engine_with_reuse_disabled (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_reuse_matches_the_same_engine_with_reuse_disabled) ... /usr/lib/python3.14/unittest/case.py:615: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  result = method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.14/unittest/case.py:615: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  result = method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_the_next_turn_reuses_the_answer (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_the_next_turn_reuses_the_answer)
+The chat shape: prompt, the reply, a new question. The second turn ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:77: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "reusing the answer changed the next one")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:77: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(got, self.cold(second), "reusing the answer changed the next one")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_three_turns_keep_reusing (tests.test_qwen38_prefix_serve.Qwen38PrefixServeTest.test_three_turns_keep_reusing) ... <run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:107: ResourceWarning: unclosed file <_io.FileIO name=10 mode='rb' closefd=True>
+  self.assertEqual(last, self.cold(transcript), "three reused turns changed the answer")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<run>/ci-q38/c/tests/test_qwen38_prefix_serve.py:107: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb' closefd=True>
+  self.assertEqual(last, self.cold(transcript), "three reused turns changed the answer")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_back_after_another_system_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_back_after_another_system_prompt) ... ok
+test_mtp_head_on (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_mtp_head_on) ... ok
+test_mtp_head_row_where_the_slot_parts_from_the_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_mtp_head_row_where_the_slot_parts_from_the_prompt)
+The slot's record parts from the prompt exactly at a block's start (token 32: another system ... ok
+test_new_conversation_on_the_same_system_prompt (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_new_conversation_on_the_same_system_prompt) ... ok
+test_nothing_kept_or_taken (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_nothing_kept_or_taken) ... ok
+test_read_out_reads_everything (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_read_out_reads_everything) ... ok
+test_the_same_prompt_asked_again (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_the_same_prompt_asked_again)
+A prompt asked again after another conversation had the slot: its answer-start checkpoint (COLI_PS_ANSWER) serves ... ok
+test_two_slots_the_other_slot (tests.test_qwen38_prefix_store.Qwen38PrefixStoreTest.test_two_slots_the_other_slot) ... ok
+test_5_16_1_config_is_untouched (tests.test_qwen38_tiny_config.LegacyLayerTypesTest.test_5_16_1_config_is_untouched) ... ok
+test_fixture_generation_is_deterministic_and_oracle_loadable (tests.test_qwen38_tiny_config.LegacyLayerTypesTest.test_fixture_generation_is_deterministic_and_oracle_loadable) ... fp8 experts: 2 matrices rewritten as F8_E4M3 + BF16 weight_scale_inv
+\x0dWriting model shards:   0%|          | 0/1 [00:00<?, ?it/s]\x0dWriting model shards: 100%|██████████| 1/1 [00:00<00:00, 292.08it/s]
+Reference written to <run><tmp>/a/ref.json
+Tiny Qwen3.8 fixture written to <run><tmp>/a
+prompt_ids=[1, 3, 4, 5, 6]
+full_ids=[1, 3, 4, 5, 6, 49, 3]
+\x0dWriting model shards:   0%|          | 0/1 [00:00<?, ?it/s]\x0dWriting model shards: 100%|██████████| 1/1 [00:00<00:00, 293.88it/s]
+Reference written to <run><tmp>/b/ref.json
+Tiny Qwen3.8 fixture written to <run><tmp>/b
+prompt_ids=[1, 3, 4, 5, 6]
+full_ids=[1, 3, 4, 5, 6, 49, 3]
+\x0dLoading weights:   0%|          | 0/111 [00:00<?, ?it/s]\x0dLoading weights: 100%|██████████| 111/111 [00:00<00:00, 12049.79it/s]
+ok
+test_oracle_version_gate_rejects_older (tests.test_qwen38_tiny_config.LegacyLayerTypesTest.test_oracle_version_gate_rejects_older) ... ok
+test_renames_every_layer_types_list (tests.test_qwen38_tiny_config.LegacyLayerTypesTest.test_renames_every_layer_types_list) ... ok
+test_tiny_version_gate_accepts_gte_5_16_1_and_rejects_older (tests.test_qwen38_tiny_config.LegacyLayerTypesTest.test_tiny_version_gate_accepts_gte_5_16_1_and_rejects_older) ... ok
+test_the_batch_runs_on_the_default_team (tests.test_q38_loader_buffers_source.LoaderBuffers.test_the_batch_runs_on_the_default_team) ... ok
+test_the_read_buffers_go_with_their_thread (tests.test_q38_loader_buffers_source.LoaderBuffers.test_the_read_buffers_go_with_their_thread) ... ok
+test_the_scratch_is_freed_by_a_thread_key (tests.test_q38_loader_buffers_source.LoaderBuffers.test_the_scratch_is_freed_by_a_thread_key) ... ok
+test_a_pool_with_every_left_expert_keeps_the_cards_set (tests.test_q38_promote_partial_source.PartialPromotions.test_a_pool_with_every_left_expert_keeps_the_cards_set) ... ok
+test_flash_pool_with_every_left_expert_keeps_the_cards_set (tests.test_q38_promote_partial_source.PartialPromotions.test_flash_pool_with_every_left_expert_keeps_the_cards_set) ... ok
+
+----------------------------------------------------------------------
+Ran 84 tests in 19.098s
+
+OK

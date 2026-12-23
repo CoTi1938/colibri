@@ -1,0 +1,1154 @@
+executable	line	check
+cuda_chain_test	5	the backend exports the chain's table
+cuda_chain_test	6	a context on device 0
+cuda_chain_test	7	ready, not lost
+cuda_chain_test	8	the chain's and the backend's kernels loaded before their first launch
+cuda_chain_test	9	the owner can release and reacquire idle prefill storage
+cuda_chain_test	10	the Flash schedule is available
+cuda_chain_test	11	DeltaNet general and Flash defaults, 16 rows, bit for bit
+cuda_chain_test	12	DeltaNet general and Flash defaults, 17 rows, bit for bit
+cuda_chain_test	13	DeltaNet general and Flash defaults, 64 rows, bit for bit
+cuda_chain_test	14	DeltaNet general and Flash defaults, 129 rows, bit for bit
+cuda_chain_test	15	prompt QSA keeps stable top-k ties, partial groups and the overflowing-list fallback
+cuda_chain_test	16	a short prompt QSA tail respects the selection offset and both guards
+cuda_chain_test	17	the current DeltaNet tap rounds before the history products
+cuda_chain_test	18	the current PLE tap rounds before the history products
+cuda_chain_test	19	single-row DeltaNet preserves the general path's state and normalized output bits
+cuda_chain_test	20	the narrow DeltaNet scan matches the guarded scan and snapshot bit for bit
+cuda_chain_test	21	the narrow DeltaNet scan matches the guarded scan and snapshot bit for bit
+cuda_chain_test	22	only listed mapped KV rows reach the matching device offsets in both heads
+cuda_chain_test	23	mapped KV keeps exact order across collisions, layer changes and invalidation
+cuda_chain_test	24	mapped dense KV uses replayed positions and shares exact rows with selection
+cuda_chain_test	25	upload the sparse attention cache
+cuda_chain_test	26	upload the sparse attention cache
+cuda_chain_test	27	paired gathers preserve all attention bits across masked, dense and partial tiles
+cuda_chain_test	28	complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+cuda_chain_test	29	complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+cuda_chain_test	30	complete expert table sum matches ordered FP32, skips negative IDs and checks the buffers
+cuda_chain_test	31	partial HC projection keeps all original split sums and row bounds
+cuda_chain_test	32	partial Q6_K projection preserves the full plan and row bounds
+cuda_chain_test	33	upload DeltaNet Z weights
+cuda_chain_test	34	parallel DeltaNet Z, recurrent state and Y bit for bit
+cuda_chain_test	35	upload DeltaNet Z weights
+cuda_chain_test	36	parallel DeltaNet Z, recurrent state and Y bit for bit
+cuda_chain_test	37	DeltaNet prompt, ring, state, snapshots and Y bit for bit
+cuda_chain_test	38	DeltaNet prompt, ring, state, snapshots and Y bit for bit
+cuda_chain_test	39	DeltaNet prompt, ring, state, snapshots and Y bit for bit
+cuda_chain_test	41	DEV, UP and DOWN buffers
+cuda_chain_test	42	a frame left in flight: UP -> DEV
+cuda_chain_test	43	the next frame ordered after it: DEV -> DOWN
+cuda_chain_test	44	the bytes went round
+cuda_chain_test	45	regions copied and a range zeroed
+cuda_chain_test	46	as the references say
+cuda_chain_test	47	reserve grows, never shrinks
+cuda_chain_test	48	exchange separate mapped spans with the device, preserving the gaps
+cuda_chain_test	49	overlap, out-of-bounds and misalignment reject the entire batch before any write
+cuda_chain_test	50	a second exchange restores both buffers exactly
+cuda_chain_test	51	large device regions preserve all bytes and gaps across batches
+cuda_chain_test	52	1 MiB + 4000 bytes by the engine, 777 floats unaligned and 1 MiB by the kernel
+cuda_chain_test	53	scattered regions out of mapped memory
+cuda_chain_test	54	2 regions on a grid (decode KV): one kernel
+cuda_chain_test	55	4 regions on a grid (verify KV): one kernel
+cuda_chain_test	56	400 regions on a grid: one kernel
+cuda_chain_test	57	400 regions off the grid: a copy each
+cuda_chain_test	58	host_up: 1501 copies on the copy stream, the last ticket landed, an early one too
+cuda_chain_test	59	host_up: the bytes where they were sent
+cuda_chain_test	60	host_up_n: 96 copies in one call, their one ticket landed
+cuda_chain_test	61	host_up_n: each piece where it was sent, after the frame's zero
+cuda_chain_test	62	host_up_n: no copies, or none to, refused
+cuda_chain_test	64	an int8 tensor resident
+cuda_chain_test	65	y = x @ W^T at offsets, three rows
+cuda_chain_test	66	equals the CPU GEMV
+cuda_chain_test	67	and one row
+cuda_chain_test	68	three rows at once are bit for bit the three one-row calls
+cuda_chain_test	69	few outputs of long int8 rows, four rows: the CPU's dot
+cuda_chain_test	70	and each row the bits of its one-row call
+cuda_chain_test	71	int8 rows of a width the warp GEMV leaves to the block kernel
+cuda_chain_test	72	seventy rows of int8 rows (a prompt chunk)
+cuda_chain_test	73	seventy rows of int4 rows
+cuda_chain_test	74	seventy rows of int4 with a scale per 64
+cuda_chain_test	75	an f32 tensor resident
+cuda_chain_test	76	f32 rows: the CPU's dot
+cuda_chain_test	77	f32 rows, a prompt chunk's 70 (the tiled GEMM)
+cuda_chain_test	78	f32 rows, 4 outputs of 10240 (the GEMV for few outputs)
+cuda_chain_test	79	and each of its three rows the one-row call's bits
+cuda_chain_test	80	f32 rows, 4 outputs of 10240, a prompt chunk's 100 rows: each the one-row call's bits
+cuda_chain_test	81	BF16 rows, a verify's 5 rows: the CPU's dot
+cuda_chain_test	82	and each of its rows the one-row call's bits
+cuda_chain_test	83	BF16 rows, a prompt chunk's 70 (the f16 tiles)
+cuda_chain_test	84	f32 rows, 4 outputs of 10240: quant_matmul's bits
+cuda_chain_test	85	f32 rows, 256 outputs of 2048: quant_matmul's bits
+cuda_chain_test	86	f32 rows, 1 outputs of 2048: quant_matmul's bits
+cuda_chain_test	88	zero-centred rows
+cuda_chain_test	89	heads at a stride, plain weight, in place
+cuda_chain_test	90	L2, no weight, post scale
+cuda_chain_test	92	D 64, the branch as it is: x and its norm bit for bit
+cuda_chain_test	93	D 64, the branch normalised: x and its norm bit for bit
+cuda_chain_test	94	D 2048, the branch as it is: x and its norm bit for bit
+cuda_chain_test	95	D 2048, the branch normalised: x and its norm bit for bit
+cuda_chain_test	96	D 2560, the branch as it is: x and its norm bit for bit
+cuda_chain_test	97	D 2560, the branch normalised: x and its norm bit for bit
+cuda_chain_test	99	rotate-half from the host's table
+cuda_chain_test	101	ew's float16 rounding: the bits of kv16.h's
+cuda_chain_test	102	rope_f16: K rotated and rounded, V rounded, the bits of rope and two ew
+cuda_chain_test	103	rope_f16: a segment narrower than the rotation refused
+cuda_chain_test	105	causal GQA with the gate, five rows after 140
+cuda_chain_test	106	a selection list, one row causal, no gate
+cuda_chain_test	107	40 rows with selection lists, a block per kv head, against the reference
+cuda_chain_test	108	each row the bits of that row alone (a block per query head, COLI_CUDA_ATTN_DEC_SEL=0)
+cuda_chain_test	109	a verify's rows with selection lists in blocks of positions, against the reference
+cuda_chain_test	110	grouped QSA decode from a float16 cache with register queries preserves every FP32 bit
+cuda_chain_test	111	Flash replay reads the live position and matches eager attention across the 32-block bucket
+cuda_chain_test	112	41 rows with ascending selection lists on the tensor cores, against the reference (|d| 7.7e-05)
+cuda_chain_test	113	the same rows from float16 caches, against the reference (|d| 7.7e-05)
+cuda_chain_test	114	general attention keeps the scan order for selected keys
+cuda_chain_test	115	Flash attention keeps the scan order for selected keys
+cuda_chain_test	116	the same rows over 4-bit keys and 4-bit values' codes: their float16 copies' bits
+cuda_chain_test	117	the same rows over 8-bit keys and 4-bit values' codes: their float16 copies' bits
+cuda_chain_test	118	the same rows over 8-bit keys and 8-bit values' codes: their float16 copies' bits
+cuda_chain_test	119	41 rows with selection lists at 8 query heads a kv head, the union packed, against the reference (|d| 7.3e-05)
+cuda_chain_test	120	and from a float16 cache of the same values, the float32 cache's bits
+cuda_chain_test	121	41 rows with selection lists at 8 query heads a kv head, the union packed (a block past its room walks the aligned keys), against the reference (|d| 7.9e-05)
+cuda_chain_test	122	and from a float16 cache of the same values, the float32 cache's bits
+cuda_chain_test	123	H 16/2 hd 256: 3 rows after 2500 positions, in blocks
+cuda_chain_test	124	and each of the 3 rows a one-row step's bits
+cuda_chain_test	125	H 4/2 hd 32: 1 rows after 140 positions, in blocks
+cuda_chain_test	126	H 8/8 hd 128: 4 rows after 700 positions, in blocks
+cuda_chain_test	127	and each of the 4 rows a one-row step's bits
+cuda_chain_test	128	H 16/2 hd 256: 6 rows after 700 positions, in blocks
+cuda_chain_test	129	and each of the 6 rows a one-row step's bits
+cuda_chain_test	130	H 16/2 hd 128: 6 rows after 125 positions, in blocks
+cuda_chain_test	131	and each of the 6 rows a one-row step's bits
+cuda_chain_test	132	H 16/2 hd 128: 6 rows after 4093 positions, in blocks
+cuda_chain_test	133	and each of the 6 rows a one-row step's bits
+cuda_chain_test	134	H 24/4 hd 256: 1 rows after 3000 positions, in blocks
+cuda_chain_test	135	H 24/4 hd 256: 4 rows after 700 positions, in blocks
+cuda_chain_test	136	and each of the 4 rows a one-row step's bits
+cuda_chain_test	137	H 48/4 hd 256: 3 rows after 1500 positions, in blocks
+cuda_chain_test	138	and each of the 3 rows a one-row step's bits
+cuda_chain_test	139	prompt rows: H 4 KV 2 hd 64, 40 rows after 0, the gate
+cuda_chain_test	141	prompt rows: H 16 KV 2 hd 256, 70 rows after 33, the gate
+cuda_chain_test	143	prompt rows: H 8 KV 8 hd 128, 17 rows after 200
+cuda_chain_test	145	prompt rows: H 16 KV 4 hd 128, 64 rows after 0
+cuda_chain_test	147	prompt rows: H 24 KV 4 hd 256, 70 rows after 33, the gate
+cuda_chain_test	149	prompt rows: H 24 KV 4 hd 256, 100 rows after 0
+cuda_chain_test	151	prompt rows: H 48 KV 4 hd 256, 37 rows after 5, the gate
+cuda_chain_test	153	prompt rows: H 64 KV 4 hd 192, 40 rows after 300
+cuda_chain_test	155	prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 300 rows after 700
+cuda_chain_test	157	prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 90 rows after 900, a ring
+cuda_chain_test	159	prompt rows, window 100 and sinks: H 16 KV 2 hd 256, 70 rows after 300
+cuda_chain_test	161	prompt rows, window 20 and sinks: H 8 KV 8 hd 64, 33 rows after 0
+cuda_chain_test	163	prompt rows, window 513 and sinks: H 32 KV 4 hd 128, 200 rows after 0
+cuda_chain_test	165	prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 70 rows after 300
+cuda_chain_test	167	prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 40 rows after 100, a ring
+cuda_chain_test	169	decode rows, window 0 and sinks: H 32 KV 4 hd 128, 1 rows after 17000
+cuda_chain_test	171	decode rows, window 128 and sinks: H 32 KV 4 hd 128, 3 rows after 5000
+cuda_chain_test	173	and each row a one-row step's bits
+cuda_chain_test	174	decode rows, window 200 and sinks: H 32 KV 4 hd 128, 1 rows after 4000, a ring
+cuda_chain_test	176	decode rows, window 0 and sinks: H 16 KV 2 hd 256, 4 rows after 2000
+cuda_chain_test	178	and each row a one-row step's bits
+cuda_chain_test	179	prompt rows, a long chunk: H 16 KV 2 hd 256, 2043 rows after 6144, rows 0, 1, 1024 and 2042
+cuda_chain_test	181	and from a float16 cache of the same values, the float32 cache's bits
+cuda_chain_test	183	a float16 cache: H 16 KV 2 hd 256, 3 rows after 2500: a float32 cache's bits
+cuda_chain_test	184	a float16 cache: H 8 KV 8 hd 128, 4 rows after 700: a float32 cache's bits
+cuda_chain_test	185	a float16 cache: H 16 KV 2 hd 256, 70 rows after 33: a float32 cache's bits
+cuda_chain_test	186	a float16 cache: H 4 KV 2 hd 64, 40 rows after 0: a float32 cache's bits
+cuda_chain_test	187	a float16 cache: H 32 KV 4 hd 128, 1 rows after 4000, a window and sinks in a ring: a float32 cache's bits
+cuda_chain_test	188	a float16 cache: H 32 KV 4 hd 128, 90 rows after 900, a window and sinks in a ring: a float32 cache's bits
+cuda_chain_test	189	a float16 cache: H 32 KV 4 hd 128, 3 rows after 5000, a window and sinks: a float32 cache's bits
+cuda_chain_test	190	copy_regions_h: a grid of rows and a region alone, each value its float16
+cuda_chain_test	192	the convolution over five rows
+cuda_chain_test	193	outputs, the ring carried, the snapshot after row 2
+cuda_chain_test	194	the other order, from the carried ring
+cuda_chain_test	195	100 rows: outputs and the ring
+cuda_chain_test	196	100 rows, the other order: outputs and the ring
+cuda_chain_test	197	LFM3's order 2: C * conv(B * x), the ring of B * x, the snapshot after row 1
+cuda_chain_test	199	KD 8: 4 rows, the silu gate, z inside a wider row
+cuda_chain_test	200	the state carried, the snapshot
+cuda_chain_test	201	the sigmoid gate, from the carried state
+cuda_chain_test	202	KD 128: 4 rows, the silu gate, z inside a wider row
+cuda_chain_test	203	the state carried, the snapshot
+cuda_chain_test	204	the sigmoid gate, from the carried state
+cuda_chain_test	205	KD 64: 4 rows, the silu gate, z inside a wider row
+cuda_chain_test	206	the state carried, the snapshot
+cuda_chain_test	207	the sigmoid gate, from the carried state
+cuda_chain_test	208	KD 8: 37 rows, the silu gate, z inside a wider row
+cuda_chain_test	209	the state carried, the snapshot
+cuda_chain_test	210	the sigmoid gate, from the carried state
+cuda_chain_test	211	KD 128: 37 rows, the silu gate, z inside a wider row
+cuda_chain_test	212	the state carried, the snapshot
+cuda_chain_test	213	the sigmoid gate, from the carried state
+cuda_chain_test	214	KD 64: 37 rows, the silu gate, z inside a wider row
+cuda_chain_test	215	the state carried, the snapshot
+cuda_chain_test	216	the sigmoid gate, from the carried state
+cuda_chain_test	217	KD 128: 77 rows in chunks of 32, flags 0, 2 value heads a key head, the state carried
+cuda_chain_test	218	KD 128: 300 rows in chunks of 32, flags 5, 4 value heads a key head, the state carried
+cuda_chain_test	219	KD 128: 2100 rows in chunks of 32, flags 6, 2 value heads a key head, the state carried
+cuda_chain_test	220	packed recurrence
+cuda_chain_test	221	packed recurrence
+cuda_chain_test	222	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	223	packed recurrence
+cuda_chain_test	224	packed recurrence
+cuda_chain_test	225	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	226	packed recurrence
+cuda_chain_test	227	packed recurrence
+cuda_chain_test	228	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	229	packed recurrence
+cuda_chain_test	230	packed recurrence
+cuda_chain_test	231	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	232	packed recurrence
+cuda_chain_test	233	packed recurrence
+cuda_chain_test	234	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	235	packed recurrence
+cuda_chain_test	236	packed recurrence
+cuda_chain_test	237	packed recurrence preserves every output, state and snapshot bit
+cuda_chain_test	238	paged single-row recurrence exactly matches the snapshot output and state
+cuda_chain_test	239	paged single-row recurrence exactly matches the snapshot output and state
+cuda_chain_test	240	paged single-row recurrence exactly matches the snapshot output and state
+cuda_chain_test	241	paged single-row recurrence exactly matches the snapshot output and state
+cuda_chain_test	243	a dispatch a copy
+cuda_chain_test	244	one dispatch each, seven copies
+cuda_chain_test	245	the same bits: outputs, the state and the ring carried, the seven states and rings copied
+cuda_chain_test	247	ADD
+cuda_chain_test	248	COMBINE: routed, gated shared, residual
+cuda_chain_test	249	COMBINE: the shared expert alone, no residual
+cuda_chain_test	250	SWIGLU
+cuda_chain_test	251	HC_LOW
+cuda_chain_test	252	HC_MIX
+cuda_chain_test	253	HC_INJ
+cuda_chain_test	254	HC_APPLY
+cuda_chain_test	255	SCALE
+cuda_chain_test	256	GATE_ADD
+cuda_chain_test	257	HEADGATE (LFM3)
+cuda_chain_test	258	RESGATE (Muse, Ergo)
+cuda_chain_test	259	RELU2 (Ergo)
+cuda_chain_test	261	seven pooled block keys, normalized and rotated
+cuda_chain_test	262	three rows' selections: the taken blocks' positions, then the tail, as the CPU sorts
+cuda_chain_test	263	few positions: every row attends to all of them (-1)
+cuda_chain_test	264	1100 blocks of tied scores: the take-th key's blocks by index, then the tail, as the CPU ranks them
+cuda_chain_test	265	159 rows' selections in tiles: those of a thread a (row, block), to the bit
+cuda_chain_test	266	and as the CPU ranks them
+cuda_chain_test	267	four QSA heads share a tile with identical FP32 scores and selected keys
+cuda_chain_test	268	single-row QSA radix selection keeps FP32 scores, stable ties and partial blocks
+cuda_chain_test	270	the gate over twelve (row, stream) pairs
+cuda_chain_test	271	the dilated convolution, the ring carried, the copy after row 1
+cuda_chain_test	273	softmax, top 8 of 256, normalized (Qwen3.6)
+cuda_chain_test	274	softmax, top 10 of 512 (Qwen3.8)
+cuda_chain_test	275	sigmoid, a bias for the pick, 4 of 8 groups, scaled
+cuda_chain_test	276	sqrt(softplus), the bias in the logit, a temperature
+cuda_chain_test	277	softmax, top 8 of 64 (OLMoE)
+cuda_chain_test	278	sigmoid, a bias for the pick, top 8 of 128, scaled
+cuda_chain_test	279	softmax, top 32 of 256, not normalized
+cuda_chain_test	280	softmax, the bias in the logit, a temperature, 200 experts
+cuda_chain_test	281	sqrt(softplus), the picks given (a hash-routed layer's), their weights
+cuda_chain_test	282	route2 declines caller-supplied picks
+cuda_chain_test	283	512 experts: keep caller-supplied picks and give invalid ones zero weight
+cuda_chain_test	284	IQ type 16 sparse gate/up matches the original CUDA output bit for bit
+cuda_chain_test	285	IQ type 16 packed and full expert tiles match the original output bit for bit
+cuda_chain_test	286	IQ type 17 sparse gate/up matches the original CUDA output bit for bit
+cuda_chain_test	287	IQ type 17 packed and full expert tiles match the original output bit for bit
+cuda_chain_test	288	IQ type 18 sparse gate/up matches the original CUDA output bit for bit
+cuda_chain_test	289	IQ type 18 packed and full expert tiles match the original output bit for bit
+cuda_chain_test	290	IQ type 18 compact decode matches the original FP32 output bit for bit
+cuda_chain_test	291	IQ type 21 sparse gate/up matches the original CUDA output bit for bit
+cuda_chain_test	292	IQ type 21 packed and full expert tiles match the original output bit for bit
+cuda_chain_test	293	IQ type 22 sparse gate/up matches the original CUDA output bit for bit
+cuda_chain_test	294	IQ type 22 packed and full expert tiles match the original output bit for bit
+cuda_chain_test	295	IQ type 22 compact decode matches the original FP32 output bit for bit
+cuda_chain_test	296	type 20 packed down matches the original for 1 rows bit for bit
+cuda_chain_test	297	type 20 packed down matches the original for 3 rows bit for bit
+cuda_chain_test	298	type 20 packed down matches the original for 8 rows bit for bit
+cuda_chain_test	299	type 42 packed down matches the original for 1 rows bit for bit
+cuda_chain_test	300	type 42 packed down matches the original for 3 rows bit for bit
+cuda_chain_test	301	type 42 packed down matches the original for 8 rows bit for bit
+cuda_chain_test	302	mixed IQ2_S/IQ2_XXS, Flash 0, 1 rows, bitwise equivalent
+cuda_chain_test	303	mixed IQ2_S/IQ2_XXS, Flash 0, 65 rows, bitwise equivalent
+cuda_chain_test	304	mixed IQ2_S/IQ2_XXS, Flash 1, 1 rows, bitwise equivalent
+cuda_chain_test	305	mixed IQ2_S/IQ2_XXS, Flash 1, 65 rows, bitwise equivalent
+cuda_chain_test	306	mixed IQ2_S/IQ2_XXS long prefill panels match native tiles bit for bit
+cuda_chain_test	307	paged batched mixed expert fetch preserves every prefill bit across windows
+cuda_chain_test	308	Flash batched mixed expert fetch preserves every prefill bit across windows
+cuda_chain_test	309	expert fetch, Flash 0, 9 rows, full, split and sliced calls agree
+cuda_chain_test	310	expert fetch, Flash 0, 174 rows, full, split and sliced calls agree
+cuda_chain_test	311	expert fetch, Flash 0, 257 rows, full, split and sliced calls agree
+cuda_chain_test	312	expert fetch, Flash 0, 511 rows, full, split and sliced calls agree
+cuda_chain_test	313	expert fetch, Flash 0, 512 rows, full, split and sliced calls agree
+cuda_chain_test	314	expert fetch, Flash 0, 2048 rows, full, split and sliced calls agree
+cuda_chain_test	315	expert fetch, Flash 1, 9 rows, full, split and sliced calls agree
+cuda_chain_test	316	expert fetch, Flash 1, 174 rows, full, split and sliced calls agree
+cuda_chain_test	317	expert fetch, Flash 1, 257 rows, full, split and sliced calls agree
+cuda_chain_test	318	expert fetch, Flash 1, 511 rows, full, split and sliced calls agree
+cuda_chain_test	319	expert fetch, Flash 1, 512 rows, full, split and sliced calls agree
+cuda_chain_test	320	expert fetch, Flash 1, 2048 rows, full, split and sliced calls agree
+cuda_chain_test	321	batched expert transfers preserve all 63 rows with 128-column down
+cuda_chain_test	322	batched expert transfers preserve all 64 rows with 128-column down
+cuda_chain_test	323	batched expert transfers preserve all 128 rows with 128-column down
+cuda_chain_test	324	batched expert transfers preserve all 4095 rows with 128-column down
+cuda_chain_test	325	batched expert transfers preserve all 4096 rows with 128-column down
+cuda_chain_test	326	batched expert transfers preserve all 4097 rows with 128-column down
+cuda_chain_test	327	batched expert transfers preserve all 6144 rows with 128-column down
+cuda_chain_test	328	batched expert transfers preserve all 8191 rows with 128-column down
+cuda_chain_test	329	batched expert transfers preserve all 8192 rows with 128-column down
+cuda_chain_test	330	batched expert transfers keep the sort intact for an oversized slice
+cuda_chain_test	332	int8 experts resident
+cuda_chain_test	333	every slot on the device, rank order, an empty slot
+cuda_chain_test	334	two of the table's experts the host's: its rows plus the device's slots
+cuda_chain_test	335	forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+cuda_chain_test	336	forty rows, two experts the host's: its rows plus the device's slots
+cuda_chain_test	337	a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+cuda_chain_test	338	a parts 1 over another layout, and rows past the layout's, refused
+cuda_chain_test	339	int4 experts resident
+cuda_chain_test	340	every slot on the device, rank order, an empty slot
+cuda_chain_test	341	two of the table's experts the host's: its rows plus the device's slots
+cuda_chain_test	342	the backend takes Inkling-2's experts (CC_INK2_MOE)
+cuda_chain_test	343	SiTU-GLU, the scales outside the matrices (Inkling-2's)
+cuda_chain_test	344	the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+cuda_chain_test	345	SiTU-GLU past a decode step's rows refused
+cuda_chain_test	346	forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+cuda_chain_test	347	forty rows, two experts the host's: its rows plus the device's slots
+cuda_chain_test	348	a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+cuda_chain_test	349	a parts 1 over another layout, and rows past the layout's, refused
+cuda_chain_test	350	int4 experts with a scale per 64 resident
+cuda_chain_test	351	every slot on the device, rank order, an empty slot
+cuda_chain_test	352	two of the table's experts the host's: its rows plus the device's slots
+cuda_chain_test	353	the backend takes Inkling-2's experts (CC_INK2_MOE)
+cuda_chain_test	354	SiTU-GLU, the scales outside the matrices (Inkling-2's)
+cuda_chain_test	355	the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+cuda_chain_test	356	forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+cuda_chain_test	357	forty rows, two experts the host's: its rows plus the device's slots
+cuda_chain_test	358	the backend takes int4 experts with Inkling-2's epilogue in a prompt chunk's rows
+cuda_chain_test	359	forty rows of int4 experts: SiTU-GLU, the scales outside the matrices (Inkling-2's)
+cuda_chain_test	360	forty rows of the CUDA tier's int4 (planar 2): the bits of the signed rows
+cuda_chain_test	361	a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+cuda_chain_test	362	a parts 1 over another layout, and rows past the layout's, refused
+cuda_chain_test	363	forty rows, two experts in planar blocks in host memory, read over the bus
+cuda_chain_test	364	forty rows, two experts staged into VRAM from host memory, twice in swapped places
+cuda_chain_test	365	a fetch past its buffer refused
+cuda_chain_test	366	forty rows, three layers in two banks (the first and the third in bank 0): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+cuda_chain_test	367	counter-proof: without fetch_done_at(0) the third layer's copy lands on the first's bank before it is read (the check above fails)
+cuda_chain_test	368	forty rows, three layers in two banks (the first and the third in bank 1): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+cuda_chain_test	369	counter-proof: without fetch_done_at(1) the third layer's copy lands on the first's bank before it is read (the check above fails)
+cuda_chain_test	370	four banks accepted and fifth bank refused
+cuda_chain_test	371	fp8 experts resident
+cuda_chain_test	372	every slot on the device, rank order, an empty slot
+cuda_chain_test	373	two of the table's experts the host's: its rows plus the device's slots
+cuda_chain_test	374	forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+cuda_chain_test	375	forty rows, two experts the host's: its rows plus the device's slots
+cuda_chain_test	376	a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+cuda_chain_test	377	a parts 1 over another layout, and rows past the layout's, refused
+cuda_chain_test	379	eight rounds: each answer read after its word, before the next
+cuda_chain_test	381	without a slot of the host's: its rows zero, no wait; with one: its rows after its word
+cuda_chain_test	382	wait_host_if past its buffers, or on a DOWN flag, refused
+cuda_chain_test	384	248320 logits: argmax id and softmax probability (within 20 of max) into an 8-byte DOWN buffer
+cuda_chain_test	385	equal maxima (across warps, within a warp, same thread): lowest index wins
+cuda_chain_test	386	pick past its buffers refused
+cuda_chain_test	388	four rows of 248320 logits from an offset: each row's argmax (the lower place on a tie) and probability, pick's
+cuda_chain_test	389	the tie row's reference is the lower place
+cuda_chain_test	390	pick_rows past its buffers refused
+cuda_chain_test	392	matmul_rows fmt 0 (f32)
+cuda_chain_test	393	matmul_rows past its buffer refused
+cuda_chain_test	394	matmul_rows fmt 1 (i8, I % 16 == 0)
+cuda_chain_test	395	matmul_rows fmt 1 (i8, I % 16 != 0)
+cuda_chain_test	396	matmul_rows fmt 108 (Q8_0 blocks): each listed row the whole GEMV's bits, an id past the matrix -inf
+cuda_chain_test	398	enc_norm D 1000 (|dy| 0.0e+00)
+cuda_chain_test	399	enc_norm D 1000, + b (|dy| 0.0e+00)
+cuda_chain_test	400	enc_norm D 1000, + b, the sum kept, no bias (|dy| 0.0e+00)
+cuda_chain_test	401	enc_norm D 1000, + b, the sum kept, into b (|dy| 0.0e+00)
+cuda_chain_test	402	enc_norm D 4096 (|dy| 0.0e+00)
+cuda_chain_test	403	enc_norm D 4096, + b (|dy| 0.0e+00)
+cuda_chain_test	404	enc_norm D 4096, + b, the sum kept, no bias (|dy| 0.0e+00)
+cuda_chain_test	405	enc_norm D 4096, + b, the sum kept, into b (|dy| 0.0e+00)
+cuda_chain_test	406	enc_bias act 0
+cuda_chain_test	407	enc_bias act 0, no bias
+cuda_chain_test	408	enc_bias act 1
+cuda_chain_test	409	enc_bias act 1, no bias
+cuda_chain_test	410	enc_bias act 2
+cuda_chain_test	411	enc_bias act 2, no bias
+cuda_chain_test	412	enc_bias act 3
+cuda_chain_test	413	enc_bias act 3, no bias
+cuda_chain_test	414	enc_geglu act 1
+cuda_chain_test	415	enc_geglu act 1, no bias
+cuda_chain_test	416	enc_geglu act 2
+cuda_chain_test	417	enc_geglu act 2, no bias
+cuda_chain_test	418	enc_rope: the query and key heads, the table's rows
+cuda_chain_test	419	enc_addrow: a type row per row
+cuda_chain_test	420	enc_attn hd 40, the sequences (|d| 2.4e-07)
+cuda_chain_test	421	enc_attn hd 40, windows (|d| 2.4e-07)
+cuda_chain_test	422	enc_attn hd 40, c2p and p2c (|d| 2.4e-07)
+cuda_chain_test	423	enc_attn hd 64, the sequences (|d| 3.1e-07)
+cuda_chain_test	424	enc_attn hd 64, windows (|d| 2.5e-07)
+cuda_chain_test	425	enc_attn hd 64, c2p and p2c (|d| 5.0e-07)
+cuda_chain_test	426	enc_attn hd 128, the sequences (|d| 2.5e-07)
+cuda_chain_test	427	enc_attn hd 128, windows (|d| 7.5e-07)
+cuda_chain_test	428	enc_attn hd 128, c2p and p2c (|d| 2.7e-07)
+cuda_chain_test	429	enc_attn past 128 a head refused
+cuda_chain_test	430	enc_rel (|d| 1.9e-06)
+cuda_chain_test	432	a Q8_0 tensor of 320 inputs and 4 x 256 outputs resident
+cuda_chain_test	433	general, 65 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	434	general, 100 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	435	general, 128 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	436	general, 129 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	437	general, 300 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	438	Flash, 65 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	439	Flash, 100 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	440	Flash, 128 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	441	Flash, 129 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	442	Flash, 300 rows: fused up projection and mix match separate operations bit for bit
+cuda_chain_test	443	a Q8_0 down of the four streams resident
+cuda_chain_test	444	300 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+cuda_chain_test	445	300 rows, fresh norm at the same address (flash 0)
+cuda_chain_test	446	300 rows, fresh norm at the same address (flash 1)
+cuda_chain_test	447	100 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+cuda_chain_test	448	100 rows, fresh norm at the same address (flash 0)
+cuda_chain_test	449	100 rows, fresh norm at the same address (flash 1)
+cuda_chain_test	450	Q8_0 up and down tensors of the streams resident
+cuda_chain_test	451	300 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	452	300 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	453	100 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	454	100 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	455	Q8_0 up and down tensors of the streams resident
+cuda_chain_test	456	300 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	457	300 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	458	100 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	459	100 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+cuda_chain_test	461	the 27B's ssm_out input: 4[chain] dense cache: 45 products, 43 decodes, 2 parallel Z
+cuda_chain_test	463	the hidden width, blocks of 1024
+cuda_chain_test	464	the 9B's MLP width, blocks of 4096
+cuda_chain_test	465	the 4B's ssm_out input, blocks of 512
+cuda_chain_test	466	the heads' permutation in place is refused (rows read across blocks)
+cuda_chain_test	468	the counters saw the frames, ops and matmuls
+cuda_chain_test	469	compact Q8_0 activation preserves the projection bits
+cuda_chain_test	470	four-row Q6_K tile preserves the projection bits
+cuda_chain_test	471	HC down, injection and mixing preserve every bit in eager and captured execution
+cuda_chain_test	472	the int8 router preserves the single-row projection bits in eager and captured execution
+cuda_chain_test	473	the DeltaNet gates preserve both single-row projections in eager and captured execution
+cuda_chain_test	474	shared SwiGLU type 108 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	475	shared SwiGLU type 112 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	476	shared SwiGLU type 113 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	477	shared SwiGLU type 114 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	478	shared SwiGLU type 120 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	479	shared SwiGLU type 121 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	480	shared SwiGLU type 123 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	481	shared SwiGLU type 130 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	482	shared SwiGLU type 142 preserves all bits with adjacent, reversed and scratch-limited panels
+cuda_chain_test	483	a failed launch loses the device to the chain
+cuda_chain_test	484	every later call returns 0
+cuda_dsv4c_test	494	mhc H 4 D 64 iters 20: split 1.19e-07 collapse 1.07e-06 write back 6.22e-06 mean 0.00e+00
+cuda_dsv4c_test	495	clamped swiglu: rel err 2.41e-07
+cuda_dsv4c_test	496	mhc H 4 D 640 iters 20: split 1.19e-07 collapse 2.68e-05 write back 8.45e-05 mean 0.00e+00
+cuda_dsv4c_test	497	clamped swiglu: rel err 1.95e-07
+cuda_dsv4c_test	498	mhc H 2 D 33 iters 3: split 5.96e-08 collapse 9.34e-07 write back 2.98e-05 mean 0.00e+00
+cuda_dsv4c_test	499	clamped swiglu: rel err 2.40e-07
+cuda_dsv4c_test	500	mix split H 4 D 4096 rows 1: the same bytes as matmul and split
+cuda_dsv4c_test	501	mix split H 4 D 1024 rows 3: the same bytes as matmul and split
+cuda_dsv4c_test	502	mix split H 2 D 640 rows 8: the same bytes as matmul and split
+cuda_dsv4c_test	503	mix split H 3 D 400 rows 2: the same bytes as matmul and split
+cuda_dsv4c_test	505	attn S 1 H 4 hd 64 cnt 13 flags 0: rel err 4.34e-06
+cuda_dsv4c_test	506	attn S 1 H 4 hd 64 cnt 13 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	507	attn S 1 H 4 hd 64 cnt 13 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	508	attn S 3 H 2 hd 512 cnt 300 flags 0: rel err 1.57e-05
+cuda_dsv4c_test	509	attn S 3 H 2 hd 512 cnt 300 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	510	attn S 3 H 2 hd 512 cnt 300 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	511	attn S 2 H 3 hd 100 cnt 20 flags 0: rel err 1.43e-05
+cuda_dsv4c_test	512	attn S 2 H 2 hd 64 cnt 2900 flags 0: rel err 6.84e-06
+cuda_dsv4c_test	513	attn S 2 H 2 hd 64 cnt 2900 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	514	attn S 2 H 2 hd 64 cnt 2900 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	515	attn S 3 H 4 hd 64 cnt 13 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	516	attn S 3 H 4 hd 64 cnt 13 flags 1: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	517	attn S 3 H 4 hd 64 cnt 13 flags 1: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	518	attn S 40 H 64 hd 512 cnt 640 flags 0: rel err 3.89e-05
+cuda_dsv4c_test	519	attn S 40 H 64 hd 512 cnt 640 flags 0: the prompt passes give the one-block kernel's bits
+cuda_dsv4c_test	520	attn S 9 H 70 hd 128 cnt 200 flags 0: rel err 5.66e-05
+cuda_dsv4c_test	521	attn S 9 H 70 hd 128 cnt 200 flags 0: the prompt passes give the one-block kernel's bits
+cuda_dsv4c_test	522	attn S 12 H 8 hd 64 cnt 2900 flags 0: rel err 6.31e-05
+cuda_dsv4c_test	523	attn S 12 H 8 hd 64 cnt 2900 flags 0: the prompt passes give the one-block kernel's bits
+cuda_dsv4c_test	524	attn S 40 H 64 hd 512 cnt 640 flags 1: rel err 7.81e-03
+cuda_dsv4c_test	525	attn S 40 H 64 hd 512 cnt 640 flags 1: the prompt passes give the one-block kernel's bits
+cuda_dsv4c_test	527	rope inverse 0 flags 0: rel err 0.00e+00
+cuda_dsv4c_test	528	rope inverse 1 flags 0: rel err 0.00e+00
+cuda_dsv4c_test	529	rope inverse 0 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	530	rope inverse 1 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	532	compress ratio 4 overlap 0 ape 0: rel err 1.56e-06
+cuda_dsv4c_test	533	compress ratio 4 overlap 1 ape 1: rel err 1.11e-06
+cuda_dsv4c_test	534	compress ratio 128 overlap 0 ape 1: rel err 4.49e-06
+cuda_dsv4c_test	536	index S 1 pos 63 ratio 4 IH 64 ID 128 topk 8 block 4/2 order 0: scores 1 mask 1 list 1 masked list 1
+cuda_dsv4c_test	537	index S 5 pos 40 ratio 4 IH 8 ID 16 topk 6 block 3/2 order 1: scores 1 mask 1 list 1 masked list 1
+cuda_dsv4c_test	538	index S 3 pos 900 ratio 4 IH 64 ID 128 topk 512 block 16/8 order 0: scores 1 mask 1 list 1 masked list 1
+cuda_dsv4c_test	539	index S 2 pos 130 ratio 1 IH 4 ID 8 topk 20 block 5/3 order 1: scores 1 mask 1 list 1 masked list 1
+cuda_dsv4c_test	540	index S 40 pos 900 ratio 4 IH 64 ID 128 topk 512 block 16/8 order 0: scores 1 mask 1 list 1 masked list 1
+cuda_dsv4c_test	541	index scores S 40 pos 1000 ratio 4 IH 64 ID 128 width 300: the tiled kernel's bits
+cuda_dsv4c_test	542	index scores S 9 pos 70 ratio 4 IH 48 ID 64 width 21: the tiled kernel's bits
+cuda_dsv4c_test	543	index scores S 64 pos 4000 ratio 4 IH 64 ID 128 width 1001: the tiled kernel's bits
+cuda_dsv4c_test	545	engram S 3 H 4 D 64: rel err 2.29e-05
+cuda_dsv4c_test	546	engram S 2 H 4 D 5120: rel err 5.90e-05
+cuda_dsv4c_test	548	round kind 0, 3 x 2 segments of 37 (block 0, flags 0, in place): 0 values off the C's bits
+cuda_dsv4c_test	549	round kind 0, 2 x 1 segments of 4096 (block 0, flags 0): 0 values off the C's bits
+cuda_dsv4c_test	550	round kind 1, 3 x 1 segments of 512 (block 128, flags 0): 0 values off the C's bits
+cuda_dsv4c_test	551	round kind 1, 2 x 2 segments of 448 (block 64, flags 1, in place): 0 values off the C's bits
+cuda_dsv4c_test	552	round kind 1, 1 x 1 segments of 8192 (block 128, flags 0, in place): 0 values off the C's bits
+cuda_dsv4c_test	553	round kind 1, 2 x 1 segments of 100 (block 128, flags 1): 0 values off the C's bits
+cuda_dsv4c_test	554	round kind 2, 2 x 4 segments of 128 (block 32, flags 1, in place): 0 values off the C's bits
+cuda_dsv4c_test	555	round kind 2, 1 x 3 segments of 512 (block 32, flags 0): 0 values off the C's bits
+cuda_dsv4c_test	556	round kind 3, 2 x 4 segments of 128 (block 0, flags 0, in place): 0 values off the C's bits
+cuda_dsv4c_test	557	round kind 3, 1 x 2 segments of 512 (block 0, flags 0): 0 values off the C's bits
+cuda_dsv4c_test	558	round kind 3, 1 x 1 segments of 4096 (block 0, flags 0, in place): 0 values off the C's bits
+cuda_dsv4c_test	559	swiglu 2048 values, lim 10: 0 off the C's bits
+cuda_dsv4c_test	560	swiglu 777 values, lim 0: 0 off the C's bits
+cuda_dsv4c_test	561	attn S 1 H 64 hd 512 cnt 200 flags 0: rel err 2.79e-05
+cuda_dsv4c_test	562	attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	563	attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	564	attn S 1 H 64 hd 512 cnt 1100 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	565	attn S 1 H 64 hd 512 cnt 1100 flags 1: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	566	attn S 1 H 64 hd 512 cnt 1100 flags 1: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	567	attn S 2 H 20 hd 192 cnt 77 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	568	attn S 2 H 20 hd 192 cnt 77 flags 1: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	569	attn S 2 H 20 hd 192 cnt 77 flags 1: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	570	attn S 1 H 64 hd 512 cnt 200 flags 0: rel err 4.93e-05
+cuda_dsv4c_test	573	attn S 1 H 64 hd 512 cnt 200: the split kernels against the three ones, rel 3.91e-05
+cuda_dsv4c_test	574	attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	575	attn S 1 H 64 hd 512 cnt 200 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	576	attn S 1 H 64 hd 512 cnt 1100 flags 0: rel err 5.01e-05
+cuda_dsv4c_test	579	attn S 1 H 64 hd 512 cnt 1100: the split kernels against the three ones, rel 3.45e-05
+cuda_dsv4c_test	580	attn S 1 H 64 hd 512 cnt 1100 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	581	attn S 1 H 64 hd 512 cnt 1100 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	582	attn S 1 H 16 hd 512 cnt 13 flags 0: rel err 6.22e-05
+cuda_dsv4c_test	585	attn S 1 H 16 hd 512 cnt 13: the split kernels against the three ones, rel 4.88e-05
+cuda_dsv4c_test	586	attn S 1 H 16 hd 512 cnt 13 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	587	attn S 1 H 16 hd 512 cnt 13 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	588	attn S 3 H 64 hd 512 cnt 640 flags 0: rel err 4.05e-05
+cuda_dsv4c_test	591	attn S 3 H 64 hd 512 cnt 640: the split kernels against the three ones, rel 4.45e-05
+cuda_dsv4c_test	592	attn S 3 H 64 hd 512 cnt 640 flags 0: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	593	attn S 3 H 64 hd 512 cnt 640 flags 0: a decode step's kernels give the tiled kernel's bits
+cuda_dsv4c_test	594	attn S 1 H 64 hd 512 cnt 200 flags 1: rel err 0.00e+00
+cuda_dsv4c_test	596	attn S 1 H 64 hd 512 cnt 200 flags 1: a decode step's kernels give the one-block kernel's bits
+cuda_dsv4c_test	597	attn S 1 H 64 hd 512 cnt 200 flags 1: a decode step's kernels give the tiled kernel's bits
+cuda_glm53c_test	608	kda H 2 KD 64 K 4 xs 1: out 3.14e-05 state 1.33e-06 window 0.00e+00
+cuda_glm53c_test	609	kda H 3 KD 128 K 4 xs 1: out 2.08e-05 state 3.26e-06 window 0.00e+00
+cuda_glm53c_test	610	kda H 2 KD 128 K 4 xs 0.01: out 5.14e-05 state 8.80e-07 window 0.00e+00
+cuda_glm53c_test	611	kda H 4 KD 64 K 3 xs 0.05: out 2.81e-05 state 3.49e-07 window 0.00e+00
+cuda_glm53c_test	612	kda rows H 3 KD 128 S 21 flags 0: the row kernel's bits
+cuda_glm53c_test	613	kda rows H 2 KD 64 S 8 flags 0: the row kernel's bits
+cuda_glm53c_test	614	kda rows H 3 KD 128 S 19 flags 2: the row kernel's bits
+cuda_glm53c_test	615	kda rows H 2 KD 64 S 30 flags 3: the row kernel's bits
+cuda_glm53c_test	617	mla core H 3 K 64 R 0 S 3 pos 20 kv_start 0 list 0: err 2.16e-07
+cuda_glm53c_test	618	mla core H 3 K 64 R 0 S 3: a block a head and the default, the same bits
+cuda_glm53c_test	619	mla core H 3 K 64 R 0 S 3: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	620	mla core H 3 K 64 R 0 S 3: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	621	mla core H 3 K 64 R 0 S 3: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	622	mla core H 3 K 64 R 0 S 3: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	623	mla core H 3 K 64 R 0 S 3: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	624	mla core H 3 K 64 R 0 S 3: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	625	mla core H 3 K 64 R 0 S 3: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	626	mla core H 3 K 64 R 0 S 3: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	627	mla core H 2 K 512 R 0 S 4 pos 300 kv_start 0 list 1: err 4.35e-07
+cuda_glm53c_test	628	mla core H 2 K 512 R 0 S 4: a block a head and the default, the same bits
+cuda_glm53c_test	629	mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	630	mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	631	mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	632	mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	633	mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	634	mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	635	mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	636	mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	637	mla core H 4 K 512 R 64 S 2 pos 900 kv_start 100 list 1: err 4.38e-07
+cuda_glm53c_test	638	mla core H 4 K 512 R 64 S 2: a block a head and the default, the same bits
+cuda_glm53c_test	639	mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	640	mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	641	mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	642	mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	643	mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	644	mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	645	mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	646	mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	647	mla core H 64 K 512 R 0 S 1 pos 2100 kv_start 0 list 1: err 9.98e-07
+cuda_glm53c_test	648	mla core H 64 K 512 R 0 S 1: a block a head and the default, the same bits
+cuda_glm53c_test	649	mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	650	mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	651	mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	652	mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	653	mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	654	mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	655	mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	656	mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	657	mla core H 1 K 1000 R 32 S 5 pos 70 kv_start 7 list 0: err 3.42e-07
+cuda_glm53c_test	658	mla core H 1 K 1000 R 32 S 5: a block a head and the default, the same bits
+cuda_glm53c_test	659	mla core H 1 K 1000 R 32 S 5: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	660	mla core H 1 K 1000 R 32 S 5: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	661	mla core H 1 K 1000 R 32 S 5: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	662	mla core H 1 K 1000 R 32 S 5: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	663	mla core H 1 K 1000 R 32 S 5: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	664	mla core H 1 K 1000 R 32 S 5: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	665	mla core H 1 K 1000 R 32 S 5: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	666	mla core H 1 K 1000 R 32 S 5: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	667	mla rope style 0 in place 0: err 8.67e-07
+cuda_glm53c_test	668	mla rope style 0 in place 1: err 8.67e-07
+cuda_glm53c_test	669	mla rope style 1 in place 0: err 4.38e-07
+cuda_glm53c_test	670	mla rope style 1 in place 1: err 4.38e-07
+cuda_glm53c_test	671	mla layernorm bias 0: err 1.11e-06
+cuda_glm53c_test	672	mla layernorm bias 1: err 1.35e-06
+cuda_glm53c_test	673	hgemv float trans 0 S 3 H 3 n 20 I 128 gate 1: err 1.48e-07
+cuda_glm53c_test	674	hgemv float trans 0 S 3 n 20 I 128: the warp an output and the default, the same bits
+cuda_glm53c_test	675	hgemv float trans 1 S 3 H 3 n 24 I 128 gate 0: err 1.05e-07
+cuda_glm53c_test	676	hgemv float trans 1 S 3 n 24 I 128: the warp an output and the default, the same bits
+cuda_glm53c_test	677	mla core H 64 K 512 R 0 S 20 pos 2100 kv_start 0 list 1: err 1.45e-06
+cuda_glm53c_test	678	mla core H 64 K 512 R 0 S 20: a block a head and the default, the same bits
+cuda_glm53c_test	679	mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	680	mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	681	mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	682	mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	683	mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	684	mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	685	mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	686	mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	687	mla core H 16 K 512 R 64 S 17 pos 900 kv_start 100 list 1: err 7.32e-07
+cuda_glm53c_test	688	mla core H 16 K 512 R 64 S 17: a block a head and the default, the same bits
+cuda_glm53c_test	689	mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	690	mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	691	mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	692	mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	693	mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	694	mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	695	mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	696	mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	697	mla core H 8 K 64 R 0 S 33 pos 300 kv_start 0 list 0: err 8.32e-07
+cuda_glm53c_test	698	mla core H 8 K 64 R 0 S 33: a block a head and the default, the same bits
+cuda_glm53c_test	699	mla core H 8 K 64 R 0 S 33: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	700	mla core H 8 K 64 R 0 S 33: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	701	mla core H 8 K 64 R 0 S 33: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	702	mla core H 8 K 64 R 0 S 33: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	703	mla core H 8 K 64 R 0 S 33: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	704	mla core H 8 K 64 R 0 S 33: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	705	mla core H 8 K 64 R 0 S 33: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	706	mla core H 8 K 64 R 0 S 33: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	707	mla core H 64 K 512 R 0 S 16 pos 50 kv_start 0 list 0: err 3.88e-07
+cuda_glm53c_test	708	mla core H 64 K 512 R 0 S 16: a block a head and the default, the same bits
+cuda_glm53c_test	709	mla core H 64 K 512 R 0 S 16: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	710	mla core H 64 K 512 R 0 S 16: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	711	mla core H 64 K 512 R 0 S 16: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	712	mla core H 64 K 512 R 0 S 16: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	713	mla core H 64 K 512 R 0 S 16: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	714	mla core H 64 K 512 R 0 S 16: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	715	mla core H 64 K 512 R 0 S 16: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	716	mla core H 64 K 512 R 0 S 16: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	717	mla core H 24 K 128 R 16 S 40 pos 130 kv_start 3 list 1: err 4.45e-07
+cuda_glm53c_test	718	mla core H 24 K 128 R 16 S 40: a block a head and the default, the same bits
+cuda_glm53c_test	719	mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	720	mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	721	mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	722	mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	723	mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	724	mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	725	mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	726	mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	727	hgemv float trans 0 S 33 H 4 n 512 I 192 gate 0: err 1.20e-07
+cuda_glm53c_test	728	hgemv float trans 0 S 33 n 512 I 192: the warp an output and the default, the same bits
+cuda_glm53c_test	729	hgemv float trans 0 S 16 H 2 n 256 I 512 gate 0: err 9.76e-08
+cuda_glm53c_test	730	hgemv float trans 0 S 16 n 256 I 512: the warp an output and the default, the same bits
+cuda_glm53c_test	731	hgemv float trans 0 S 20 H 3 n 20 I 128 gate 1: err 1.34e-07
+cuda_glm53c_test	732	hgemv float trans 0 S 20 n 20 I 128: the warp an output and the default, the same bits
+cuda_glm53c_test	733	hgemv float trans 0 S 9 H 5 n 37 I 300 gate 1: err 1.61e-07
+cuda_glm53c_test	734	hgemv float trans 0 S 9 n 37 I 300: the warp an output and the default, the same bits
+cuda_glm53c_test	735	hgemv float trans 1 S 12 H 3 n 24 I 128 gate 0: err 1.63e-07
+cuda_glm53c_test	736	hgemv float trans 1 S 12 n 24 I 128: the warp an output and the default, the same bits
+cuda_glm53c_test	737	hgemv float trans 0 S 2 H 4 n 512 I 256 gate 0: err 1.12e-07
+cuda_glm53c_test	738	hgemv float trans 0 S 2 n 512 I 256: the warp an output and the default, the same bits
+cuda_glm53c_test	739	hgemv float trans 0 S 4 H 3 n 37 I 300 gate 1: err 8.44e-08
+cuda_glm53c_test	740	hgemv float trans 0 S 4 n 37 I 300: the warp an output and the default, the same bits
+cuda_glm53c_test	741	hgemv float trans 0 S 2 H 64 n 512 I 256 gate 0: err 1.02e-07
+cuda_glm53c_test	742	hgemv float trans 0 S 2 n 512 I 256: the warp an output and the default, the same bits
+cuda_glm53c_test	744	kpool S 3 pos 20 IH 4 ID 16 pool 2 topk 8 tail 1: the selection
+cuda_glm53c_test	745	kpool keys pool 2 ID 16: err 6.01e-08
+cuda_glm53c_test	746	kpool S 2 pos 9 IH 1 ID 16 pool 4 topk 8 tail 1: the selection
+cuda_glm53c_test	747	kpool keys pool 4 ID 16: err 1.32e-07
+cuda_glm53c_test	748	kpool S 4 pos 300 IH 4 ID 64 pool 4 topk 64 tail 1: the selection
+cuda_glm53c_test	749	kpool keys pool 4 ID 64: err 1.21e-07
+cuda_glm53c_test	750	kpool S 1 pos 2 IH 4 ID 16 pool 2 topk 4 tail 0: the selection
+cuda_glm53c_test	751	kpool keys pool 2 ID 16: err 0.00e+00
+cuda_glm53c_test	752	kpool S 2 pos 30 IH 16 ID 16 pool 2 topk 6 tail 1: the selection
+cuda_glm53c_test	753	kpool keys pool 2 ID 16: err 5.96e-08
+cuda_glm53c_test	754	kpool S 2 pos 1000 IH 4 ID 32 pool 4 topk 128 tail 1: the selection
+cuda_glm53c_test	755	kpool keys pool 4 ID 32: err 1.22e-07
+cuda_glm53c_test	756	kpool S 2 pos 5000 IH 32 ID 128 pool 4 topk 2048 tail 1: the selection
+cuda_glm53c_test	757	kpool keys pool 4 ID 128: err 2.38e-07
+cuda_glm53c_test	759	dsa S 3 pos 6 IH 2 ID 16 topk 4: 3 rows' lists position for position
+cuda_glm53c_test	760	dsa S 4 pos 2 IH 2 ID 16 topk 4: 2 rows' lists position for position
+cuda_glm53c_test	761	dsa S 2 pos 3 IH 2 ID 16 topk 8 force: 2 rows' lists position for position
+cuda_glm53c_test	762	dsa S 3 pos 300 IH 4 ID 64 topk 64: 3 rows' lists position for position
+cuda_glm53c_test	763	dsa S 2 pos 2100 IH 32 ID 128 topk 2048: 2 rows' lists position for position
+cuda_glm53c_test	764	dsa S 5 pos 4000 IH 32 ID 128 topk 2048: 5 rows' lists position for position
+cuda_glm53c_test	765	dsa S 1 pos 9000 IH 32 ID 128 topk 2048: 1 rows' lists position for position
+cuda_glm53c_test	766	dsa S 2 pos 30 IH 64 ID 64 topk 2048 force: 2 rows' lists position for position
+cuda_glm53c_test	767	hgemv q8 H 4 n 32 I 192: the float kernel's bits
+cuda_glm53c_test	768	hgemv q8 H 64 n 256 I 512: the float kernel's bits
+cuda_glm53c_test	769	hgemv q8 H 3 n 20 I 64: the float kernel's bits
+cuda_glm53c_test	770	mla core H 2 K 512 R 0 S 4 pos 300 kv_start 0 list 1, float16 caches: err 3.85e-07
+cuda_glm53c_test	771	mla core H 2 K 512 R 0 S 4: a block a head and the default, the same bits
+cuda_glm53c_test	772	mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	773	mla core H 2 K 512 R 0 S 4: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	774	mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	775	mla core H 2 K 512 R 0 S 4: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	776	mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	777	mla core H 2 K 512 R 0 S 4: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	778	mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	779	mla core H 2 K 512 R 0 S 4: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	780	mla core H 64 K 512 R 0 S 1 pos 2100 kv_start 0 list 1, float16 caches: err 1.26e-06
+cuda_glm53c_test	781	mla core H 64 K 512 R 0 S 1: a block a head and the default, the same bits
+cuda_glm53c_test	782	mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	783	mla core H 64 K 512 R 0 S 1: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	784	mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	785	mla core H 64 K 512 R 0 S 1: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	786	mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	787	mla core H 64 K 512 R 0 S 1: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	788	mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	789	mla core H 64 K 512 R 0 S 1: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	790	mla core H 4 K 512 R 64 S 2 pos 900 kv_start 100 list 1, float16 caches: err 6.32e-07
+cuda_glm53c_test	791	mla core H 4 K 512 R 64 S 2: a block a head and the default, the same bits
+cuda_glm53c_test	792	mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	793	mla core H 4 K 512 R 64 S 2: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	794	mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	795	mla core H 4 K 512 R 64 S 2: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	796	mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	797	mla core H 4 K 512 R 64 S 2: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	798	mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	799	mla core H 4 K 512 R 64 S 2: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	800	mla core H 64 K 512 R 0 S 20 pos 2100 kv_start 0 list 1, float16 caches: err 1.52e-06
+cuda_glm53c_test	801	mla core H 64 K 512 R 0 S 20: a block a head and the default, the same bits
+cuda_glm53c_test	802	mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	803	mla core H 64 K 512 R 0 S 20: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	804	mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	805	mla core H 64 K 512 R 0 S 20: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	806	mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	807	mla core H 64 K 512 R 0 S 20: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	808	mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	809	mla core H 64 K 512 R 0 S 20: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	810	mla core H 16 K 512 R 64 S 17 pos 900 kv_start 100 list 1, float16 caches: err 8.33e-07
+cuda_glm53c_test	811	mla core H 16 K 512 R 64 S 17: a block a head and the default, the same bits
+cuda_glm53c_test	812	mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	813	mla core H 16 K 512 R 64 S 17: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	814	mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	815	mla core H 16 K 512 R 64 S 17: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	816	mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	817	mla core H 16 K 512 R 64 S 17: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	818	mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	819	mla core H 16 K 512 R 64 S 17: 8 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	820	mla core H 24 K 128 R 16 S 40 pos 130 kv_start 3 list 1, float16 caches: err 4.33e-07
+cuda_glm53c_test	821	mla core H 24 K 128 R 16 S 40: a block a head and the default, the same bits
+cuda_glm53c_test	822	mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	823	mla core H 24 K 128 R 16 S 40: 1 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	824	mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	825	mla core H 24 K 128 R 16 S 40: 2 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	826	mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	827	mla core H 24 K 128 R 16 S 40: 4 positions a warp, heads by 8, the same bits
+cuda_glm53c_test	828	mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 16, the same bits
+cuda_glm53c_test	829	mla core H 24 K 128 R 16 S 40: 8 positions a warp, heads by 8, the same bits
+cuda_k3c_test	838	ares mix S=1 D=7168 nb=0 (pads 0, 0): rel 0.00e+00, the prefix's bits
+cuda_k3c_test	839	ares mix S=3 D=7168 nb=1 (pads 5, 3): rel 5.96e-08
+cuda_k3c_test	840	ares mix S=5 D=7168 nb=3 (pads 0, 0): rel 6.11e-08
+cuda_k3c_test	841	ares mix S=2 D=7168 nb=15 (pads 1, 2): rel 1.32e-07
+cuda_k3c_test	842	ares mix S=9 D=128 nb=7 (pads 3, 1): rel 1.75e-07
+cuda_k3c_test	844	situ n=1 inputs to 1: rel 0.00e+00
+cuda_k3c_test	845	situ n=9216 inputs to 3: rel 2.75e-07
+cuda_k3c_test	846	situ n=100003 inputs to 60: rel 1.53e-07
+cuda_k3c_test	847	situ n=77 inputs to 0.0001: rel 6.16e-08
+cuda_hy4c_test	857	hc S=1 H=4 D=3072 mode 0 normed: rel 1.80e-07, post weights 9.08e-07
+cuda_hy4c_test	858	hc S=3 H=4 D=3072 mode 0: rel 1.29e-06, post weights 1.89e-06
+cuda_hy4c_test	859	hc S=2 H=4 D=3072 mode 1 normed: rel 7.98e-07, post weights 0.00e+00
+cuda_hy4c_test	860	hc S=5 H=2 D=640 mode 0 normed: rel 1.27e-07, post weights 6.00e-07
+cuda_hy4c_test	862	engram S=3 H=4 D=3072: rel 1.04e-07, the masked row as it was
+cuda_hy4c_test	863	engram S=2 H=4 D=640: rel 5.55e-08, the masked row as it was
+cuda_hy4c_test	865	rope S=3 32 segments of 256, 64 turned from 192, positions from 7: rel 4.30e-08
+cuda_hy4c_test	866	rope S=2 16 segments of 128, 64 turned from 64, positions from 100000: rel 8.86e-08
+cuda_hy4c_test	867	rope S=4 8 segments of 256, 64 turned from 192, positions from 40 (a picture's): rel 4.23e-08
+cuda_hy4c_test	869	kv S=1 K=512 R=64 from 0: rel 0.00e+00, the host's copy the same
+cuda_hy4c_test	870	kv S=5 K=512 R=64 from 1021 on a ring: rel 1.84e-08, the host's copy the same
+cuda_hy4c_test	871	kv S=3 K=512 R=64 from 3000: rel 3.73e-08, the host's copy the same
+cuda_hy4c_test	873	put S=3 W=128 from 5
+cuda_hy4c_test	874	put S=4 W=4 from 30 on a ring
+cuda_hy4c_test	876	pool ID=128 kpool 4 groups 0..2: rel 1.43e-07
+cuda_hy4c_test	877	pool ID=128 kpool 4 groups 17..17: rel 1.18e-07
+cuda_hy4c_test	878	pool ID=128 kpool 4 groups 5..13: rel 1.64e-07
+cuda_hy4c_test	880	sel S=1 IH=16 ID=128 kpool 4 keep 511 tail from 100: scores rel 0.00e+00, lists the CPU's (1 rows whole)
+cuda_hy4c_test	881	sel S=3 IH=16 ID=128 kpool 4 keep 5 tail from 61: scores rel 2.98e-07, lists the CPU's (0 rows whole)
+cuda_hy4c_test	882	sel S=4 IH=16 ID=128 kpool 4 keep 7 tail from 99 with ties: scores rel 4.71e-07, lists the CPU's (0 rows whole)
+cuda_hy4c_test	883	sel S=2 IH=16 ID=128 kpool 4 keep 9 from 302 with ties: scores rel 1.72e-07, lists the CPU's (0 rows whole)
+cuda_hy4c_test	884	sel S=2 IH=16 ID=128 kpool 4 keep 511 tail from 8191: scores rel 3.09e-07, lists the CPU's (0 rows whole)
+cuda_hy4c_test	886	attn S=1 (groups of 1) H=8 K=512 R=64 V=256 from 9, a list: rel 5.99e-07
+cuda_hy4c_test	887	attn S=5 (groups of 2) H=8 K=512 R=64 V=256 from 40, a list: rel 8.08e-07
+cuda_hy4c_test	888	attn S=3 (groups of 2) H=8 K=512 R=64 V=256 from 1030, a window on a ring: rel 9.03e-07
+cuda_hy4c_test	889	attn S=4 (groups of 4) H=8 K=512 R=64 V=256 from 20, every position: rel 6.58e-07
+cuda_hy4c_test	890	attn S=1 (groups of 1) H=64 K=512 R=64 V=256 from 300, a list: rel 7.31e-07
+cuda_hy4c_test	892	bf16 S=1 I=3072 O=1024: rel 1.27e-07, the last row's bits alone
+cuda_hy4c_test	893	bf16 S=3 I=16384 O=3072: rel 8.56e-08, the last row's bits alone
+cuda_hy4c_test	894	bf16 S=8 I=1024 O=520: rel 1.37e-07, the last row's bits alone
+cuda_hy4c_test	895	bf16 S=64 I=3072 O=1024: rel 2.83e-04
+cuda_hy4c_test	896	bf16 S=300 I=1024 O=576: rel 2.93e-04
+cuda_inkc_test	906	sconv 37 channels, 4 taps, rows 3 + 1: 8.05e-08
+cuda_inkc_test	907	sconv 6144 channels, 4 taps, rows 1 + 1: 1.26e-07
+cuda_inkc_test	908	sconv 3000 channels, 4 taps, rows 300 + 41: 1.20e-07
+cuda_inkc_test	909	sconv 3000 channels, 4 taps, rows 300 + 41: 16-row tiles and a thread a channel: 0 floats differ
+cuda_inkc_test	910	sconv 70 channels, 9 taps, rows 17 + 20: 1.16e-07
+cuda_inkc_test	911	sconv 70 channels, 9 taps, rows 17 + 20: 16-row tiles and a thread a channel: 0 floats differ
+cuda_inkc_test	912	sconv 50 channels, 1 taps, rows 33 + 2: 0.00e+00
+cuda_inkc_test	913	sconv 50 channels, 1 taps, rows 33 + 2: 16-row tiles and a thread a channel: 0 floats differ
+cuda_inkc_test	914	sconv 9 channels, 1 taps, rows 2 + 2: 0.00e+00
+cuda_inkc_test	915	sconv 5 channels, 9 taps, rows 6 + 3: 4.41e-08
+cuda_inkc_test	917	relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: 0.00e+00
+cuda_inkc_test	918	relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, tiles: 0.00e+00
+cuda_inkc_test	919	relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row): 0 of 64 floats differ
+cuda_inkc_test	920	relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2, float16 rings: 0.00e+00
+cuda_inkc_test	921	relattn S 1 pos 0 window 0 cap 64 hd 16 d_rel 4 ext 32 sink 0 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 64 floats differ
+cuda_inkc_test	922	relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: 2.79e-07
+cuda_inkc_test	923	relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, tiles: 3.73e-07
+cuda_inkc_test	924	relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, float16 rings: 1.98e-04
+cuda_inkc_test	925	relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2, split on the KV heads: 2.79e-07
+cuda_inkc_test	926	relattn S 5 pos 200 window 0 cap 300 hd 32 d_rel 16 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 640 floats differ
+cuda_inkc_test	927	relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: 1.83e-07
+cuda_inkc_test	928	relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 1.83e-07
+cuda_inkc_test	929	relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 128 floats differ
+cuda_inkc_test	930	relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 2.07e-04
+cuda_inkc_test	931	relattn S 1 pos 40 window 16 cap 16 hd 32 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 128 floats differ
+cuda_inkc_test	932	relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: 1.23e-07
+cuda_inkc_test	933	relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, tiles: 1.23e-07
+cuda_inkc_test	934	relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 1280 floats differ
+cuda_inkc_test	935	relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2, float16 rings: 1.35e-04
+cuda_inkc_test	936	relattn S 20 pos 30 window 16 cap 16 hd 16 d_rel 4 ext 16 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 1280 floats differ
+cuda_inkc_test	937	relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: 1.28e-07
+cuda_inkc_test	938	relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, tiles: 1.28e-07
+cuda_inkc_test	939	relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 12480 floats differ
+cuda_inkc_test	940	relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2, float16 rings: 1.41e-04
+cuda_inkc_test	941	relattn S 130 pos 3 window 0 cap 200 hd 24 d_rel 4 ext 200 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 12480 floats differ
+cuda_inkc_test	942	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.07e-07
+cuda_inkc_test	943	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 6.88e-07
+cuda_inkc_test	944	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 1.87e-04
+cuda_inkc_test	945	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 1): 8.29e-07
+cuda_inkc_test	946	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 0): 2.07e-07
+cuda_inkc_test	947	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles default): 2.07e-07
+cuda_inkc_test	948	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings against the float32 reference: 2.64e-02
+cuda_inkc_test	949	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: fp8 rings' writer against the CPU's rows: 0 of 294912 bytes differ
+cuda_inkc_test	950	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once: 2.07e-07
+cuda_inkc_test	951	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once, float16 rings: 1.87e-04
+cuda_inkc_test	952	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 3.44e-07
+cuda_inkc_test	953	relattn S 3 pos 513 window 512 cap 512 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 1536 floats differ
+cuda_inkc_test	954	relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: 2.55e-07
+cuda_inkc_test	955	relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, tiles: 2.55e-07
+cuda_inkc_test	956	relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row): 0 of 2048 floats differ
+cuda_inkc_test	957	relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2, float16 rings: 2.42e-04
+cuda_inkc_test	958	relattn S 2 pos 9 window 0 cap 64 hd 256 d_rel 64 ext 8 sink 1 heads 4/2: tiles and a block a (head, row) on float16 rings: 0 of 2048 floats differ
+cuda_inkc_test	959	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: 2.82e-07
+cuda_inkc_test	960	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, tiles: 1.09e-06
+cuda_inkc_test	961	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, float16 rings: 2.17e-04
+cuda_inkc_test	962	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 1): 1.28e-06
+cuda_inkc_test	963	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles 0): 1.81e-07
+cuda_inkc_test	964	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings (tiles default): 1.81e-07
+cuda_inkc_test	965	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, fp8 rings against the float32 reference: 2.96e-02
+cuda_inkc_test	966	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: fp8 rings' writer against the CPU's rows: 0 of 864576 bytes differ
+cuda_inkc_test	967	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once: 2.82e-07
+cuda_inkc_test	968	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split a KV head's query heads at once, float16 rings: 2.16e-04
+cuda_inkc_test	969	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2, split on the KV heads: 3.22e-07
+cuda_inkc_test	970	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 512 sink 1 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 512 floats differ
+cuda_inkc_test	971	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: 2.51e-07
+cuda_inkc_test	972	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, tiles: 8.40e-07
+cuda_inkc_test	973	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, float16 rings: 1.71e-04
+cuda_inkc_test	974	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2, split on the KV heads: 2.51e-07
+cuda_inkc_test	975	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 4/2: split on the KV heads and a block a (head, row, tile): 0 of 2048 floats differ
+cuda_inkc_test	976	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: 1.58e-07
+cuda_inkc_test	977	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, tiles: 1.58e-07
+cuda_inkc_test	978	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 113664 floats differ
+cuda_inkc_test	979	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, float16 rings: 1.58e-07
+cuda_inkc_test	980	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 113664 floats differ
+cuda_inkc_test	981	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles 1): 1.58e-07
+cuda_inkc_test	982	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles 0): 1.58e-07
+cuda_inkc_test	983	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings (tiles default): 1.58e-07
+cuda_inkc_test	984	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.58e-07
+cuda_inkc_test	985	relattn S 37 pos 0 window 0 cap 64 hd 128 d_rel 16 ext 64 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 147456 bytes differ
+cuda_inkc_test	986	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: 1.21e-06
+cuda_inkc_test	987	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, tiles: 1.21e-06
+cuda_inkc_test	988	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row): 0 of 53760 floats differ
+cuda_inkc_test	989	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, float16 rings: 2.27e-04
+cuda_inkc_test	990	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: tiles and a block a (head, row) on float16 rings: 0 of 53760 floats differ
+cuda_inkc_test	991	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles 1): 1.35e-06
+cuda_inkc_test	992	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles 0): 1.35e-06
+cuda_inkc_test	993	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings (tiles default): 1.35e-06
+cuda_inkc_test	994	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2, fp8 rings against the float32 reference: 2.91e-02
+cuda_inkc_test	995	relattn S 70 pos 1100 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 6/2: fp8 rings' writer against the CPU's rows: 0 of 589824 bytes differ
+cuda_inkc_test	996	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: 2.30e-07
+cuda_inkc_test	997	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, tiles: 2.30e-07
+cuda_inkc_test	998	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row): 0 of 17280 floats differ
+cuda_inkc_test	999	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, float16 rings: 1.97e-04
+cuda_inkc_test	1000	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 17280 floats differ
+cuda_inkc_test	1001	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles 1): 3.04e-07
+cuda_inkc_test	1002	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles 0): 3.04e-07
+cuda_inkc_test	1003	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings (tiles default): 3.04e-07
+cuda_inkc_test	1004	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1, fp8 rings against the float32 reference: 2.50e-02
+cuda_inkc_test	1005	relattn S 45 pos 200 window 64 cap 64 hd 128 d_rel 16 ext 64 sink 0 heads 3/1: fp8 rings' writer against the CPU's rows: 0 of 18432 bytes differ
+cuda_inkc_test	1006	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 2.72e-07
+cuda_inkc_test	1007	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 7.26e-07
+cuda_inkc_test	1008	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.27e-04
+cuda_inkc_test	1009	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 7.30e-07
+cuda_inkc_test	1010	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 3.65e-07
+cuda_inkc_test	1011	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 3.65e-07
+cuda_inkc_test	1012	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 1.55e-04
+cuda_inkc_test	1013	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.49e-02
+cuda_inkc_test	1014	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1499904 bytes differ
+cuda_inkc_test	1015	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 2.72e-07
+cuda_inkc_test	1016	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.27e-04
+cuda_inkc_test	1017	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.04e-07
+cuda_inkc_test	1018	relattn S 1 pos 650 window 0 cap 651 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+cuda_inkc_test	1019	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.26e-07
+cuda_inkc_test	1020	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 3.71e-06
+cuda_inkc_test	1021	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 8.65e-05
+cuda_inkc_test	1022	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.49e-06
+cuda_inkc_test	1023	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.59e-07
+cuda_inkc_test	1024	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.59e-07
+cuda_inkc_test	1025	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 6.88e-05
+cuda_inkc_test	1026	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 8.65e-03
+cuda_inkc_test	1027	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 31106304 bytes differ
+cuda_inkc_test	1028	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.26e-07
+cuda_inkc_test	1029	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 8.65e-05
+cuda_inkc_test	1030	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.66e-07
+cuda_inkc_test	1031	relattn S 1 pos 13500 window 0 cap 13501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+cuda_inkc_test	1032	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.45e-07
+cuda_inkc_test	1033	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 5.82e-07
+cuda_inkc_test	1034	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.27e-04
+cuda_inkc_test	1035	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 5.82e-07
+cuda_inkc_test	1036	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.94e-07
+cuda_inkc_test	1037	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.94e-07
+cuda_inkc_test	1038	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.68e-02
+cuda_inkc_test	1039	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+cuda_inkc_test	1040	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.45e-07
+cuda_inkc_test	1041	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.27e-04
+cuda_inkc_test	1042	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.94e-07
+cuda_inkc_test	1043	relattn S 1 pos 3000 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+cuda_inkc_test	1044	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 3.25e-07
+cuda_inkc_test	1045	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.11e-06
+cuda_inkc_test	1046	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.65e-04
+cuda_inkc_test	1047	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 9.74e-07
+cuda_inkc_test	1048	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 2.60e-07
+cuda_inkc_test	1049	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 2.60e-07
+cuda_inkc_test	1050	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.18e-02
+cuda_inkc_test	1051	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2078208 bytes differ
+cuda_inkc_test	1052	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 3.25e-07
+cuda_inkc_test	1053	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.65e-04
+cuda_inkc_test	1054	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 2.60e-07
+cuda_inkc_test	1055	relattn S 2 pos 900 window 0 cap 902 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 6144 floats differ
+cuda_inkc_test	1056	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: 2.00e-07
+cuda_inkc_test	1057	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, tiles: 8.00e-07
+cuda_inkc_test	1058	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, float16 rings: 1.79e-04
+cuda_inkc_test	1059	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles 1): 8.81e-07
+cuda_inkc_test	1060	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles 0): 1.80e-07
+cuda_inkc_test	1061	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings (tiles default): 1.80e-07
+cuda_inkc_test	1062	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, fp8 rings against the float32 reference: 1.82e-02
+cuda_inkc_test	1063	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+cuda_inkc_test	1064	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split a KV head's query heads at once: 2.00e-07
+cuda_inkc_test	1065	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split a KV head's query heads at once, float16 rings: 1.79e-04
+cuda_inkc_test	1066	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8, split on the KV heads: 2.40e-07
+cuda_inkc_test	1067	relattn S 8 pos 2047 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 0 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 24576 floats differ
+cuda_inkc_test	1068	relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: 1.03e-07
+cuda_inkc_test	1069	relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, tiles: 1.03e-07
+cuda_inkc_test	1070	relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row): 0 of 1392 floats differ
+cuda_inkc_test	1071	relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2, float16 rings: 2.01e-04
+cuda_inkc_test	1072	relattn S 29 pos 5 window 0 cap 64 hd 24 d_rel 4 ext 16 sink 1 heads 2/2: tiles and a block a (head, row) on float16 rings: 0 of 1392 floats differ
+cuda_inkc_test	1073	relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: 7.66e-07
+cuda_inkc_test	1074	relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, tiles: 7.66e-07
+cuda_inkc_test	1075	relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row): 0 of 7680 floats differ
+cuda_inkc_test	1076	relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4, float16 rings: 2.49e-04
+cuda_inkc_test	1077	relattn S 30 pos 300 window 0 cap 400 hd 32 d_rel 8 ext 100 sink 0 heads 8/4: tiles and a block a (head, row) on float16 rings: 0 of 7680 floats differ
+cuda_inkc_test	1078	relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: 4.04e-07
+cuda_inkc_test	1079	relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, tiles: 4.04e-07
+cuda_inkc_test	1080	relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row): 0 of 9728 floats differ
+cuda_inkc_test	1081	relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2, float16 rings: 2.00e-04
+cuda_inkc_test	1082	relattn S 19 pos 140 window 100 cap 100 hd 64 d_rel 16 ext 100 sink 1 heads 8/2: tiles and a block a (head, row) on float16 rings: 0 of 9728 floats differ
+cuda_inkc_test	1083	relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 3.96e-07
+cuda_inkc_test	1084	relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 3.96e-07
+cuda_inkc_test	1085	relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row): 0 of 13056 floats differ
+cuda_inkc_test	1086	relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 2.40e-04
+cuda_inkc_test	1087	relattn S 17 pos 40 window 0 cap 64 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: tiles and a block a (head, row) on float16 rings: 0 of 13056 floats differ
+cuda_inkc_test	1088	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: 7.26e-07
+cuda_inkc_test	1089	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, tiles: 7.26e-07
+cuda_inkc_test	1090	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 27648 floats differ
+cuda_inkc_test	1091	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, float16 rings: 1.27e-04
+cuda_inkc_test	1092	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 27648 floats differ
+cuda_inkc_test	1093	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles 1): 8.03e-07
+cuda_inkc_test	1094	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles 0): 8.03e-07
+cuda_inkc_test	1095	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings (tiles default): 8.03e-07
+cuda_inkc_test	1096	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.74e-02
+cuda_inkc_test	1097	relattn S 9 pos 600 window 0 cap 700 hd 128 d_rel 16 ext 512 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1612800 bytes differ
+cuda_inkc_test	1098	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.35e-07
+cuda_inkc_test	1099	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 9.01e-07
+cuda_inkc_test	1100	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 9.65e-05
+cuda_inkc_test	1101	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.44e-06
+cuda_inkc_test	1102	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.35e-07
+cuda_inkc_test	1103	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.35e-07
+cuda_inkc_test	1104	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, decode on the tensor cores: 8.12e-05
+cuda_inkc_test	1105	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 9.22e-03
+cuda_inkc_test	1106	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 3458304 bytes differ
+cuda_inkc_test	1107	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.35e-07
+cuda_inkc_test	1108	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 9.66e-05
+cuda_inkc_test	1109	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.35e-07
+cuda_inkc_test	1110	relattn S 1 pos 1500 window 0 cap 1501 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 3072 floats differ
+cuda_inkc_test	1111	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.55e-06
+cuda_inkc_test	1112	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.55e-06
+cuda_inkc_test	1113	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 921600 floats differ
+cuda_inkc_test	1114	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.82e-04
+cuda_inkc_test	1115	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 921600 floats differ
+cuda_inkc_test	1116	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.14e-06
+cuda_inkc_test	1117	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.14e-06
+cuda_inkc_test	1118	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.14e-06
+cuda_inkc_test	1119	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, prefill on the tensor cores: 4.18e-04
+cuda_inkc_test	1120	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.00e-02
+cuda_inkc_test	1121	relattn S 300 pos 700 window 0 cap 1100 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2534400 bytes differ
+cuda_inkc_test	1122	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.06e-06
+cuda_inkc_test	1123	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.06e-06
+cuda_inkc_test	1124	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row): 0 of 614400 floats differ
+cuda_inkc_test	1125	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.52e-04
+cuda_inkc_test	1126	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: tiles and a block a (head, row) on float16 rings: 0 of 614400 floats differ
+cuda_inkc_test	1127	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 9.74e-07
+cuda_inkc_test	1128	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 9.74e-07
+cuda_inkc_test	1129	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 9.74e-07
+cuda_inkc_test	1130	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings, prefill on the tensor cores: 2.48e-03
+cuda_inkc_test	1131	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 2.45e-02
+cuda_inkc_test	1132	relattn S 200 pos 1300 window 512 cap 512 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 1179648 bytes differ
+cuda_inkc_test	1133	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: 1.64e-07
+cuda_inkc_test	1134	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, tiles: 1.64e-07
+cuda_inkc_test	1135	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: tiles and a block a (head, row): 0 of 99840 floats differ
+cuda_inkc_test	1136	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, float16 rings: 1.64e-07
+cuda_inkc_test	1137	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: tiles and a block a (head, row) on float16 rings: 0 of 99840 floats differ
+cuda_inkc_test	1138	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles 1): 1.64e-07
+cuda_inkc_test	1139	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles 0): 1.64e-07
+cuda_inkc_test	1140	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings (tiles default): 1.64e-07
+cuda_inkc_test	1141	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings, prefill on the tensor cores: 5.27e-04
+cuda_inkc_test	1142	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2, fp8 rings against the float32 reference: 1.64e-07
+cuda_inkc_test	1143	relattn S 130 pos 0 window 0 cap 256 hd 128 d_rel 16 ext 1024 sink 0 heads 6/2: fp8 rings' writer against the CPU's rows: 0 of 147456 bytes differ
+cuda_inkc_test	1144	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: 1.89e-07
+cuda_inkc_test	1145	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, tiles: 1.04e-06
+cuda_inkc_test	1146	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, float16 rings: 1.07e-04
+cuda_inkc_test	1147	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 1): 1.04e-06
+cuda_inkc_test	1148	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles 0): 1.89e-07
+cuda_inkc_test	1149	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings (tiles default): 1.89e-07
+cuda_inkc_test	1150	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, fp8 rings against the float32 reference: 1.31e-02
+cuda_inkc_test	1151	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: fp8 rings' writer against the CPU's rows: 0 of 2359296 bytes differ
+cuda_inkc_test	1152	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once: 1.89e-07
+cuda_inkc_test	1153	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split a KV head's query heads at once, float16 rings: 1.07e-04
+cuda_inkc_test	1154	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8, split on the KV heads: 1.89e-07
+cuda_inkc_test	1155	relattn S 4 pos 2000 window 1024 cap 1024 hd 128 d_rel 16 ext 1024 sink 1 heads 24/8: split on the KV heads and a block a (head, row, tile): 0 of 12288 floats differ
+cuda_inkc_test	1156	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: 3.13e-07
+cuda_inkc_test	1157	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, tiles: 8.21e-07
+cuda_inkc_test	1158	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, float16 rings: 1.87e-04
+cuda_inkc_test	1159	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2, split on the KV heads: 3.13e-07
+cuda_inkc_test	1160	relattn S 8 pos 700 window 0 cap 708 hd 64 d_rel 8 ext 64 sink 0 heads 8/2: split on the KV heads and a block a (head, row, tile): 0 of 4096 floats differ
+cuda_inkc_test	1161	sconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+cuda_inkc_test	1162	ink2 dconv rows: 4 rows of 128 channels, 4 taps: 0 floats differ from each row alone
+cuda_inkc_test	1163	sconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+cuda_inkc_test	1164	ink2 dconv rows: 3 rows of 128 channels, 3 taps: 0 floats differ from each row alone
+cuda_inkc_test	1165	relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+cuda_inkc_test	1166	relattn rows: 4 rows, heads 24/8, hd 128, window 0, cap 1400, split: 0 floats differ from each row alone, 0 K/V values misplaced
+cuda_inkc_test	1167	relattn rows: 3 rows, heads 6/2, hd 64, window 100, cap 100, a block a (head, row): 0 floats differ from each row alone, 0 K/V values misplaced
+cuda_inkc_test	1168	relattn rows: 5 rows, heads 24/8, hd 128, window 0, cap 1400, split, float16 rings: 0 floats differ from each row alone, 0 K/V values misplaced
+cuda_inkc_test	1169	relattn rows: 4 rows, heads 24/8, hd 128, window 512, cap 512, split: 0 floats differ from each row alone, 0 K/V values misplaced
+cuda_inkc_test	1170	relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: 2.89e-07
+cuda_inkc_test	1171	relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, tiles: 5.39e-07
+cuda_inkc_test	1172	relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, float16 rings: 1.96e-04
+cuda_inkc_test	1173	relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1, split on the KV heads: 2.89e-07
+cuda_inkc_test	1174	relattn S 3 pos 300 window 0 cap 303 hd 256 d_rel 64 ext 32 sink 1 heads 3/1: split on the KV heads and a block a (head, row, tile): 0 of 2304 floats differ
+cuda_inkc_test	1176	the backend's Inkling-2-Mini bits: 63
+cuda_inkc_test	1177	loop gate 1 x 2048: 8.65e-08
+cuda_inkc_test	1178	loop gate 3 x 300, in place: 8.48e-08
+cuda_inkc_test	1180	ink2 mix S 1 D 64 nb 0: 6.19e-08
+cuda_inkc_test	1181	ink2 mix S 1 D 64 nb 0, 3 queries' norms beside them: 9.07e-08
+cuda_inkc_test	1182	ink2 mix S 1 D 64 nb 0, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1183	ink2 mix S 1 D 64 nb 0, 3 queries with their norm weights: 1.03e-07
+cuda_inkc_test	1184	ink2 mix S 1 D 64 nb 0, 4 queries' norms beside them: 9.07e-08
+cuda_inkc_test	1185	ink2 mix S 1 D 64 nb 0, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1186	ink2 mix S 1 D 64 nb 0, 4 queries with their norm weights: 9.20e-08
+cuda_inkc_test	1187	ink2 mix S 3 D 4608 nb 8: 1.68e-07
+cuda_inkc_test	1188	ink2 mix S 3 D 4608 nb 8, 3 queries' norms beside them: 7.46e-08
+cuda_inkc_test	1189	ink2 mix S 3 D 4608 nb 8, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1190	ink2 mix S 3 D 4608 nb 8, 3 queries with their norm weights: 1.02e-07
+cuda_inkc_test	1191	ink2 mix S 3 D 4608 nb 8, 4 queries' norms beside them: 9.40e-08
+cuda_inkc_test	1192	ink2 mix S 3 D 4608 nb 8, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1193	ink2 mix S 3 D 4608 nb 8, 4 queries with their norm weights: 1.16e-07
+cuda_inkc_test	1194	ink2 mix S 2 D 300 nb 15: 2.80e-07
+cuda_inkc_test	1195	ink2 mix S 2 D 300 nb 15, 3 queries' norms beside them: 9.56e-08
+cuda_inkc_test	1196	ink2 mix S 2 D 300 nb 15, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1197	ink2 mix S 2 D 300 nb 15, 3 queries with their norm weights: 7.93e-08
+cuda_inkc_test	1198	ink2 mix S 2 D 300 nb 15, 4 queries' norms beside them: 7.07e-08
+cuda_inkc_test	1199	ink2 mix S 2 D 300 nb 15, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1200	ink2 mix S 2 D 300 nb 15, 4 queries with their norm weights: 6.82e-08
+cuda_inkc_test	1201	ink2 mix S 1 D 2304 nb 4, float4: 1.63e-07
+cuda_inkc_test	1202	ink2 mix S 1 D 2304 nb 4, float4, 3 queries' norms beside them: 9.92e-08
+cuda_inkc_test	1203	ink2 mix S 1 D 2304 nb 4, float4, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1204	ink2 mix S 1 D 2304 nb 4, float4, 3 queries with their norm weights: 9.93e-08
+cuda_inkc_test	1205	ink2 mix S 1 D 2304 nb 4, float4, 4 queries' norms beside them: 1.68e-07
+cuda_inkc_test	1206	ink2 mix S 1 D 2304 nb 4, float4, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1207	ink2 mix S 1 D 2304 nb 4, float4, 4 queries with their norm weights: 1.58e-07
+cuda_inkc_test	1208	ink2 mix S 3 D 4608 nb 8, float4: 1.78e-07
+cuda_inkc_test	1209	ink2 mix S 3 D 4608 nb 8, float4, 3 queries' norms beside them: 1.04e-07
+cuda_inkc_test	1210	ink2 mix S 3 D 4608 nb 8, float4, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1211	ink2 mix S 3 D 4608 nb 8, float4, 3 queries with their norm weights: 1.13e-07
+cuda_inkc_test	1212	ink2 mix S 3 D 4608 nb 8, float4, 4 queries' norms beside them: 7.73e-08
+cuda_inkc_test	1213	ink2 mix S 3 D 4608 nb 8, float4, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1214	ink2 mix S 3 D 4608 nb 8, float4, 4 queries with their norm weights: 1.06e-07
+cuda_inkc_test	1215	ink2 mix S 2 D 300 nb 15, float4: 2.26e-07
+cuda_inkc_test	1216	ink2 mix S 2 D 300 nb 15, float4, 3 queries' norms beside them: 5.93e-08
+cuda_inkc_test	1217	ink2 mix S 2 D 300 nb 15, float4, 3 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1218	ink2 mix S 2 D 300 nb 15, float4, 3 queries with their norm weights: 6.18e-08
+cuda_inkc_test	1219	ink2 mix S 2 D 300 nb 15, float4, 4 queries' norms beside them: 9.46e-08
+cuda_inkc_test	1220	ink2 mix S 2 D 300 nb 15, float4, 4 queries in one launch: 0 floats differ from each alone
+cuda_inkc_test	1221	ink2 mix S 2 D 300 nb 15, float4, 4 queries with their norm weights: 1.01e-07
+cuda_inkc_test	1222	ink2 loop gates S 1 D 2304 G 3 slot 0: 1.84e-07
+cuda_inkc_test	1223	ink2 loop gates S 1 D 2304 G 1 slot 3: 2.04e-07
+cuda_inkc_test	1224	ink2 loop gates S 8 D 2304 G 3 slot 0: 2.71e-07
+cuda_inkc_test	1225	ink2 loop gates S 3 D 512 G 1 slot 3: 1.08e-07
+cuda_inkc_test	1226	ink2 loop gates S 1 D 2304 G 3 slot 0, fp8: 7.20e-04
+cuda_inkc_test	1227	ink2 loop gates S 1 D 2304 G 1 slot 3, fp8: 5.99e-04
+cuda_inkc_test	1228	ink2 loop gates S 8 D 2304 G 3 slot 0, fp8: 8.21e-04
+cuda_inkc_test	1229	ink2 loop gates S 3 D 512 G 1 slot 3, fp8: 3.92e-04
+cuda_inkc_test	1230	ink2 post local, q: 9.45e-08
+cuda_inkc_test	1231	ink2 post local, r: 0.00e+00
+cuda_inkc_test	1232	ink2 post local, K and V: 7.77e-08
+cuda_inkc_test	1233	ink2 post local, rings: 0 floats differ
+cuda_inkc_test	1234	ink2 post global, q: 9.79e-08
+cuda_inkc_test	1235	ink2 post global, r: 0.00e+00
+cuda_inkc_test	1236	ink2 post global, K and V: 8.26e-08
+cuda_inkc_test	1237	ink2 post global, rings: 0 floats differ
+cuda_inkc_test	1238	ink2 sconv add C 2304 CK 4 add 1: 0 outputs, 0 ring floats differ, x changed 0
+cuda_inkc_test	1239	ink2 sconv add C 2304 CK 4 add 0: 0 outputs, 0 ring floats differ, x changed 0
+cuda_inkc_test	1240	ink2 sconv add C 1000 CK 3 add 1: 0 outputs, 0 ring floats differ, x changed 0
+cuda_inkc_test	1241	ink2 moe join D 2304 K 8: 0 outputs, 0 ring floats differ
+cuda_inkc_test	1242	ink2 moe join D 1024 K 10: 0 outputs, 0 ring floats differ
+cuda_inkc_test	1243	ink2 moe join D 2304 K 8, scales: 0 outputs, 0 ring floats differ
+cuda_inkc_test	1244	ink2 softcap n 200000 cap 30: 6.36e-08
+cuda_inkc_test	1245	ink2 softcap n 1000 cap 15: 6.36e-08
+cuda_inkc_test	1246	ink2 f8mv K 2304, 5 projections: 8.14e-04
+cuda_inkc_test	1247	ink2 f8mv K 3072, 1 projections: 6.31e-04
+cuda_inkc_test	1248	ink2 f8mv K 4096, 2 projections: 1.34e-03
+cuda_inkc_test	1249	ink2 f8mm S 100 K 2304, 3 projections: 2.19e-07
+cuda_inkc_test	1250	ink2 f8mm S 1024 K 3072, 1 projections: 2.66e-07
+cuda_inkc_test	1251	ink2 f8mm S 9 K 2304, 1 projections: 1.99e-07
+cuda_inkc_test	1252	ink2 topk n 200058 levels 0 call 0: 128 out, over 0
+cuda_inkc_test	1253	ink2 topk n 200058 levels 0 call 1: 128 out, over 0
+cuda_inkc_test	1254	ink2 topk n 200058 levels 0 call 2: 128 out, over 0
+cuda_inkc_test	1255	ink2 topk n 200058 levels 4000 call 0: 128 out, over 0
+cuda_inkc_test	1256	ink2 topk n 200058 levels 4000 call 1: 128 out, over 0
+cuda_inkc_test	1257	ink2 topk n 200058 levels 4000 call 2: 128 out, over 0
+cuda_inkc_test	1258	ink2 topk n 50 levels 0 call 0: 50 out, over 0
+cuda_inkc_test	1259	ink2 topk n 50 levels 0 call 1: 50 out, over 0
+cuda_inkc_test	1260	ink2 topk n 50 levels 0 call 2: 50 out, over 0
+cuda_inkc_test	1261	ink2 topk n 10000 levels 1 call 0: 0 out, over 1
+cuda_inkc_test	1262	ink2 topk n 10000 levels 1 call 1: 0 out, over 1
+cuda_inkc_test	1263	ink2 topk n 10000 levels 1 call 2: 0 out, over 1
+cuda_inkc_test	1264	ink2 mix pre S 1 D 2304 nb 5 9: 0 outputs, 0 norms differ
+cuda_inkc_test	1265	ink2 mix pre S 1 D 2304 nb 0 3, one query: 0 outputs, 0 norms differ
+cuda_inkc_test	1266	ink2 mix pre S 4 D 512 nb 15 15: 0 outputs, 0 norms differ
+cuda_inkc_test	1267	matmul_multi_x Q8_0 I 2304, 5 matrices, 3 inputs: 0 outputs differ from each alone
+cuda_inkc_test	1268	matmul_multi_x Q8_0 I 1024, 5 matrices, 3 inputs: 0 outputs differ from each alone
+cuda_inkc_test	1269	ink2 norm n 3 norms of 1 rows of 2304: 1.66e-07
+cuda_inkc_test	1270	ink2 norm n 1 norms of 1 rows of 2304: 1.21e-07
+cuda_inkc_test	1271	ink2 norm n 3 norms of 5 rows of 512: 1.15e-07
+cuda_inkc_test	1272	ink2 clip 3 rows of 4 x 128, scale 1, thr 2: 4.24e-08
+cuda_inkc_test	1273	ink2 clip 2 rows of 2 x 16, scale 0, thr 0.5: 0.00e+00
+cuda_inkc_test	1274	ink2 clip 1 rows of 48 x 300, scale 1, thr 22.6: 1.14e-07
+cuda_inkc_test	1275	ink2 dconv 2 heads of 16, 4 taps, rows 3 + 1: 8.52e-08
+cuda_inkc_test	1276	ink2 dconv 8 heads of 128, 4 taps, rows 1 + 1: 1.34e-07
+cuda_inkc_test	1277	ink2 dconv 1 heads of 8, 9 taps, rows 5 + 4: 1.01e-07
+cuda_inkc_test	1278	ink2 dconv 3 heads of 4, 1 taps, rows 2 + 2: 0.00e+00

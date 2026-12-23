@@ -1,0 +1,285 @@
+Step 07 on macOS arm64, Apple Clang 21
+b9da4ee7a8385f441b16c5dfdc3e821b8f840871
+Tree 330eb9877ac6e851e34ea1cd6acebd19a6008c53
+
+The C chain test uses a simulated CUDA backend. Device compiler invocations are syntax checks.
+make -n prints commands without running them. A zero exit also allows tests to report skips.
+
+CUDA host object references found in the backend    36
+Unresolved Colibri references                       0
+
+== build ==
+make -s -j1 EXTRA_CFLAGS=-O1 tests/test_q38_cuda_policy tests/test_qwen36_tier_gguf tests/test_qwen36_tier_host_pool
+Exit 0
+
+== test_q38_cuda_policy ==
+./tests/test_q38_cuda_policy
+Exit 0
+Qwen3.8 CUDA policy: PASS (host only)
+
+== test_qwen36_tier_gguf ==
+./tests/test_qwen36_tier_gguf
+Exit 0
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~22469 experts)
+[qtier] the GGUF experts' arena was refused: a device allocation an expert matrix (0.08 MB an expert)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.08 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] dev 0: the GGUF experts' arena, 12 slots of 0.06 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] the GGUF experts' arena was refused: a device allocation an expert matrix (0.08 MB an expert)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.08 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~25368 experts)
+[qtier] dev 0: the GGUF experts' arena, 12 slots of 0.06 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~27433 experts)
+[qtier] dev 0: the GGUF experts' arena, 0.00 GB in slots of their layers' sizes (2 sizes, 0.05 to 0.06 MB; the largest layer's for every expert would hold 8% fewer)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] replan: 4 swaps planned from 4 routed non-residents
+[qtier] dev 0: 2.0 GB free, allowance 1.5 GB
+[qtier] dev 0: budget 1.50 GB for experts (~27433 experts)
+[qtier] dev 0: the GGUF experts' arena, 0.00 GB in slots of their layers' sizes (2 sizes, 0.05 to 0.06 MB; the largest layer's for every expert would hold 8% fewer)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+the arena:
+a device allocation a matrix:
+the chain takes the arena:
+exact slots:
+qwen36 tier gguf: ok
+
+== test_qwen36_tier_host_pool ==
+./tests/test_qwen36_tier_host_pool
+Exit 0
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 9 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 16 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 0.00 GiB of experts back for the chain's KV mirrors (2 experts to the CPU; the tier's budget now 0.00 GB)
+[qtier] host pool: 10 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 0.00 GiB of experts back for the chain's KV mirrors (2 experts to the CPU, the residents of 1 pages of 2 MiB; the tier's budget now 0.00 GB)
+[qtier] host pool: 8 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 8 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[qtier] RAM holds 4 of 8 experts a layer: the tier copies each expert it takes as it passes
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] dev 0: 0.00 GiB of experts back for the chain's KV mirrors (2 experts to the CPU; the tier's budget now 0.00 GB)
+[qtier] host pool: 16 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 8 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 8 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~7 experts)
+[qtier] dev 0: the GGUF experts' arena, 0.00 GB in slots of their layers' sizes (2 sizes, 0.05 to 0.06 MB; the largest layer's for every expert would hold 8% fewer)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.06 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] host pool: 12 experts (0.00 GB of the RAM cache) page-locked for the device's copies
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] RAM holds 8 of 8 experts a layer; the engine's bytes live for the call: the tier copies each expert it takes as it passes
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[place] COLI_PLACE=off
+[qtier] dev 0: 2.0 GB free, allowance 0.0 GB
+[qtier] dev 0: budget 0.00 GB for experts (~8 experts)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.05 MB/expert
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+OK test_qwen36_tier_host_pool: after promotions the host pool is the non-residents again, every page-lock released at the exit; a per-row container's pairs join it; memory back from the coldest residents, or by page; every expert pooled, the residents too, when the warm start says so; an engine's bytes for the call only copied as they pass
+
+== unittest ==
+python3.12 -B -m unittest -v tests.test_env_registry_scanner tests.test_makefile_deps
+Exit 0
+test_calls_across_lines_and_whitespace (tests.test_env_registry_scanner.RegistryScannerTest.test_calls_across_lines_and_whitespace) ... ok
+test_commented_read_cannot_keep_stale_registry_entry_alive (tests.test_env_registry_scanner.RegistryScannerTest.test_commented_read_cannot_keep_stale_registry_entry_alive) ... ok
+test_comments_and_strings_are_not_calls (tests.test_env_registry_scanner.RegistryScannerTest.test_comments_and_strings_are_not_calls) ... ok
+test_every_variable_is_described_or_owed (tests.test_env_registry_scanner.RegistryScannerTest.test_every_variable_is_described_or_owed) ... ok
+test_fixture_directories_are_excluded (tests.test_env_registry_scanner.RegistryScannerTest.test_fixture_directories_are_excluded) ... ok
+test_objective_c_sources_are_scanned (tests.test_env_registry_scanner.RegistryScannerTest.test_objective_c_sources_are_scanned) ... ok
+test_the_owed_list_only_shrinks (tests.test_env_registry_scanner.RegistryScannerTest.test_the_owed_list_only_shrinks) ... ok
+test_the_engine_list_is_derived_and_not_empty (tests.test_makefile_deps.EngineListTest.test_the_engine_list_is_derived_and_not_empty)
+A parse that matches nothing would make every other check vacuous. ... ok
+test_every_built_target_has_a_dep_file_covering_its_includes (tests.test_makefile_deps.GeneratedDepsCoverageTest.test_every_built_target_has_a_dep_file_covering_its_includes) ... ok
+test_make_rebuilds_a_target_when_its_header_changes (tests.test_makefile_deps.GeneratedDepsCoverageTest.test_make_rebuilds_a_target_when_its_header_changes)
+The end-to-end form of #1284's reproduction, with nothing touched: ... ok
+test_every_engine_gets_generated_deps (tests.test_makefile_deps.GeneratedDepsWiringTest.test_every_engine_gets_generated_deps) ... ok
+test_every_generated_rule_compiles_one_unit_in_every_build_flavour (tests.test_makefile_deps.GeneratedDepsWiringTest.test_every_generated_rule_compiles_one_unit_in_every_build_flavour)
+The same in every flavour this host accepts (VK=1, XDNA=1, the GPU ... ok
+test_every_generated_rule_compiles_one_unit_with_mmd (tests.test_makefile_deps.GeneratedDepsWiringTest.test_every_generated_rule_compiles_one_unit_with_mmd)
+Point 1 of the module docstring, default build. Bite: put ... ok
+test_no_generated_rule_lists_headers_by_hand (tests.test_makefile_deps.GeneratedDepsWiringTest.test_no_generated_rule_lists_headers_by_hand)
+A hand-listed header on these rules is redundant and brings back the ... ok
+test_the_checks_leave_the_build_config_alone (tests.test_makefile_deps.GeneratedDepsWiringTest.test_the_checks_leave_the_build_config_alone)
+Parsing with another flavour rewrites .build-config; the checks ... ok
+test_a_parallel_make_prints_every_variable_whole (tests.test_makefile_deps.MakeVarsTest.test_a_parallel_make_prints_every_variable_whole)
+The variables the rule parse reads, as one serial make has them, with ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 4.562s
+
+OK
+
+== check-env ==
+python3 -B tools/check_env_registry.py
+Exit 0
+check-env: 1298 variables, registry matches the sources; 116 still to describe (tools/env_undocumented.txt)
+
+== qwen38 ==
+make -s -n TRIPLET=x86_64-unknown-linux-gnu CUDA=1 CUDA_ARCH=portable NVCC=no-nvcc-installed qwen38 cuda-dll hip-dll tests/test_qwen38_cuda_chain
+Exit 0
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c qwen36_tier.c -o qwen36_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c backend_cuda.cu -o backend_cuda.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cuda_chain.cu -o cuda_chain.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cu_xb.cu -o cu_xb.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c cu_tier.c -o cu_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -gencode arch=compute_120a,code=sm_120a  -DCOLI_FP4_SM120A -c cuda_fp4.cu -o cuda_fp4.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA   qwen38.c qwen36_tier.o backend_cuda.o cuda_chain.o cu_xb.o cu_tier.o cuda_fp4.o    -o qwen38 -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }
+command -v cl >/dev/null 2>&1 || { echo "cl.exe (MSVC) not in PATH — run vcvars64.bat first" >&2; exit 1; }
+# The banner is localized ("for x64" / "per x64" / "pour x64"): match the arch token only (#1531).
+cl 2>&1 | grep -qE "x64|AMD64" || { echo "cl.exe is the 32-bit (x86) compiler: nvcc then fails inside cuda_fp16.hpp with 'asm operand type size(8)'. Open 'x64 Native Tools Command Prompt for VS 2022' (or run vcvars64.bat), not the generic Developer Command Prompt (#1405)" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -shared -DCOLI_CUDA_BUILDING_DLL \
+		-L"/usr/local/cuda/lib/x64" -lcudart \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_cuda.dll
+test -x "/opt/rocm/bin/hipcc" || command -v "/opt/rocm/bin/hipcc" >/dev/null 2>&1 || { echo "hipcc not found at \"/opt/rocm/bin/hipcc\": set HIP_SDK_ROOT=<path>, HIP_BIN_DIR=<path> or HIPCC=<path>" >&2; exit 1; }
+test -d "" || { echo "HIP include dir not found: \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+test -f "/hip/hip_runtime.h" || { echo "hip/hip_runtime.h missing under \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+case "-O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE" in *COLI_HIP_NO_WMMA*) ;; *) test -f "/rocwmma/rocwmma.hpp" || { echo "rocwmma/rocwmma.hpp missing under \"\": install the rocWMMA component, or set HIP_INCLUDE_DIR=<path>" >&2; exit 1; } ;; esac
+test -d "" || { echo "HIP lib dir not found: \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -f "/amdhip64.lib" || { echo "amdhip64.lib missing under \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -d "" || { echo "device bitcode dir not found: \"\" — set HIP_DEVICE_LIB_PATH=<path>" >&2; exit 1; }
+"/opt/rocm/bin/hipcc" -O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE -shared -DCOLI_CUDA_BUILDING_DLL \
+		--hip-path="" \
+		-I"" \
+		--rocm-device-lib-path="" \
+		-L"" -lamdhip64 \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_hip.dll
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -DCOLI_CUDA tests/test_qwen38_cuda_chain.c  -o tests/test_qwen38_cuda_chain -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+
+== cpu ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 qwen38.c
+Exit 0
+
+== cuda-client ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA qwen38.c
+Exit 0
+
+== fake ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA tests/test_qwen38_cuda_chain.c
+Exit 0
+
+== tier ==
+clang -fsyntax-only -DCOLI_CUDA qwen36_tier.c
+Exit 0
+
+== pdl ==
+python3 -B -m unittest tests.test_cuda_pdl_wait
+Exit 0
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.033s
+
+OK
+
+== backend_cuda-host ==
+bash cuda-check host -I. backend_cuda.cu
+Exit 0
+
+== backend_cuda-device ==
+bash cuda-check device -I. backend_cuda.cu
+Exit 0
+
+== cuda_chain-host ==
+bash cuda-check host -I. cuda_chain.cu
+Exit 0
+
+== cuda_chain-device ==
+bash cuda-check device -I. cuda_chain.cu
+Exit 0
+
+== test_cuda_chain-host ==
+bash cuda-check host -I. tests/test_cuda_chain.cu
+Exit 0
+
+== test_cuda_chain-device ==
+bash cuda-check device -I. tests/test_cuda_chain.cu
+Exit 0
+
+== backend_cuda-host-object ==
+bash cuda-host-object host backend_cuda.cu -o backend_cuda.cu.apple-test.o
+Exit 0
+
+== cuda_chain-host-object ==
+bash cuda-host-object host cuda_chain.cu -o cuda_chain.cu.apple-test.o
+Exit 0

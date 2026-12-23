@@ -1,0 +1,4 @@
+flash default vs 0 exact, alternate gather differs on 8192 only at fp32 #1 and id #28
+general-cold default vs 0 exact, alternate gather differs on 8192 only at fp32 #1 and id #28
+Flash vs general-cold default [{'n': 64, 'common': 128, 'id': None, 'fp': None, 'bytes': True}, {'n': 512, 'common': 128, 'id': None, 'fp': None, 'bytes': True}, {'n': 8192, 'common': 128, 'id': None, 'fp': None, 'bytes': True}]
+Flash vs general-cold gather1 [{'n': 64, 'common': 128, 'id': None, 'fp': None, 'bytes': True}, {'n': 512, 'common': 128, 'id': None, 'fp': None, 'bytes': True}, {'n': 8192, 'common': 128, 'id': None, 'fp': None, 'bytes': True}]

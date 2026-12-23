@@ -1,0 +1,486 @@
+{
+  "review": {
+    "base": "f041a45c30eb1e604d663dd8e9c6be352008e2eb",
+    "tip": "e707263e813d4aa5718d87b86b7923b524b8eee7",
+    "tree": "419ba2b63e067e8145852da54ddcdc7a718453ec",
+    "steps": [
+      {
+        "number": 1,
+        "parent": "f041a45c30eb1e604d663dd8e9c6be352008e2eb",
+        "commit": "9735816eea4d7b1c6f78a14d76a2f84f712fe722",
+        "tree": "7e982b92973ee0e877f786f79a6dc0d6cd4838e2",
+        "head": "codex/qwen38-01-build-hygiene",
+        "patch_sha256": "f6376a84aab15d119b4aa867dbc65ce86f53c1235277f22842e33fbb873d56f3",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/cuda_dsv4c.cuh",
+          "c/cuda_fp4.cu",
+          "c/cuda_glm53c.cuh",
+          "c/cuda_inkc.cuh",
+          "c/deepseek_v41.c",
+          "c/ggml_quants.h",
+          "c/glm53.c",
+          "c/inkling.c",
+          "c/inkling2_cuchain.h",
+          "c/matmul_f32.h",
+          "c/omp_tune.h",
+          "c/qwen36.c",
+          "c/qwen38.c",
+          "c/qwen38_core.h",
+          "c/qwenimage.c",
+          "c/st.h",
+          "c/tests/mxfp4_ref.c",
+          "c/tests/test_cuda_k3c.cu",
+          "c/tests/test_lora.c",
+          "c/tests/test_mxfp4_cuda.cu",
+          "c/tests/test_route_trace.c",
+          "c/tests/test_rows_f8.c",
+          "c/tests/test_train_resume.c"
+        ],
+        "added": 153,
+        "deleted": 61
+      },
+      {
+        "number": 2,
+        "parent": "9735816eea4d7b1c6f78a14d76a2f84f712fe722",
+        "commit": "d6f4bcdd6ed54dc24721a20df261005ed479190c",
+        "tree": "e7add78fa832cf9361c0a824333a5fbbdfaafeb3",
+        "head": "codex/qwen38-02-ggml-tails",
+        "patch_sha256": "a89c72f5db0972591abb18d900eb07f7460101345987fced1a6f84a5c2ccd2cd",
+        "files": [
+          "c/ggml_quants.h",
+          "c/tests/test_gq_f32_fused.c"
+        ],
+        "added": 17,
+        "deleted": 4
+      },
+      {
+        "number": 3,
+        "parent": "d6f4bcdd6ed54dc24721a20df261005ed479190c",
+        "commit": "0e043589a86b02180bbe4462cc161b33b8beba90",
+        "tree": "eadafd9e657f60ae95b680d49140a59ad4c1f8a7",
+        "head": "codex/qwen38-03-glm53-prefix",
+        "patch_sha256": "594bd990d701939d2b57a0bf5497c83b1cc985e0562d34f071fe31051d67a35e",
+        "files": [
+          "c/glm53.c",
+          "c/tests/test_glm53_live_prefix.c"
+        ],
+        "added": 30,
+        "deleted": 8
+      },
+      {
+        "number": 4,
+        "parent": "0e043589a86b02180bbe4462cc161b33b8beba90",
+        "commit": "8e83e1aafcf61584d6db4a64c790840eedbc9a53",
+        "tree": "889273c736e6c5b6c919d13f1967a612b199166c",
+        "head": "codex/qwen38-04-tokenizer",
+        "patch_sha256": "93e8dfd54d1ecc6f16f254f1e4104dfe49f63c7d92dc3302e0d59fc7530d4536",
+        "files": [
+          "c/qwen38.c",
+          "c/qwen38_nfc.h",
+          "c/tests/test_qwen38_tokenizer.c"
+        ],
+        "added": 77,
+        "deleted": 8
+      },
+      {
+        "number": 5,
+        "parent": "8e83e1aafcf61584d6db4a64c790840eedbc9a53",
+        "commit": "a5eb676d6ab733f35e0cf029efab3a655a2686ef",
+        "tree": "5eef8cdac76fb2a5b23f58cca789dcae89eb0aa0",
+        "head": "codex/qwen38-05-int4-tier",
+        "patch_sha256": "a59de449a54c71e142def24a7275f18a0b6a5691a26dccb82c2f64042cc9eda2",
+        "files": [
+          "c/Makefile",
+          "c/qwen36_tier.c",
+          "c/qwen38_core.h",
+          "c/tests/serve_mux_check.py",
+          "c/tests/test_qwen36_tier_int4_layout.c",
+          "docs/qwen38.md"
+        ],
+        "added": 130,
+        "deleted": 10
+      },
+      {
+        "number": 6,
+        "parent": "a5eb676d6ab733f35e0cf029efab3a655a2686ef",
+        "commit": "22d9c3c1d1b1e3bd1d8f06fe337d59e8f25ee549",
+        "tree": "78f5779918210865f607f278f9922392db891920",
+        "head": "codex/qwen38-06-ple-storage",
+        "patch_sha256": "9a52814a7a9e83ad50e44b823a88c1948741e93ef5583c8cd69a152267710d7b",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/q38_ple_pack.h",
+          "c/qwen38_core.h",
+          "c/tests/test_q38_ple_ans.c",
+          "c/tests/test_q38_ple_pack.c",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 523,
+        "deleted": 4
+      },
+      {
+        "number": 7,
+        "parent": "22d9c3c1d1b1e3bd1d8f06fe337d59e8f25ee549",
+        "commit": "b9da4ee7a8385f441b16c5dfdc3e821b8f840871",
+        "tree": "330eb9877ac6e851e34ea1cd6acebd19a6008c53",
+        "head": "codex/qwen38-07-tier-policy",
+        "patch_sha256": "b9ca6b5d5eab36c64b12ac2842cf3605947be770a654d89e1b7ab959f9f95075",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/cuda_chain.h",
+          "c/q38_cuda_policy.h",
+          "c/q38_pool.h",
+          "c/qwen36_tier.c",
+          "c/qwen36_tier.h",
+          "c/tests/qwen36_fake_cuda.h",
+          "c/tests/test_q38_cuda_policy.c",
+          "c/tests/test_q38_pool.c",
+          "c/tests/test_qwen36_tier_gguf.c",
+          "c/tests/test_qwen36_tier_host_pool.c",
+          "c/tools/check_env_registry.py",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 1385,
+        "deleted": 45
+      },
+      {
+        "number": 8,
+        "parent": "b9da4ee7a8385f441b16c5dfdc3e821b8f840871",
+        "commit": "248e3962be0d8ef283797067a778e178fd3b79d3",
+        "tree": "ee851f512246a2d6f3936b00d9a027ef02f31127",
+        "head": "codex/qwen38-08-dense-cuda",
+        "patch_sha256": "1537d4d92465ffe38f9661813b086215b502f41fb9d3f1650013cbe398738a2d",
+        "files": [
+          "c/Makefile",
+          "c/backend_cuda.cu",
+          "c/blockdec_host.h",
+          "c/coli_env.h",
+          "c/cuda_bd.cuh",
+          "c/q38_gemv.cuh",
+          "c/q38_lt.cuh",
+          "c/tests/test_cuda_pdl_wait.py",
+          "c/tests/test_makefile_platform.py",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 3257,
+        "deleted": 174
+      },
+      {
+        "number": 9,
+        "parent": "248e3962be0d8ef283797067a778e178fd3b79d3",
+        "commit": "50d2274d31c6b89f7b4535681782ad0ae6025fd4",
+        "tree": "9717320c9570327e3dd8d139be6a7bb0111e3b8e",
+        "head": "codex/qwen38-09-moe-cuda",
+        "patch_sha256": "313bff90326ce1bdaa7f71e8ed5159de2d344c0d2047bb0679b056ec10e91bf3",
+        "files": [
+          "c/Makefile",
+          "c/backend_cuda.cu",
+          "c/coli_env.h",
+          "c/q38_moe.cuh",
+          "c/q38_panel.cuh",
+          "c/q38_stage.cuh",
+          "c/tests/test_cuda_pdl_wait.py",
+          "c/tests/test_q38_stage_warp.cu",
+          "c/tools/env_undocumented.txt",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 4620,
+        "deleted": 23
+      },
+      {
+        "number": 10,
+        "parent": "50d2274d31c6b89f7b4535681782ad0ae6025fd4",
+        "commit": "6d2c8fd65219217747ffc5392e3fd11b174c7932",
+        "tree": "1517758aa412c7d83181ffe78ba4bc435e5a3f28",
+        "head": "codex/qwen38-10-chain-transfers",
+        "patch_sha256": "c30eff3a4bf04b38fe97a863bd351d27027a90526ad1243902571b05140d7e34",
+        "files": [
+          "c/coli_env.h",
+          "c/cuda_chain.cu",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 529,
+        "deleted": 32
+      },
+      {
+        "number": 11,
+        "parent": "6d2c8fd65219217747ffc5392e3fd11b174c7932",
+        "commit": "36a0bab25e6d42e0490cf3daebf28b94c31f9afa",
+        "tree": "bdd29abc1dd9ad8bcbbd74448477941ff73ee3a7",
+        "head": "codex/qwen38-11-attention-delta",
+        "patch_sha256": "ac455ac331cf0d04c7ac5e542a60be1b4ce96cd6734e90b11137613837f4e058",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/cuda_chain.cu",
+          "c/q38_attn_prompt.cuh",
+          "c/tests/test_cuda_pdl_wait.py",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 3059,
+        "deleted": 183
+      },
+      {
+        "number": 12,
+        "parent": "36a0bab25e6d42e0490cf3daebf28b94c31f9afa",
+        "commit": "0ffd7ce6f708fde834d8b432616bd2ba066ffc40",
+        "tree": "4a7805949aca0599d2bfd8bbf8eab454e05648a7",
+        "head": "codex/qwen38-12-chain-dispatch",
+        "patch_sha256": "79def7a712a348ebabbb855d5ddc3c3f378ebef96e084114bf8cf125a58a419f",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/cuda_chain.cu",
+          "c/cuda_chain.h",
+          "c/q38_chain_ops.cuh",
+          "c/tests/qwen36_fake_cuda.h",
+          "c/tests/test_cuda_chain.cu",
+          "c/tests/test_cuda_pdl_wait.py",
+          "c/tests/test_env_registry.c",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 3652,
+        "deleted": 64
+      },
+      {
+        "number": 13,
+        "parent": "0ffd7ce6f708fde834d8b432616bd2ba066ffc40",
+        "commit": "9e07f16fa51670c7cb2ae7bac27bb73594e1a458",
+        "tree": "8947b6701c26391abd10b480a222c031bd96acf3",
+        "head": "codex/qwen38-13-mixed-experts",
+        "patch_sha256": "eb942b3eee2c073b8adb1cb86a5428cb036e78d7f39e3044715d9a2c2e792365",
+        "files": [
+          "c/qwen38_core.h",
+          "c/qwen38_cuda_chain.h",
+          "c/tests/test_qwen38_cuda_chain.c"
+        ],
+        "added": 73,
+        "deleted": 45
+      },
+      {
+        "number": 14,
+        "parent": "9e07f16fa51670c7cb2ae7bac27bb73594e1a458",
+        "commit": "70080739cacbd35fcfb91b7f25f9c6c50bb9c05d",
+        "tree": "93cca8b782e88a51b27353267eca2ed4a52d0d59",
+        "head": "codex/qwen38-14-flash-residency",
+        "patch_sha256": "bb20fdffd4e51a2fb70a10bfc5316566e9a0a4de01cb0f88a799b93054620f86",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/profiles/qwen38-cuda.q38",
+          "c/q38_flash_layers.h",
+          "c/q38_flash_residency.h",
+          "c/qwen38_flash_cuda.h",
+          "c/route_trace.h",
+          "c/tests/test_install_closure.py",
+          "c/tests/test_makefile_platform.py",
+          "docs/ENVIRONMENT.md",
+          "docs/qwen38.md"
+        ],
+        "added": 6751,
+        "deleted": 4
+      },
+      {
+        "number": 15,
+        "parent": "70080739cacbd35fcfb91b7f25f9c6c50bb9c05d",
+        "commit": "b47326fe40de74d0ce7ad0db089d06c602458d80",
+        "tree": "9cd375c4bc9dcfda1aada6a0bcaa580815fd8357",
+        "head": "codex/qwen38-15-flash-prefill",
+        "patch_sha256": "e0a4ad9204a60f565bc86d931bb74039e26327ada820497cc20565a609cf4ee5",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/q38_flash_prefill.h",
+          "c/q38_flash_stage.h",
+          "c/q38_mma.h",
+          "c/qwen38_flash_cuda.h",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 7259,
+        "deleted": 1
+      },
+      {
+        "number": 16,
+        "parent": "b47326fe40de74d0ce7ad0db089d06c602458d80",
+        "commit": "d92d4e3ebd4c8cf409d4f670a5564d39106b5883",
+        "tree": "6cd854b1fc9b4c84c007ecb5eb679bb356a52119",
+        "head": "codex/qwen38-16-flash-engine",
+        "patch_sha256": "cf636588bb89f503d6d216bd0877e0789fdd525fabe40aee1dbee41bfcc62856",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/qwen38.c",
+          "c/qwen38_core.h",
+          "c/qwen38_cuda_chain.h",
+          "c/qwen38_flash_cuda.h",
+          "c/tests/qwen38_history.py",
+          "c/tests/test_l7_slru_d2d.c",
+          "c/tests/test_q38_promote_partial_source.py",
+          "c/tests/test_qwen38_cuda_chain.c",
+          "docs/ENVIRONMENT.md",
+          "docs/qwen38.md"
+        ],
+        "added": 4247,
+        "deleted": 215
+      },
+      {
+        "number": 17,
+        "parent": "d92d4e3ebd4c8cf409d4f670a5564d39106b5883",
+        "commit": "67940b7443c3e4a3259898d98560c2a909c20343",
+        "tree": "fb0c571fc34466d13587e26f64afd5db05e3415c",
+        "head": "codex/qwen38-17-prefix-snapshots",
+        "patch_sha256": "44fb26f9857095fdaedccc20a1dbc456ea9c12627a7ed4105fdcef1565c2f347",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/qwen38.c",
+          "c/tests/test_l8_prefill_verify.c",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 4456,
+        "deleted": 12
+      },
+      {
+        "number": 18,
+        "parent": "67940b7443c3e4a3259898d98560c2a909c20343",
+        "commit": "cb5f424698d27c0c03ec44d1785a3ec97a896c90",
+        "tree": "d2f860fe921869e36a567ce5ca62127a51cc7d51",
+        "head": "codex/qwen38-18-draft-verification",
+        "patch_sha256": "922dde4b0897daaa604820ffbe007e2905d707273fa7e6bc9f2a2fc1cbc9ed46",
+        "files": [
+          "c/Makefile",
+          "c/coli_env.h",
+          "c/q38_lookup.h",
+          "c/qwen38.c",
+          "c/qwen38_core.h",
+          "c/qwen38_flash_cuda.h",
+          "c/spec_draft.h",
+          "c/tests/test_l9_graph_fusions.c",
+          "c/tests/test_spec_draft.c",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 1523,
+        "deleted": 13
+      },
+      {
+        "number": 19,
+        "parent": "cb5f424698d27c0c03ec44d1785a3ec97a896c90",
+        "commit": "44ebddefab2b7fa627d4b34605f89a64ba41f376",
+        "tree": "c04ed7bc1f3dce459d2dcdbfd58328834cfbc88b",
+        "head": "codex/qwen38-19-context-curve",
+        "patch_sha256": "cea474c2ce3bb1e6006a519c548cb12d57ff1e71c5aa47ad281aed103afa1a46",
+        "files": [
+          "c/Makefile",
+          "c/qwen38.c",
+          "c/tests/bench_qwen38_prefixes.c",
+          "c/tests/test_benchmark_qwen38_curve.py",
+          "c/tools/benchmark_qwen38_curve.py",
+          "c/tools/env_undocumented.txt",
+          "c/tools/qwen38_chat.py",
+          "docs/ENVIRONMENT.md",
+          "docs/qwen38.md"
+        ],
+        "added": 778,
+        "deleted": 2
+      },
+      {
+        "number": 20,
+        "parent": "44ebddefab2b7fa627d4b34605f89a64ba41f376",
+        "commit": "e707263e813d4aa5718d87b86b7923b524b8eee7",
+        "tree": "419ba2b63e067e8145852da54ddcdc7a718453ec",
+        "head": "codex/qwen38-20-serve-diagnostics",
+        "patch_sha256": "b4415001b90f0b997d17e9654d10147fa41fed3fdf7b0cbb8e9be6968d71face",
+        "files": [
+          "c/coli_env.h",
+          "c/qwen38.c",
+          "c/qwen38_flash_cuda.h",
+          "docs/ENVIRONMENT.md"
+        ],
+        "added": 245,
+        "deleted": 4
+      }
+    ]
+  },
+  "equivalence": {
+    "reference": "e523574165e61ec0daaa36f4acdc0d0d8e3afe1c",
+    "reference_end": "f9fcdb6742ae970d1b02389324976eeb0bc8dc57",
+    "dev": "f041a45c30eb1e604d663dd8e9c6be352008e2eb",
+    "dev_end": "419ba2b63e067e8145852da54ddcdc7a718453ec",
+    "touched": 87,
+    "same_blob_mode_count": 78,
+    "upstream_changes": [
+      "c/Makefile",
+      "c/backend_cuda.cu",
+      "c/coli_env.h",
+      "c/cuda_chain.cu",
+      "c/deepseek_v41.c",
+      "c/inkling.c",
+      "c/tests/test_cuda_chain.cu",
+      "c/tests/test_makefile_platform.py",
+      "docs/ENVIRONMENT.md"
+    ],
+    "registry_resolution": "c/coli_env.h",
+    "reverse_merge_verified": true
+  },
+  "measured": {
+    "flash": {
+      "revision": "bede70c7ba853a70f51dcc92545be4f403eb4de5",
+      "tree": "f9fcdb6742ae970d1b02389324976eeb0bc8dc57",
+      "patch": "c8b274b15e9f05cabdc3a090fed139d567e143f1ec3b9eb87d6b18e1d1a7aa15",
+      "exe": "bench/src-flash/c/qwen38",
+      "sha256": "788674b9274251dd085b5554c3b044b09c072f9f2d1aa79dde294e53b9cefc10",
+      "source": "b5d69a396a7e031f6e9f52b60d0f0d8f29f84b6ad51962025568a84b18e39b1e",
+      "files": 2802,
+      "log": "49af9ff9817a3d39b807390dd729cc58c452256debdb3aaa63eef01615ec35d0",
+      "build": [
+        "make",
+        "-j5",
+        "CUDA=1",
+        "CUDA_ARCH=native",
+        "CUDA_Q38_LT=1",
+        "CC=gcc-14",
+        "qwen38"
+      ]
+    },
+    "dev": {
+      "revision": "f041a45c30eb1e604d663dd8e9c6be352008e2eb",
+      "tree": "054e47e730bf86875ea871b4026654a2d92b3e62",
+      "patch": null,
+      "exe": "bench/src-dev/c/qwen38",
+      "sha256": "6eb3ee90506761f56a6a476239e35479bbe48ef960875c7c4543332b195f03fe",
+      "source": "e682e4067cf38e5e596b67c0f372a112e99681927ad3f6ced7ac3b772e968e1c",
+      "files": 2772,
+      "log": "a84e2dac2e079ad6f1877e818d7496a43edd1c2a9eabf92804333e85098ee404",
+      "build": [
+        "make",
+        "-j5",
+        "CUDA=1",
+        "CUDA_ARCH=native",
+        "CC=gcc-14",
+        "qwen38"
+      ]
+    }
+  },
+  "archives": [
+    {
+      "file": "Colibri-Qwen38-605-2026-12-23.zip",
+      "sha256": "000d2738fd48d1137646462c08d22c918beef626f34754cddc7bf9790a18a197"
+    },
+    {
+      "file": "Colibri-Qwen38-Test-2026-12-23.zip",
+      "sha256": "2706bde0b5a0ab371c43b8f764cd22b6bb2253d06809893d2ee9b308703f3d5e"
+    },
+    {
+      "file": "Colibri-Qwen38-Integrazione-3535-2026-12-23.zip",
+      "sha256": "0e3749865b912296f1f4b27b777e9260c5ac99038e37b99a4387155c454ff8a2"
+    },
+    {
+      "file": "Colibri-Qwen38-Benchmark-2026-12-23.zip",
+      "sha256": "7ba8cdff7a5f66ee34183289c20a22df27403e0d83e7901a669d8e51a20f332b"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+test_cuda_one_cpu_only_binary_exits_with_rebuild_message (tests.test_cuda_env.CudaStartupTest.test_cuda_one_cpu_only_binary_exits_with_rebuild_message)
+CPU-only binary: COLI_CUDA=1 → exit≠0, 'CPU-only' in stderr. ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+OK

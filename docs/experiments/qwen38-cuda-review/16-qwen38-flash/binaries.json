@@ -1,0 +1,25 @@
+{
+  "toolchain": {
+    "models": {
+      "IQ1_M": 68007094938,
+      "IQ1_S": 66379180698,
+      "IQ2_XS": 75832093338,
+      "IQ3_XXS": 83626438426,
+      "IQ4_XS": 93672359738,
+      "Q2_0": 70549891738,
+      "Q2_K_XL": 79580752666,
+      "Q3_K_XL": 89464948506
+    },
+    "device": "NVIDIA RTX PRO 6000 Blackwell Server Edition, 595.112.07, 12.0, 97887 MiB",
+    "reference": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+    "candidate": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+    "production": "1876427c331e1857ea417b9734e820ee26e3c48c8909d5322d55a35b362da7a6"
+  },
+  "diagnostic_sources": {
+    "files": 22,
+    "operator_comparisons": 960,
+    "mixed_projections": 24,
+    "cuda": "06d7e194e3a06e712eae645f07785918c0923ad606583bedee9e822a8f2ff124"
+  },
+  "input_manifest": "db5556b05ad6b0262c28a81746cd1ff8150bc499dc8108690ba3fe63dca08e02"
+}

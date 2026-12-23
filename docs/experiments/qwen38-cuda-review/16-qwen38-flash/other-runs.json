@@ -1,0 +1,2712 @@
+{
+  "negative_observations": [
+    {
+      "number": 155,
+      "condition": "short_start",
+      "tags": [
+        "s05-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 159,
+      "condition": "lazy16",
+      "tags": [
+        "l06-1"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 168,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 169,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 170,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 171,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 172,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 173,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 174,
+      "condition": "fit16",
+      "tags": [
+        "u06-3"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 304,
+      "condition": "ref256",
+      "tags": [
+        "a04-1"
+      ],
+      "same": false,
+      "warmup": true
+    },
+    {
+      "number": 338,
+      "condition": "reserved",
+      "tags": [
+        "r02-1"
+      ],
+      "same": false,
+      "warmup": true
+    }
+  ],
+  "interrupted_groups": [
+    "q17-3",
+    "r01-1",
+    "a10-4",
+    "f22-4"
+  ],
+  "observations": {
+    "141": {
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-1"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-1"
+        ]
+      }
+    },
+    "142": {
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-1"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-1"
+        ]
+      }
+    },
+    "143": {
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-1"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-1"
+        ]
+      }
+    },
+    "144": {
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-2"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-2"
+        ]
+      }
+    },
+    "150": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "151": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "152": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "153": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "154": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "155": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "156": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "157": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m05-3"
+        ]
+      },
+      "matched_qsa": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "q05-3"
+        ]
+      },
+      "short_start": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "s05-3"
+        ]
+      }
+    },
+    "158": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-1"
+        ]
+      },
+      "lazy16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "l06-1"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-1"
+        ]
+      }
+    },
+    "159": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-1"
+        ]
+      },
+      "lazy16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "l06-1"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-1"
+        ]
+      }
+    },
+    "160": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-1"
+        ]
+      },
+      "lazy16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "l06-1"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-1"
+        ]
+      }
+    },
+    "161": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-2"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-2"
+        ]
+      }
+    },
+    "167": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "168": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "169": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "170": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "171": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "172": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "173": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "174": {
+      "fit16": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "u06-3"
+        ]
+      },
+      "stage16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "g06-3"
+        ]
+      }
+    },
+    "256": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "261": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "262": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "303": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m04-1"
+        ]
+      },
+      "ref256": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "a04-1"
+        ]
+      },
+      "reserved": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "r04-1"
+        ]
+      }
+    },
+    "304": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m04-1"
+        ]
+      },
+      "ref256": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "a04-1"
+        ]
+      },
+      "reserved": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "r04-1"
+        ]
+      }
+    },
+    "305": {
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m04-1"
+        ]
+      },
+      "ref256": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "a04-1"
+        ]
+      },
+      "reserved": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "r04-1"
+        ]
+      }
+    },
+    "337": {
+      "compact_reserve": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "c02-1"
+        ]
+      },
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-1"
+        ]
+      },
+      "flash256": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "f02-1"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-1"
+        ]
+      },
+      "reserved": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "r02-1"
+        ]
+      }
+    },
+    "338": {
+      "compact_reserve": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "c02-1"
+        ]
+      },
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-1"
+        ]
+      },
+      "flash256": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "f02-1"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-1"
+        ]
+      },
+      "reserved": {
+        "equal": false,
+        "strict": false,
+        "entirely_gpu": true,
+        "tags": [
+          "r02-1"
+        ]
+      }
+    },
+    "339": {
+      "compact_reserve": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "c02-1"
+        ]
+      },
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-1"
+        ]
+      },
+      "flash256": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "f02-1"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-1"
+        ]
+      },
+      "reserved": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "r02-1"
+        ]
+      }
+    },
+    "340": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-2"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-2"
+        ]
+      }
+    },
+    "341": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "342": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "343": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "344": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "345": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-4"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-4"
+        ]
+      }
+    },
+    "346": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "347": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "348": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "349": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "350": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "351": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "352": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    },
+    "353": {
+      "fit16": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "u02-3"
+        ]
+      },
+      "mapped": {
+        "equal": true,
+        "strict": true,
+        "entirely_gpu": true,
+        "tags": [
+          "m02-3"
+        ]
+      }
+    }
+  },
+  "geometry": {
+    "observed_reference_rows": [
+      "256",
+      "1024"
+    ],
+    "prompt": 512,
+    "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+    "first_vector": 1,
+    "first_choice": 20,
+    "ids_at_20": [
+      85952,
+      198
+    ],
+    "evidence": {
+      "r04-1": {
+        "group": "iq1-m-32-64-fp16-262144-seq",
+        "condition": "reserved",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 1024,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "a04-1": {
+        "group": "iq1-m-32-64-fp16-262144-seq",
+        "condition": "ref256",
+        "matching_requests": 2,
+        "matching_vectors": 256,
+        "dev": {
+          "rows": 256,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "e6aa3e48d9a55ddcb8ec7f687c9ff444e7d91a7aa027eec56867ce9f6001da92",
+          "id_at_20": 85952,
+          "output": "4173fda873c86a283dbbefaa2dd3220dffb3bb00574b300ec7b23343d7b0f84e",
+          "records_sha256": "4c9ad9be5ba6489c669b8d05c6881b59e63e11a4a3b0bcc5f8cb9af808cccddd"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "r03-1": {
+        "group": "iq1-m-24-64-fp16-262144-seq",
+        "condition": "reserved",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 1024,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "r02-1": {
+        "group": "iq1-m-16-96-fp16-262144-seq",
+        "condition": "reserved",
+        "matching_requests": 2,
+        "matching_vectors": 256,
+        "dev": {
+          "rows": 256,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "e6aa3e48d9a55ddcb8ec7f687c9ff444e7d91a7aa027eec56867ce9f6001da92",
+          "id_at_20": 85952,
+          "output": "4173fda873c86a283dbbefaa2dd3220dffb3bb00574b300ec7b23343d7b0f84e",
+          "records_sha256": "4c9ad9be5ba6489c669b8d05c6881b59e63e11a4a3b0bcc5f8cb9af808cccddd"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "f02-1": {
+        "group": "iq1-m-16-96-fp16-262144-seq",
+        "condition": "flash256",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 256,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "e6aa3e48d9a55ddcb8ec7f687c9ff444e7d91a7aa027eec56867ce9f6001da92",
+          "id_at_20": 85952,
+          "output": "4173fda873c86a283dbbefaa2dd3220dffb3bb00574b300ec7b23343d7b0f84e",
+          "records_sha256": "4c9ad9be5ba6489c669b8d05c6881b59e63e11a4a3b0bcc5f8cb9af808cccddd"
+        },
+        "ramo": {
+          "rows": 256,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "e6aa3e48d9a55ddcb8ec7f687c9ff444e7d91a7aa027eec56867ce9f6001da92",
+          "id_at_20": 85952,
+          "output": "4173fda873c86a283dbbefaa2dd3220dffb3bb00574b300ec7b23343d7b0f84e",
+          "records_sha256": "4c9ad9be5ba6489c669b8d05c6881b59e63e11a4a3b0bcc5f8cb9af808cccddd"
+        }
+      },
+      "c02-1": {
+        "group": "iq1-m-16-96-fp16-262144-seq",
+        "condition": "compact_reserve",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 1024,
+          "binary": "be86e1ef2aa2e129f80eaff3c27c47c3618aaa6195b1ef8fbb5fadac997a76ea",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "m04-1": {
+        "group": "iq1-m-32-64-fp16-262144-seq",
+        "condition": "mapped",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 1024,
+          "binary": "67986d5913db4b258d8c4c17f82cf4aea408a2466441431c15afdd152f6e8fca",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      },
+      "m02-1": {
+        "group": "iq1-m-16-96-fp16-262144-seq",
+        "condition": "mapped",
+        "matching_requests": 3,
+        "matching_vectors": 384,
+        "dev": {
+          "rows": 1024,
+          "binary": "67986d5913db4b258d8c4c17f82cf4aea408a2466441431c15afdd152f6e8fca",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        },
+        "ramo": {
+          "rows": 1024,
+          "binary": "82216eee4a9313d0ff8838035dd02ed27d8bb466263d7cf96b83b08c28088cd5",
+          "first_vector": "b45b2aadd9c4c0b9e793c0791304666fafc691aaede728a60c415d59e25c1240",
+          "id_at_20": 198,
+          "output": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "records_sha256": "bb1ba5f6a856326a3385e18a4e43002ebab415f96ed4076c8d27776c0bb2fa91"
+        }
+      }
+    }
+  },
+  "score_height": {
+    "prechange": "s05-3",
+    "aligned": "q05-3",
+    "different_from_aligned": {
+      "s05-3": {
+        "dev": [
+          "m6"
+        ],
+        "ramo": []
+      },
+      "m05-3": {
+        "dev": [],
+        "ramo": []
+      },
+      "r08-3": {
+        "dev": [],
+        "ramo": []
+      }
+    },
+    "rows_before": 1024,
+    "rows_after": 63,
+    "rows_full": 63,
+    "turn6": {
+      "ok": false,
+      "first_vector": 1,
+      "first_id": null,
+      "same_answer_length": true,
+      "steps": 128,
+      "equal_vectors": 0,
+      "both_reuse": [
+        0,
+        0
+      ]
+    }
+  },
+  "earlier_automatic_control": {
+    "dev": "f01488444875df6a11bae630013b08f94d55bb4e",
+    "flash_tree": "4c5728642e663b2f6d6b64965a4da3e9fc3bc53b",
+    "group": "q2-0-32-64-fp16-262144-seq",
+    "reserved": {
+      "warmup": {
+        "key": "warmup",
+        "prompt": 64,
+        "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": null,
+        "first_id": null,
+        "text": true,
+        "exact": 16,
+        "total": 16,
+        "ok": true
+      },
+      "cases": [
+        {
+          "key": "sq1",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq2",
+          "prompt": 512,
+          "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq3",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        }
+      ],
+      "same": 3,
+      "matching": 384,
+      "vectors": 384,
+      "hosts": {
+        "dev": [
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ],
+        "ramo": [
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ]
+      },
+      "against_frozen": {
+        "dev": [
+          {
+            "key": "warmup",
+            "prompt": 64,
+            "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 16,
+            "total": 16,
+            "ok": true
+          },
+          {
+            "key": "sq1",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq2",
+            "prompt": 512,
+            "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq3",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          }
+        ],
+        "ramo": [
+          {
+            "key": "warmup",
+            "prompt": 64,
+            "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 16,
+            "total": 16,
+            "ok": true
+          },
+          {
+            "key": "sq1",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq2",
+            "prompt": 512,
+            "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq3",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          }
+        ]
+      },
+      "against_current_reserve": {}
+    },
+    "native": {
+      "warmup": {
+        "key": "warmup",
+        "prompt": 64,
+        "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": 1,
+        "first_id": null,
+        "text": true,
+        "exact": 0,
+        "total": 16,
+        "ok": false
+      },
+      "cases": [
+        {
+          "key": "sq1",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 24,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        },
+        {
+          "key": "sq2",
+          "prompt": 512,
+          "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 15,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        },
+        {
+          "key": "sq3",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 7,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        }
+      ],
+      "same": 0,
+      "matching": 0,
+      "vectors": 384,
+      "hosts": {
+        "dev": [
+          {
+            "total": 12307,
+            "prompt": 11920,
+            "decode": 387,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 4675,
+            "prompt": 4554,
+            "decode": 121,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 4060,
+            "prompt": 4060,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 939
+          },
+          {
+            "total": 1204,
+            "prompt": 1204,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ],
+        "ramo": [
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ]
+      },
+      "against_frozen": {},
+      "against_current_reserve": {}
+    },
+    "read": {
+      "warmup": {
+        "key": "warmup",
+        "prompt": 64,
+        "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": null,
+        "first_id": null,
+        "text": true,
+        "exact": 16,
+        "total": 16,
+        "ok": true
+      },
+      "cases": [
+        {
+          "key": "sq1",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq2",
+          "prompt": 512,
+          "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq3",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        }
+      ],
+      "same": 3,
+      "matching": 384,
+      "vectors": 384,
+      "hosts": {
+        "dev": [
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ],
+        "ramo": [
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          },
+          {
+            "total": 0,
+            "prompt": 0,
+            "decode": 0,
+            "unpooled": 0,
+            "staged": 0
+          }
+        ]
+      },
+      "against_frozen": {},
+      "against_current_reserve": {
+        "dev": [
+          {
+            "key": "warmup",
+            "prompt": 64,
+            "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 16,
+            "total": 16,
+            "ok": true
+          },
+          {
+            "key": "sq1",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq2",
+            "prompt": 512,
+            "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq3",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "general",
+              "general"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          }
+        ],
+        "ramo": [
+          {
+            "key": "warmup",
+            "prompt": 64,
+            "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 16,
+            "total": 16,
+            "ok": true
+          },
+          {
+            "key": "sq1",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq2",
+            "prompt": 512,
+            "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          },
+          {
+            "key": "sq3",
+            "prompt": 64,
+            "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+            "kv": "16",
+            "chains": [
+              "flash",
+              "flash"
+            ],
+            "reused": [
+              0,
+              0
+            ],
+            "same_reuse": true,
+            "first_logit": null,
+            "first_id": null,
+            "text": true,
+            "exact": 128,
+            "total": 128,
+            "ok": true
+          }
+        ]
+      }
+    },
+    "automatic_vs_read": {
+      "dev": [
+        {
+          "key": "warmup",
+          "prompt": 64,
+          "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+          "kv": "16",
+          "chains": [
+            "general",
+            "general"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": null,
+          "text": true,
+          "exact": 0,
+          "total": 16,
+          "ok": false
+        },
+        {
+          "key": "sq1",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "general"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 24,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        },
+        {
+          "key": "sq2",
+          "prompt": 512,
+          "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+          "kv": "16",
+          "chains": [
+            "general",
+            "general"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 15,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        },
+        {
+          "key": "sq3",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "general",
+            "general"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": 1,
+          "first_id": 7,
+          "text": false,
+          "exact": 0,
+          "total": 128,
+          "ok": false
+        }
+      ],
+      "ramo": [
+        {
+          "key": "warmup",
+          "prompt": 64,
+          "frame": "e3f31152c49cc7d64b3afff45834ceb498fb046f445c1968e64440b28c2f36e2",
+          "kv": "16",
+          "chains": [
+            "flash",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 16,
+          "total": 16,
+          "ok": true
+        },
+        {
+          "key": "sq1",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "flash",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq2",
+          "prompt": 512,
+          "frame": "4ee7c71f3604ddba9e7694c3097f56af9c9d0d4c513bdb6577d3d0083d1325d3",
+          "kv": "16",
+          "chains": [
+            "flash",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        },
+        {
+          "key": "sq3",
+          "prompt": 64,
+          "frame": "53a3847b833ab8ca0eef5953deef5a101972a4cf17d78c0e9b307db4d8354bc4",
+          "kv": "16",
+          "chains": [
+            "flash",
+            "flash"
+          ],
+          "reused": [
+            0,
+            0
+          ],
+          "same_reuse": true,
+          "first_logit": null,
+          "first_id": null,
+          "text": true,
+          "exact": 128,
+          "total": 128,
+          "ok": true
+        }
+      ]
+    }
+  },
+  "differences": [
+    {
+      "number": 155,
+      "condition": "short_start",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          5120
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": null,
+        "text": true,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 128,
+        "tag": "s05-3"
+      }
+    },
+    {
+      "number": 159,
+      "condition": "lazy16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": 1,
+        "first_id": 8,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 8,
+        "tag": "l06-1"
+      }
+    },
+    {
+      "number": 168,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": 1,
+        "first_id": 96,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 96,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 169,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          1024
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": null,
+        "text": true,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 128,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 170,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          1024
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": 26,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 26,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 171,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          2048
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": 43,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 43,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 172,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          5120
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": 78,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 78,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 173,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          5120
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": null,
+        "text": true,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 128,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 174,
+      "condition": "fit16",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          5120
+        ],
+        "same_reuse": false,
+        "first_logit": 1,
+        "first_id": null,
+        "text": true,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 128,
+        "tag": "u06-3"
+      }
+    },
+    {
+      "number": 304,
+      "condition": "ref256",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": 1,
+        "first_id": 20,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 20,
+        "tag": "a04-1"
+      }
+    },
+    {
+      "number": 338,
+      "condition": "reserved",
+      "trial": {
+        "kv": "16",
+        "chains": [
+          "general",
+          "flash"
+        ],
+        "reused": [
+          0,
+          0
+        ],
+        "same_reuse": true,
+        "first_logit": 1,
+        "first_id": 20,
+        "text": false,
+        "exact": 0,
+        "total": 128,
+        "ok": false,
+        "cpu": [
+          0,
+          0
+        ],
+        "unpooled": [
+          0,
+          0
+        ],
+        "common_steps": 20,
+        "tag": "r02-1"
+      }
+    }
+  ]
+}

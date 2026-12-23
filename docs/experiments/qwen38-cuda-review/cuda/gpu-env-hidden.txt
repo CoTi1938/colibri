@@ -1,0 +1,9 @@
+test_cuda_one_without_gpu_exits_two (tests.test_cuda_env.CudaStartupTest.test_cuda_one_without_gpu_exits_two)
+CUDA binary, no GPU: COLI_CUDA=1 → exit 2, 'unavailable'. ... ok
+test_cuda_unset_without_gpu_falls_back_to_cpu (tests.test_cuda_env.CudaStartupTest.test_cuda_unset_without_gpu_falls_back_to_cpu)
+COLI_CUDA unset: the GPU is never requested, so the engine says nothing. ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.134s
+
+OK

@@ -1,0 +1,125 @@
+{
+  "bins": {
+    "native": "788674b9274251dd085b5554c3b044b09c072f9f2d1aa79dde294e53b9cefc10",
+    "audit": "ecce68cfc7838f632fdd207c49fe915446b4eb1b8b11cd163c753cca87585c60"
+  },
+  "configs": {
+    "new-16-general-cold": {
+      "bits": 16,
+      "path": "general",
+      "prompts": [
+        {
+          "n": 64,
+          "input": "61f71df40f11bdc7a2f46c64a8ce041f2a78c203d8ab0d301dd3e530601765a1",
+          "answer": "bf471e2297cbb3d26d46b00688dc33e82e225aa6777c7fac1224da08dd698078",
+          "generated": 128
+        },
+        {
+          "n": 512,
+          "input": "f8028540d1cd956f13c2654bf371fc21bccbaae5e3e860f9497acef7a3556506",
+          "answer": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "generated": 128
+        },
+        {
+          "n": 8192,
+          "input": "3c2d5f02a4a5123f1b9420f2f423695a3ff9a840c7f8189e188d635f9f3848aa",
+          "answer": "5029339509f96a1ad22de4f929e383e15736b45cd0df06213bf841230a0fbadc",
+          "generated": 128
+        }
+      ],
+      "choices": 384,
+      "vectors": 384,
+      "elements": 248320,
+      "native_answers": 3,
+      "sha256": "8bcca086975b528e2fcc73daf6e2bd951be4ab6b7b843cd52b187375e4dc7427"
+    },
+    "new-16-flash": {
+      "bits": 16,
+      "path": "flash",
+      "prompts": [
+        {
+          "n": 64,
+          "input": "61f71df40f11bdc7a2f46c64a8ce041f2a78c203d8ab0d301dd3e530601765a1",
+          "answer": "bf471e2297cbb3d26d46b00688dc33e82e225aa6777c7fac1224da08dd698078",
+          "generated": 128
+        },
+        {
+          "n": 512,
+          "input": "f8028540d1cd956f13c2654bf371fc21bccbaae5e3e860f9497acef7a3556506",
+          "answer": "432e8d9f937b6fd4b82c954b223d7e7ebdcdcb112bcce6be8826affe1df42c80",
+          "generated": 128
+        },
+        {
+          "n": 8192,
+          "input": "3c2d5f02a4a5123f1b9420f2f423695a3ff9a840c7f8189e188d635f9f3848aa",
+          "answer": "5029339509f96a1ad22de4f929e383e15736b45cd0df06213bf841230a0fbadc",
+          "generated": 128
+        }
+      ],
+      "choices": 384,
+      "vectors": 384,
+      "elements": 248320,
+      "native_answers": 3,
+      "sha256": "8bcca086975b528e2fcc73daf6e2bd951be4ab6b7b843cd52b187375e4dc7427"
+    },
+    "new-8-standard": {
+      "bits": 8,
+      "path": "paged",
+      "prompts": [
+        {
+          "n": 64,
+          "input": "61f71df40f11bdc7a2f46c64a8ce041f2a78c203d8ab0d301dd3e530601765a1",
+          "answer": "53059093bbd6cadf7556c60e386561e46e5d21d8bcaef14806a24c7ef07bda75",
+          "generated": 128
+        },
+        {
+          "n": 512,
+          "input": "f8028540d1cd956f13c2654bf371fc21bccbaae5e3e860f9497acef7a3556506",
+          "answer": "08aad7c8593e770c8cc820cafc97b5ba383fdb732b69405cad99f91b90743290",
+          "generated": 128
+        },
+        {
+          "n": 8192,
+          "input": "3c2d5f02a4a5123f1b9420f2f423695a3ff9a840c7f8189e188d635f9f3848aa",
+          "answer": "4575cde1b60d11b0ba95aba6dab61ae1a01f6e20f471020d47e6e7ec2e7a8723",
+          "generated": 128
+        }
+      ],
+      "choices": 384,
+      "vectors": 384,
+      "elements": 248320,
+      "native_answers": 3,
+      "sha256": "bc448f711c8a4bb93734d0b2415e41989d5946e917c21deaddf6375d58de89f8"
+    },
+    "new-4-standard": {
+      "bits": 4,
+      "path": "paged",
+      "prompts": [
+        {
+          "n": 64,
+          "input": "61f71df40f11bdc7a2f46c64a8ce041f2a78c203d8ab0d301dd3e530601765a1",
+          "answer": "1bfa2c63fc75e84b20c19c89ea4cb6241bb8731031427b903e192d630576a578",
+          "generated": 128
+        },
+        {
+          "n": 512,
+          "input": "f8028540d1cd956f13c2654bf371fc21bccbaae5e3e860f9497acef7a3556506",
+          "answer": "7a615aa7c510ad82c6f711a945e5c994afb13a589cb149af2e8027a254675ef6",
+          "generated": 128
+        },
+        {
+          "n": 8192,
+          "input": "3c2d5f02a4a5123f1b9420f2f423695a3ff9a840c7f8189e188d635f9f3848aa",
+          "answer": "089d9812436292b2f8538b02c530ce90b54ec7197518486b2b55d93f6d37f968",
+          "generated": 128
+        }
+      ],
+      "choices": 384,
+      "vectors": 384,
+      "elements": 248320,
+      "native_answers": 3,
+      "sha256": "aa382c3abe3c4014ed9508af6efbba62056c4abc08f842be1462a1034762bbb2"
+    }
+  },
+  "measured_tree": "f9fcdb6742ae970d1b02389324976eeb0bc8dc57"
+}

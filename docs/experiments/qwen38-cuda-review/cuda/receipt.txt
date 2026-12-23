@@ -1,0 +1,4 @@
+commit f9fcdb6742ae970d1b02389324976eeb0bc8dc57 total receipts 386 required checks 286
+missing []
+failures {}
+PASS f9fcdb6742ae970d1b02389324976eeb0bc8dc57 C 309 distinct 305 chain {'cuda_chain_test': 434, 'cuda_dsv4c_test': 89, 'cuda_glm53c_test': 219, 'cuda_k3c_test': 9, 'cuda_hy4c_test': 32, 'cuda_inkc_test': 370} CUDA 18 history 48 warnings 0

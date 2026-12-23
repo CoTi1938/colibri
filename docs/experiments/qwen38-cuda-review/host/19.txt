@@ -1,0 +1,88 @@
+Step 19 on macOS arm64, Apple Clang 21
+44ebddefab2b7fa627d4b34605f89a64ba41f376
+Tree c04ed7bc1f3dce459d2dcdbfd58328834cfbc88b
+
+The C chain test uses a simulated CUDA backend. Device compiler invocations are syntax checks.
+make -n prints commands without running them. A zero exit also allows tests to report skips.
+
+== build ==
+make -s -j1 EXTRA_CFLAGS=-O1 tests/test_qwen38_tokenizer qwen38 tests/bench_qwen38_prefixes
+Exit 0
+
+== test_qwen38_tokenizer ==
+./tests/test_qwen38_tokenizer
+Exit 0
+[tok] loaded 11 base pieces + 1 added tokens (max id 11) from test_qwen38_tokenizer.json
+[tok] invalid added token in test_qwen38_tokenizer.json
+test_qwen38_tokenizer: bounded BPE, transactional load, NFC/NUL/decode: ok
+
+== unittest ==
+python3.12 -B -m unittest -v tests.test_benchmark_qwen38_curve tests.test_qwen38_chat_template
+Exit 0
+test_independent (tests.test_benchmark_qwen38_curve.CurveTest.test_independent) ... ok
+test_mixed_chat (tests.test_benchmark_qwen38_curve.CurveTest.test_mixed_chat) ... ok
+test_native_boundaries (tests.test_benchmark_qwen38_curve.CurveTest.test_native_boundaries) ... [tok] loaded 3 base pieces + 0 added tokens (max id 2) from <tmp>/bpe.json
+[tok] loaded 3 base pieces + 0 added tokens (max id 2) from <tmp>/bpe.json
+expected increasing lengths up to 4 tokens, got 5
+ok
+test_restore_and_replay (tests.test_benchmark_qwen38_curve.CurveTest.test_restore_and_replay) ... ok
+test_reuse_is_verified (tests.test_benchmark_qwen38_curve.CurveTest.test_reuse_is_verified) ... ok
+test_steps (tests.test_benchmark_qwen38_curve.CurveTest.test_steps) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.456s
+
+OK
+
+== check-env ==
+python3 -B tools/check_env_registry.py
+Exit 0
+check-env: 1448 variables, registry matches the sources; 114 still to describe (tools/env_undocumented.txt)
+
+== qwen38 ==
+make -s -n TRIPLET=x86_64-unknown-linux-gnu CUDA=1 CUDA_ARCH=portable NVCC=no-nvcc-installed qwen38 cuda-dll hip-dll tests/test_qwen38_cuda_chain
+Exit 0
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c qwen36_tier.c -o qwen36_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -DCOLI_Q38_LT -c backend_cuda.cu -o backend_cuda.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cuda_chain.cu -o cuda_chain.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -c cu_xb.cu -o cu_xb.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -c cu_tier.c -o cu_tier.o
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc (set CUDA_HOME or NVCC) not found" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -gencode arch=compute_120a,code=sm_120a  -DCOLI_FP4_SM120A -c cuda_fp4.cu -o cuda_fp4.o
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA   qwen38.c qwen36_tier.o backend_cuda.o cuda_chain.o cu_xb.o cu_tier.o cuda_fp4.o    -o qwen38 -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+command -v "no-nvcc-installed" >/dev/null 2>&1 || { echo "nvcc not found: set CUDA_HOME or NVCC" >&2; exit 1; }
+command -v cl >/dev/null 2>&1 || { echo "cl.exe (MSVC) not in PATH — run vcvars64.bat first" >&2; exit 1; }
+# The banner is localized ("for x64" / "per x64" / "pour x64"): match the arch token only (#1531).
+cl 2>&1 | grep -qE "x64|AMD64" || { echo "cl.exe is the 32-bit (x86) compiler: nvcc then fails inside cuda_fp16.hpp with 'asm operand type size(8)'. Open 'x64 Native Tools Command Prompt for VS 2022' (or run vcvars64.bat), not the generic Developer Command Prompt (#1405)" >&2; exit 1; }
+"no-nvcc-installed" -O3 -std=c++17 -ftz=false -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_90,code=compute_90 -gencode arch=compute_120,code=sm_120 -gencode arch=compute_120,code=compute_120 -Xcompiler=-Wall,-Wextra -Xcompiler=-include,<tmp>/c/glibc_c23_math_compat.h -shared -DCOLI_CUDA_BUILDING_DLL \
+		-L"/usr/local/cuda/lib/x64" -lcudart \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_cuda.dll
+test -x "/opt/rocm/bin/hipcc" || command -v "/opt/rocm/bin/hipcc" >/dev/null 2>&1 || { echo "hipcc not found at \"/opt/rocm/bin/hipcc\": set HIP_SDK_ROOT=<path>, HIP_BIN_DIR=<path> or HIPCC=<path>" >&2; exit 1; }
+test -d "" || { echo "HIP include dir not found: \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+test -f "/hip/hip_runtime.h" || { echo "hip/hip_runtime.h missing under \"\" — set HIP_INCLUDE_DIR=<path>" >&2; exit 1; }
+case "-O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE" in *COLI_HIP_NO_WMMA*) ;; *) test -f "/rocwmma/rocwmma.hpp" || { echo "rocwmma/rocwmma.hpp missing under \"\": install the rocWMMA component, or set HIP_INCLUDE_DIR=<path>" >&2; exit 1; } ;; esac
+test -d "" || { echo "HIP lib dir not found: \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -f "/amdhip64.lib" || { echo "amdhip64.lib missing under \"\" — set HIP_LIB_DIR=<path>" >&2; exit 1; }
+test -d "" || { echo "device bitcode dir not found: \"\" — set HIP_DEVICE_LIB_PATH=<path>" >&2; exit 1; }
+"/opt/rocm/bin/hipcc" -O3 -std=c++17 -x hip --offload-arch=native -Wall -Wextra -fPIE -shared -DCOLI_CUDA_BUILDING_DLL \
+		--hip-path="" \
+		-I"" \
+		--rocm-device-lib-path="" \
+		-L"" -lamdhip64 \
+		backend_cuda.cu cuda_chain.cu cu_xb.cu backend_cuda_ink.cu -o coli_hip.dll
+gcc -O3 -march=native -fopenmp -pthread -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function  -MMD -MP -DCOLI_CUDA -DCOLI_CUDA tests/test_qwen38_cuda_chain.c  -o tests/test_qwen38_cuda_chain -lm -fopenmp -pthread  -L/usr/local/cuda/lib64 -Wl,-rpath,/usr/local/cuda/lib64 -lcudart -lcublasLt -lcublas -lstdc++
+
+== cpu ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 qwen38.c
+Exit 0
+
+== cuda-client ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA qwen38.c
+Exit 0
+
+== fake ==
+clang -fsyntax-only -std=gnu11 -Xclang -fopenmp -I/opt/homebrew/opt/libomp/include -Wall -Wextra -Wno-unused-parameter -Wno-misleading-indentation -Wno-unused-function -ferror-limit=12 -DCOLI_CUDA tests/test_qwen38_cuda_chain.c
+Exit 0

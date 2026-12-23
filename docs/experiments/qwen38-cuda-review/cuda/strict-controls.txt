@@ -1,0 +1,25 @@
+gpu default 0
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uplo
+Matching tokens: 8/8
+gpu switch0 0
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uplo
+Matching tokens: 8/8
+gpu switch1 0
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uplo
+Matching tokens: 8/8
+gpu tuned0 0
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uplo
+Matching tokens: 8/8
+gpu tuned1 0
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uplo
+Matching tokens: 8/8
+cpu default 0
+Matching tokens: 8/8
+cpu switch0 0
+Matching tokens: 8/8
+cpu switch1 0
+Matching tokens: 8/8
+cpu tuned0 0
+Matching tokens: 8/8
+cpu tuned1 0
+Matching tokens: 8/8

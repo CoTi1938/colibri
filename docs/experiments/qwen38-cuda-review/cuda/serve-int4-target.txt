@@ -1,0 +1,101 @@
+python3 tools/make_qwen38_tiny.py --out ./qwen38_tiny_int4 --fp8-experts --int4-experts --expert-gain 3
+\x0dWriting model shards:   0%|          | 0/1 [00:00<?, ?it/s]\x0dWriting model shards: 100%|██████████| 1/1 [00:00<00:00, 373.19it/s]
+fp8 experts: 48 matrices rewritten as F8_E4M3 + BF16 weight_scale_inv
+Reference written to qwen38_tiny_int4/ref.json
+qwen38_tiny_int4: 4 layers x 4 experts, hidden 32, moe_intermediate 8, prefix model
+  per expert: FP8 768 bytes -> int4-g64 576 bytes (75.0%)
+  sidecar qwen38_tiny_int4/experts-int4g64: 25,600 bytes (0.00 GiB) for 12,288 bytes of FP8 experts
+  layer   0: 4 experts in    0.0s  rel L2 gate 0.1025 up 0.0990 down 0.0711 (max 0.1093)  peak RSS 404 MB
+  layer   1: 4 experts in    0.0s  rel L2 gate 0.1016 up 0.1002 down 0.0757 (max 0.1120)  peak RSS 404 MB
+  layer   2: 4 experts in    0.0s  rel L2 gate 0.1030 up 0.0948 down 0.0727 (max 0.1112)  peak RSS 404 MB
+  layer   3: 4 experts in    0.0s  rel L2 gate 0.1029 up 0.0984 down 0.0762 (max 0.1088)  peak RSS 404 MB
+qwen38_tiny_int4/experts-int4g64: complete, worst expert matrix rel L2 0.1120
+int4 experts: qwen38_tiny_int4/experts-int4g64 written, the model now holds its dequantized values
+int4 reference written to qwen38_tiny_int4/ref_int4.json
+Tiny Qwen3.8 fixture written to qwen38_tiny_int4
+prompt_ids=[1, 3, 4, 5, 6]
+full_ids=[1, 3, 4, 5, 6, 49, 3, 39, 56, 2, 35, 35, 29]
+python3 tools/make_edge_tiny_tokenizer.py --vocab-size 64 ./qwen38_tiny_int4
+wrote Edge fixture tokenizer: qwen38_tiny_int4/tokenizer.json
+== Qwen3.8-Flash-Next native text engine | cache=8/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_int4/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=8/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] qwen38: 0.02 GiB asked for the CUDA chain (its mirrors at 128 positions, its scratch and own matrices)
+[qtier] RAM holds 8 of 4 experts a layer; the engine's bytes live for the call: the tier copies each expert it takes as it passes
+[qtier] COLI_GPUS unset: selecting 1 visible device(s)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[qtier] dev 0: 94.4 GB free, allowance 93.4 GB
+[chain] qwen38: the K/V mirrors' bits: 8 (the card holds the experts: 93.43 GiB left by the trunk, 0.00 GiB of experts, 0.00 GiB of mirrors in 8 bits at 128 positions; COLI_CUDA_KV_KBITS and COLI_CUDA_KV_VBITS set them)
+[place] auto: dev 0 holds 19.6 MB of trunk (lmhead yes, 0 dnproj layers), 93.41 GB left for experts
+[qtier] dev 0: budget 93.41 GB for experts (~65297048 experts) after trunk
+[qtier] dev 0: the int4 experts' arena, 16 slots of 0.00 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.00 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: the int4-g64 sidecar's experts on the CUDA tier (RAM LRU 8/layer stays; experts go to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[chain] qwen38: 4 layers on CUDA device 0 (2 QSA), the final mixer and lm_head too; 0.00 GiB of the tier's trunk, 0.0 MiB uploaded by the chain, 0.0 MiB of parameters
+[qwen38] routed experts: int4-g64 from experts-int4g64/, 576 bytes (0.00 MiB) per expert (the snapshot's native FP8: 768 bytes); cache 8/layer x 4 layers = 0.00 GiB full; 78.7 GB available now holds 4/layer
+[qtier] qwen38: warm start, 16 of the int4-g64 sidecar's experts in VRAM, the history's most used first (no history: expert by expert across the layers) -- 0.1 s
+resident weights loaded in 0.0s | RSS after load: 0.48 GB
+TTFT: 0.05 s (time to first token)
+[qwen38 spec gate] run: T(1) 0.5 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.56 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 0 | q_skips 0
+[qtier]   dev 0: hits 56 | 71 tensors, 0.00 GB VRAM used (0.02 GB trunk + experts, budget 93.41 GB)
+[qtier] VRAM hit rate: 100.0 % | swaps 0 (0 in place)
+[qtier] group_stats: 28 calls, 56 experts | h2d 0 ms, kernel 0 ms, d2h 0 ms
+Expert cache hit rate: 0.0% (hit=0 miss=16)
+Speed: 148.55 tok/s (0.1s for 8 tokens)
+[chain] qwen38: 8 forwards, 73 frames (1225 ops, 536 matmuls), 0.3 ms waiting for the device, 1.2 ms of routed experts on the host, 0.1 MiB on the device; per decode step 0.03 ms waiting, 0.15 ms of experts (8 steps)
+[chain] qwen38: Q38_LM_HYBRID_POOL: 0 hybrid layer steps had 0 pooled experts (0.0 GiB) copied to the card once a segment (Q38_LM_HYBRID_POOL=0: each chunk reads them over the bus)
+[chain] qwen38: 32 attention norms with their rope in one launch (COLI_CUDA_NORM_ROPE=0: apart)
+[chain] qwen38: 64 hyper-connection applies in the next norm's launch (COLI_CUDA_APPLY_NORM=0: apart)
+[chain] qwen38: 7 decode steps after another, 18 us of the host's between a frame's end and the next step's frame (the MTP head's drafts between them included)
+[chain] qwen38: 16 attention steps' new rows stored in one launch (COLI_CUDA_KV_STORE=0: six)
+[chain] qwen38: 1 greedy rows picked on the card, no logits down (COLI_CUDA_CHAIN_GREEDY_CARD=0: the logits)
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998957 max_abs=0.000585664 (limit 0.01) PASS
+OK ./qwen38 KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows
+== Qwen3.8-Flash-Next native text engine | cache=8/layer | CPU ==
+[tok] loaded 64 base pieces + 0 added tokens (max id 63) from ./qwen38_tiny_int4/tokenizer.json
+[qwen38] native text weights: prefix=model, 4 layers, PLE=0, cache=8/layer, FP8=native, BF16=native (resident matrices 0.00 GiB)
+[qtier] RAM holds 8 of 4 experts a layer; the engine's bytes live for the call: the tier copies each expert it takes as it passes
+[qtier] COLI_GPUS unset: selecting 1 visible device(s)
+[CUDA] device 0: NVIDIA RTX PRO 6000 Blackwell Server Edition, 102.0 GB VRAM, sm_120, PCI 0000:05:00
+[qtier] dev 0: 94.4 GB free, allowance 93.4 GB
+[place] auto: dev 0 holds 0.0 MB of trunk (lmhead yes, 0 dnproj layers), 93.43 GB left for experts
+[qtier] dev 0: budget 93.43 GB for experts (~65310391 experts) after trunk
+[qtier] dev 0: the int4 experts' arena, 16 slots of 0.00 MB (0.00 GB)
+[qtier] CUDA VRAM expert tier active: 1 device(s), 0.00 MB/expert, copied as they pass
+[CUDA] mode: routed experts (qwen36 VRAM tier)
+[qtier] qwen38: the int4-g64 sidecar's experts on the CUDA tier (RAM LRU 8/layer stays; experts go to VRAM as they get hot)
+[qtier] qwen38 trunk: 57 of 57 offered matrices resident (int8, a GGUF's blocks as they are; 0.00 GiB; 0.00 GiB of BF16 released) in 0.0s; the rest answers from the CPU
+[qwen38] trunk: 57 matrices int8 on the CPU (0.00 GiB, 0.00 GiB of BF16 released) in 0.0s; Q38_TRUNK_CPU_INT8=0 keeps BF16
+[qwen38] routed experts: int4-g64 from experts-int4g64/, 576 bytes (0.00 MiB) per expert (the snapshot's native FP8: 768 bytes); cache 8/layer x 4 layers = 0.00 GiB full; 79.2 GB available now holds 4/layer
+[qtier] qwen38: warm start, 16 of the int4-g64 sidecar's experts in VRAM, the history's most used first (no history: expert by expert across the layers) -- 0.1 s
+resident weights loaded in 0.0s | RSS after load: 0.48 GB
+TTFT: 0.00 s (time to first token)
+[qwen38 spec gate] run: T(1) 1.2 ms, rows, rho 0.50, acceptance by position 0.50 0.50 0.50 0.50 0.50
+[qwen38 lookup] run: 1.00 tokens/forward (7 forwards per 7 tokens) | acceptance 0.0% (0/0 drafts in 0 verifies) | gate on, 0 declined, 0 probes
+
+PEAK RSS: 0.48 GB
+[qtier] resident 16/16 experts | uploads 16 | miss(CPU) 0 | q_skips 0
+[qtier]   dev 0: hits 56 | 57 tensors, 0.00 GB VRAM used (0.00 GB trunk + experts, budget 93.43 GB)
+[qtier] VRAM hit rate: 100.0 % | swaps 0 (0 in place)
+[qtier] group_stats: 28 calls, 56 experts | h2d 0 ms, kernel 0 ms, d2h 0 ms
+Expert cache hit rate: 0.0% (hit=0 miss=16)
+Speed: 863.32 tok/s (0.0s for 8 tokens)
+
+Reference: [fixture IDs omitted]
+C engine : [fixture IDs omitted]
+[fixture text omitted]
+Matching tokens: 8/8
+Numeric oracle: cosine=0.99998930 max_abs=0.00057511 (limit 0.01) PASS
+OK ./qwen38 KV_SLOTS=4: 8 requests as they are alone, 17 decode steps, 34 rows

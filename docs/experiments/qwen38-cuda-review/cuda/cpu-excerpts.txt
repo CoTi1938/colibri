@@ -1,0 +1,35 @@
+official14.log   SHA-256 d30ff0a73910360efb2bf96d8389457e67e5e527a9432e1af450a8302837459f
+
+   963  test_qwen38_tokenizer: bounded BPE, transactional load, NFC/NUL/decode: ok
+  1214  test_rope_invfreq: 15326112 rotated floats bit-identical to reference
+  1259    ok  dequant_row all 65536 codes (F16 + BF16)
+  1260    ok  72 matmul cases (F32/F16/BF16 x S={1,2,3,4,16,33} x I={17,64,255,2048})
+  1261    ok  96 matmul cases covering all 16 tail lengths
+  2309  glm53 live-prefix policy: 12 checks passed
+  4930  Qwen3.8 CUDA policy: PASS (host only)
+  4931  Qwen3.8 PLE entropy coding OK
+  4932  Qwen3.8 lossless PLE packing OK
+
+official-check.log   SHA-256 8b453b9551613c94e0e87a03fb5216f7f0e31ff731f39917745b8c50ff001b71
+
+   963  test_qwen38_tokenizer: bounded BPE, transactional load, NFC/NUL/decode: ok
+  1214  test_rope_invfreq: 15326112 rotated floats bit-identical to reference
+  1259    ok  dequant_row all 65536 codes (F16 + BF16)
+  1260    ok  72 matmul cases (F32/F16/BF16 x S={1,2,3,4,16,33} x I={17,64,255,2048})
+  1261    ok  96 matmul cases covering all 16 tail lengths
+  2309  glm53 live-prefix policy: 12 checks passed
+  4930  Qwen3.8 CUDA policy: PASS (host only)
+  4931  Qwen3.8 PLE entropy coding OK
+  4932  Qwen3.8 lossless PLE packing OK
+
+out-cpu-asan-prepared.log   SHA-256 e9c569a2cb13ce8912cea0744a6b8093dda4ed03ae9acce6a77901d7de563ace
+
+  2072  test_qwen38_tokenizer: bounded BPE, transactional load, NFC/NUL/decode: ok
+  2323  test_rope_invfreq: 15326112 rotated floats bit-identical to reference
+  2368    ok  dequant_row all 65536 codes (F16 + BF16)
+  2369    ok  72 matmul cases (F32/F16/BF16 x S={1,2,3,4,16,33} x I={17,64,255,2048})
+  2370    ok  96 matmul cases covering all 16 tail lengths
+  3418  glm53 live-prefix policy: 12 checks passed
+  6039  Qwen3.8 CUDA policy: PASS (host only)
+  6040  Qwen3.8 PLE entropy coding OK
+  6041  Qwen3.8 lossless PLE packing OK
