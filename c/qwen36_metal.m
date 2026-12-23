@@ -115,6 +115,9 @@ static int g_gq_tried[GQ_PIPE_COUNT][4];
 static id<MTLCommandBuffer> g_batch;           /* open, not committed yet */
 static id<MTLComputeCommandEncoder> g_encoder;
 static id<MTLBlitCommandEncoder> g_blit;
+enum { Q36_UPLOAD_BYTES = 64 * 1024 };
+static id<MTLBuffer> g_upload;
+static size_t g_upload_used;
 static id<MTLCommandBuffer> g_last;            /* last committed batch */
 static id<MTLCommandBuffer> g_marks[4];        /* q36_gpu_mark's tickets */
 static unsigned g_mark_next;
@@ -293,6 +296,8 @@ void q36_gpu_cleanup(void) {
         q36_chain_cleanup();
         g_dn_chunk_scratch = nil;
         g_gq_table = nil;
+        g_upload = nil;
+        g_upload_used = 0;
         g_queue = nil;
         g_device = nil;
     }
@@ -594,7 +599,8 @@ int q36_chain_run(const char *kernel, q36_tensor *const *bufs, int nbufs, const 
 
 /* dst[doff, doff + bytes) = src[soff, ...), in the batch's order (a blit between two compute passes) */
 int q36_chain_copy(q36_tensor *dst, size_t doff, q36_tensor *src, size_t soff, size_t bytes) {
-    if (!dst || !src || doff + bytes > dst->bytes || soff + bytes > src->bytes) return 0;
+    if (!dst || !src || doff > dst->bytes || bytes > dst->bytes - doff ||
+        soff > src->bytes || bytes > src->bytes - soff) return 0;
     if (!bytes) return 1;
     @autoreleasepool {
         id<MTLBlitCommandEncoder> b = q36_blit();
@@ -606,12 +612,44 @@ int q36_chain_copy(q36_tensor *dst, size_t doff, q36_tensor *src, size_t soff, s
 }
 
 int q36_chain_fill(q36_tensor *dst, size_t off, size_t bytes, uint8_t value) {
-    if (!dst || off + bytes > dst->bytes) return 0;
+    if (!dst || off > dst->bytes || bytes > dst->bytes - off) return 0;
     if (!bytes) return 1;
     @autoreleasepool {
         id<MTLBlitCommandEncoder> b = q36_blit();
         if (!b) return 0;
         [b fillBuffer:dst->buffer range:NSMakeRange(dst->offset + off, bytes) value:value];
+    }
+    return 1;
+}
+
+/* Small host writes share one buffer until it fills or the batch commits.
+ * A command buffer retains any earlier pages that it still reads. Keep only
+ * the last page for reuse once the entire queue has completed. */
+int q36_chain_write(q36_tensor *dst, size_t offset, const void *src, size_t bytes) {
+    if (!dst || offset > dst->bytes || bytes > dst->bytes - offset) return 0;
+    if (!bytes) return 1;
+    if (!src) return q36_chain_fill(dst, offset, bytes, 0);
+    @autoreleasepool {
+        id<MTLBuffer> buffer = nil;
+        size_t start = 0;
+        if (bytes <= Q36_UPLOAD_BYTES) {
+            if (!g_upload || bytes > Q36_UPLOAD_BYTES - g_upload_used) {
+                g_upload = [g_device newBufferWithLength:Q36_UPLOAD_BYTES options:MTLResourceStorageModeShared];
+                g_upload_used = 0;
+            }
+            if (g_upload) {
+                buffer = g_upload;
+                start = g_upload_used;
+                memcpy((char *)buffer.contents + start, src, bytes);
+                g_upload_used += (bytes + 15) & ~(size_t)15;
+            }
+        }
+        if (!buffer) buffer = [g_device newBufferWithBytes:src length:bytes options:MTLResourceStorageModeShared];
+        if (!buffer) return 0;
+        id<MTLBlitCommandEncoder> b = q36_blit();
+        if (!b) return 0;
+        [b copyFromBuffer:buffer sourceOffset:start toBuffer:dst->buffer
+        destinationOffset:dst->offset + offset size:bytes];
     }
     return 1;
 }
@@ -634,6 +672,7 @@ int q36_gpu_flush(void) {
             if (cb.status == MTLCommandBufferStatusError) atomic_store(&g_failed, 1);
         }];
         [g_batch commit];
+        if (g_upload_used) g_upload_used = Q36_UPLOAD_BYTES;  /* sealed until sync */
         g_last = g_batch;
         g_batch = nil;
     }
@@ -684,6 +723,7 @@ int q36_gpu_sync(void) {
             g_timed[i] = nil;
         }
         g_ntimed = 0;
+        g_upload_used = 0;
         if (g_timed_dropped) {
             fprintf(stderr, "[qwen36-metal] COLI_TIMERS: %llu batches not timed (more than %d before a sync)\n",
                     (unsigned long long)g_timed_dropped, Q36_TIMED_CAPACITY);

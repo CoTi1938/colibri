@@ -26,6 +26,36 @@ static void mc_transfers(void) {
     vkc_free(A); vkc_free(B); free(a); free(b);
 }
 
+/* Reuse the same CPU source before submission. Cross a 64 KiB boundary,
+ * submit without waiting, and verify every earlier piece after the last wait. */
+static void mc_uploads(void) {
+    enum { PARTS = 72, WIDTH = 257, BIG = 16385 };
+    uint32_t src[WIDTH], *big = malloc(BIG * sizeof(*big));
+    VkcBuf *b = vkc_buf((PARTS * WIDTH + BIG + 1) * 4, VKC_DEV);
+    int ok = b && big && vkc_begin();
+    for (unsigned i = 0; i < PARTS && ok; ++i) {
+        for (unsigned j = 0; j < WIDTH; ++j) src[j] = 1000 * (i + 1) + j;
+        ok = vkc_write(b, i * WIDTH, src, sizeof src);
+        if (i == 64) ok = ok && vkc_submit(0) && vkc_begin();
+    }
+    if (ok) {
+        for (unsigned j = 0; j < BIG; ++j) big[j] = 9 + j;
+        ok = vkc_write(b, PARTS * WIDTH, big, BIG * sizeof(*big)) &&
+             vkc_write(b, PARTS * WIDTH + BIG, NULL, 4);
+        memset(big, 0, BIG * sizeof(*big));
+    }
+    ok = vkc_submit(1) && ok;
+    uint32_t *p = ok ? vkc_ptr(b) : NULL;
+    for (unsigned i = 0; ok && i < PARTS; ++i)
+        for (unsigned j = 0; ok && j < WIDTH; ++j) ok = p[i * WIDTH + j] == 1000 * (i + 1) + j;
+    for (unsigned j = 0; ok && j < BIG; ++j) ok = p[PARTS * WIDTH + j] == 9 + j;
+    CHECK(ok && !p[PARTS * WIDTH + BIG], "Metal writes preserve data across page and frame boundaries");
+    CHECK(!vkc_write(b, SIZE_MAX, src, 4) && !vkc_write(b, 1, src, SIZE_MAX) &&
+          !vkc_copy(b, SIZE_MAX, b, 0, 1) && !vkc_zero(b, 1, SIZE_MAX), "overflowing transfer ranges");
+    vkc_free(b);
+    free(big);
+}
+
 /* Non-unit strides in both directions. Duplicate destinations stay in
  * order on the original copy path, including a write followed by a read. */
 static void mc_region_order(void) {
@@ -166,6 +196,7 @@ int main(void) {
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
     mc_transfers();
+    mc_uploads();
     mc_region_order();
     test_copy_regions(3, 4, 32, 64, 0, 1, 0); test_copy_regions(100, 4, 32, 256, 7, 1, 0);
     test_copy_regions(3, 4, 32, 64, 0, 0, 0);

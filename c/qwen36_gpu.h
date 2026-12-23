@@ -68,6 +68,8 @@ int q36_chain_run(const char *kernel, q36_tensor *const *bufs, int nbufs, const 
                   uint32_t gx, uint32_t gy, uint32_t gz, uint32_t tx, uint32_t ty, uint32_t tz);
 int q36_chain_copy(q36_tensor *dst, size_t doff, q36_tensor *src, size_t soff, size_t bytes);
 int q36_chain_fill(q36_tensor *dst, size_t off, size_t bytes, uint8_t value);
+/* Snapshot the source bytes now. Apply them at this point in the GPU batch. */
+int q36_chain_write(q36_tensor *dst, size_t offset, const void *src, size_t bytes);
 int q36_gpu_sync(void);
 /* q36_gpu_flush, and q36_gpu_wait_mark(mark) then waits until the GPU has done
  * what was encoded before the mark, while it runs what is encoded after: the

@@ -25,6 +25,8 @@ if [[ $suite == all || $suite == bench ]]; then
         --experts --csv "$out/experts.csv" 2>&1 | tee "$out/experts.log"
     python3 tools/bench_metal_runtime.py --base "$baseline" \
         --decode --csv "$out/decode.csv" 2>&1 | tee "$out/decode.log"
+    python3 tools/bench_metal_runtime.py --base "$baseline" \
+        --transfers --csv "$out/transfers.csv" 2>&1 | tee "$out/transfers.log"
     python3 tools/bench_metal_runtime.py --crossover --rounds 24 \
         --csv "$out/crossover.csv" 2>&1 | tee "$out/crossover.log"
 fi

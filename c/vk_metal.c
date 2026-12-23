@@ -391,19 +391,15 @@ int vkc_copy_regions(VkcBuf *dst, VkcBuf *src, const VkcRegion *r, int n) {
     for (int i = 0; i < n; i++) if (!vkc_copy(dst, r[i].dst, src, r[i].src, r[i].n)) return 0;
     return 1;
 }
-/* in the frame's order: the bytes go up in a buffer of their own and are copied there by the batch */
+/* Ordered writes snapshot the caller's bytes even when no batch has been sent yet. */
 int vkc_write(VkcBuf *dst, size_t off, const void *src, size_t bytes) {
-    if (!vkc_ready() || !dst || off * 4 + bytes > dst->bytes) return 0;
-    if (!bytes) return 1;
-    q36_tensor *up = q36_tensor_upload(src, bytes);
-    if (!up) return 0;
-    int ok = q36_chain_copy(dst->t, off * 4, up, 0, bytes);
-    q36_tensor_free(up);
+    if (!vkc_ready() || !dst || off > dst->bytes / 4 || bytes > dst->bytes - off * 4) return 0;
+    if (!q36_chain_write(dst->t, off * 4, src, bytes)) return 0;
     g_st.bytes_up += bytes;
-    return ok;
+    return 1;
 }
 int vkc_read(VkcBuf *src, size_t off, void *dst, size_t bytes) {
-    if (!vkc_ready() || !src || off * 4 + bytes > src->bytes) return 0;
+    if (!vkc_ready() || !src || off > src->bytes / 4 || bytes > src->bytes - off * 4) return 0;
     if (!bytes) return 1;
     if (!vkc_finish()) return 0;
     memcpy(dst, (const char *)q36_tensor_data(src->t) + off * 4, bytes);
