@@ -24,18 +24,40 @@ and `make -C c tests/test_qwen36_kernels METAL=1` checks the GGUF block kernels.
 The builds need OpenMP (`brew install libomp`). Without it the Makefile says so
 and the CPU side runs on one thread.
 
-### Comparing normalization kernels
+### Comparing Metal revisions
 
-The chain normalizes segments of up to 128 values in a single SIMD group.
-Segments of 129 to 256 values take that path when there are at least eight
-segments. The kernel keeps the same summation tree as the 256-thread version
-and reuses its inputs for the output, including in-place normalization.
+Run the following from the repository root on Apple Silicon with both
+revisions available locally. Each comparison builds the baseline from Git
+and the candidate from the working tree. A mismatch in the output snapshots
+fails the comparison. The drivers use synthetic inputs and need no weights.
 
-From the repository root, `python3 c/tools/bench_metal_runtime.py --base
-59cf8b5a --norm --rounds 16` compares the output bytes with the earlier
-runtime. It then alternates the original and selected kernels on the same
-buffers in one process. Timings are per dispatch, averaged over repeated
-operations within a command buffer.
+```sh
+python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --norm --rounds 16 --csv norm.csv
+python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --attention --csv attention.csv
+python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --rows --csv rows.csv
+python3 c/tools/bench_metal_runtime.py --base 59cf8b5a --gguf --csv gguf.csv
+```
+
+Add `--serial` with an even number of rounds to keep one driver resident at
+a time. The blocks run in ABBA order. Normalization always checks the
+baseline first, then alternates the original and selected kernels on the
+same buffers in one process. `bash c/tools/check_metal_runtime.sh bench`
+runs the full set of microbenchmarks. These report time per operation.
+Measure the first token and subsequent tokens with a model separately.
+
+- **Normalization** keeps the original addition tree. Segments of up to
+  128 values use a single SIMD group. Widths 129 through 256 take this
+  path with eight or more segments. The wider kernels retain scaled inputs
+  in registers up to width 7168 and support in-place output.
+- **Attention** checks standard and relative attention across 16-bit and
+  32-bit KV caches. Each SIMD group reads the same tile of scores to
+  reduce the maximum and sum in the original order.
+- **Native matrices** reuse inputs across four output channels for FP32,
+  BF16 and FP16 when both dimensions are at least 128 and the output
+  width is divisible by four. The last row tile skips incomplete stores.
+- **GGUF matrices** select a typed kernel by block format, input width
+  and row count. The byte checks include partial output groups, unaligned
+  row counts and the exact arithmetic path.
 
 ## What runs where
 
