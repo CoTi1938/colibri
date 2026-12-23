@@ -19,7 +19,14 @@
 #define COLI_CUDA_CHAIN_NO_WRAPPERS
 #include "cuda_chain.h"
 #include "cuda_route.cuh"   /* cc_route_256w_k's picks (cr_route_256w), backend_cuda.cu's router_route_k's too */
+#include "q38_cuda_policy.h"
+#if defined(__linux__) && !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+#include "q38_pool.h"
+#define CC_REGISTER_POOL 1
+#endif
 #include <cstdio>
+
+extern "C" void coli_cuda_q38_schedule(int flash);
 #include <cstdlib>
 #include <cstring>
 #include <atomic>
@@ -59,8 +66,29 @@ extern "C" int coli_cuda_tensor_gemm_hcmix_async(ColiCudaTensor *t, float *mixed
 extern "C" int coli_cuda_moe_cols_async(int device, const CcExpert *tab, const float *x, const int *ids, const float *w,
                                         float *hid, float *y, const CcMoe *p, int cols, void *stream);
 extern "C" int coli_cuda_moe_stage(int device, void *stage, size_t slot_bytes, int slots);
+extern "C" int coli_cuda_moe_stage_prompt(int device, void *stage, size_t slot_bytes, int slots, int copy_ctas);
+extern "C" int coli_cuda_moe_stage_retain(int device, void *stage, size_t total_bytes, size_t tail_bytes, CcStageLayer *layer_log, int layer_cap,
+                                          CcStageEnd *end_log, uint64_t epoch, uint32_t binding);
+extern "C" int coli_cuda_moe_stage_reset(int device);
+extern "C" int coli_cuda_moe_stage_vbank(int device, CcVerifyTag *vtags, uint32_t *voff, const uint64_t *vbase, int vlayer_cap, int nbanks, int par);
+extern "C" void coli_cuda_moe_stage_sync(int device);
+extern "C" void *coli_cuda_pf_scratch(int device, void *stream, size_t bytes);
+extern "C" int coli_cuda_pf_release(int device, void *stream);
 extern "C" int coli_cuda_moe_async(int device, const CcExpert *tab, const float *x, const int *ids, const float *w,
                                    float *hid, float *y, const float *hy, const CcMoe *p, void *stream);
+extern "C" int coli_cuda_tensor_gemm_epi_async(ColiCudaTensor *t, float *y_dev, const float *x_dev, int S, int epi, float fc, void *stream);
+extern "C" int coli_cuda_tensor_gemm_hc_down_inj_async(ColiCudaTensor *t_down, ColiCudaTensor *t_inj, float *y_down, float *y_inj, const float *x_dev, int S, float fc, void *stream);
+extern "C" int coli_cuda_tensor_gemm_pair_async(ColiCudaTensor *t0, ColiCudaTensor *t1, float *y0_dev, float *y1_dev, const float *x_dev, int S, void *stream);
+extern "C" int coli_cuda_moe_stage_step_meta(int device, const CcS1Step *step_dev);
+extern "C" void coli_cuda_moe_stage_abort_capture(int device, void *stream);
+extern "C" int coli_cuda_moe_stage_wait_stream(int device, void *stream);
+extern "C" void coli_cuda_bd_x_forget(int device, void *stream);
+extern "C" void *coli_cuda_hcm_xh_prepare(int device, void *stream, const float *y_dev, int S, int I);
+extern "C" int coli_cuda_s1_prewarm(int device, void *stream, size_t pf_bytes, size_t xq_bytes);
+extern "C" uint64_t coli_cuda_s1_scratch_hash(int device, void *stream);
+extern "C" int coli_cuda_dense_cache(int device, void *stream, void *data, size_t bytes);
+extern "C" int coli_cuda_down_q5(int device, CcDownFn fn, int threads, int row_us, int gate_us);
+extern "C" int coli_cuda_down_rows(int device, CcDownFn fn, int threads, int row_us, int gate_us);
 
 extern "C" int coli_cuda_qwen36_gemm_async(ColiCudaTensor *t, float *y_dev, const float *x_dev, int S, void *stream);
 extern "C" int coli_cuda_swiglu_formats_supported(const ColiCudaTensor *g, const ColiCudaTensor *u);
@@ -77,11 +105,17 @@ extern "C" void coli_cuda_set_qwen36_mask(int device, unsigned mask);
 extern "C" void coli_cuda_set_l2_fetch(int device, int enabled);
 extern "C" int coli_cuda_qwen36_gemm_seq_async(ColiCudaTensor *, float *, const float *, int, void *, uint64_t);
 
-struct CcBuf { int kind, dev; size_t bytes; float *d; void *h; unsigned long long down_seq; int view; };   /* view: memory the caller owns */
+/* A slice's parent owns synchronization. A borrowed arena is returned to the
+ * tier as soon as its view is dropped, so finish the frame before returning it. */
+enum { CC_SLICE_VIEW = 1, CC_ARENA_VIEW = 2 };
+struct CcBuf { int kind, dev, view, registered; size_t bytes; float *d; void *h; unsigned long long down_seq; };
 
 namespace {
 #define CC_UP_MARKS 1024   /* host_up's marks in flight (three a promoted expert) */
 struct CcCtx {
+#ifdef CC_REGISTER_POOL
+    Q38PoolPlan pool_plan;
+#endif
     unsigned kernel_mask;
     int device, up, lost, in_frame, device_profile, qx_warmed;
     int capturing, cap_broke;   /* graph_begin..graph_end: the stream records; an error then breaks the capture */
@@ -99,9 +133,11 @@ struct CcCtx {
     cudaStream_t side_st, side_main; cudaEvent_t side_f, side_j; int side_made, side_on, side_pend;
     cudaEvent_t ev; int ev_ok, ev_pending;
     cudaEvent_t mark_ev[2]; int mark_made;   /* cc_mark's two marks on the frames' stream */
-    /* staging (cc_fetch): the copy stream, and for each of its two banks the copies' event and the
-     * buffer's last reader's */
-    cudaStream_t cs; cudaEvent_t ev_fetched[2], ev_free[2]; int cs_ok;
+    cudaEvent_t host_frame; bool host_armed;
+    /* staging (cc_fetch / cc_fetch_stage): the copy stream, and for each of its four banks (GU/D x 2)
+     * the copies' event and the buffer's last reader's; win_ev: U=4 async host-window completion events */
+    cudaStream_t cs; cudaEvent_t ev_fetched[4], ev_free[4]; int cs_ok;
+    cudaEvent_t win_ev[4]; int win_ok;
     cudaEvent_t ev_down, ev_down_done;
     cudaStream_t ds; int ds_ok;   /* copy_down's stream: a readback beside the next kernels, not behind the staging's copies */
     unsigned long long down_seq, down_joined;
@@ -115,6 +151,10 @@ struct CcCtx {
     /* the scratch a resize retired: freed once a later frame has been waited for (a stream
      * sync here could wait on a cc_wait_host kernel whose host side comes after this frame) */
     float *adec_old[4]; int adec_n_old;
+    void *pick_buf; size_t pick_bytes;   /* multi-CTA cc_pick scratch */
+    cudaStream_t st_sh, main_stream;
+    cudaEvent_t ev_sh_fork, ev_sh_done;
+    int sh_ok, sh_active, sh_pending;
 };
 static inline bool cc_uses_feature(const CcCtx *c, unsigned feature) {
     return c->device_profile && (c->kernel_mask & feature);
@@ -145,6 +185,13 @@ static thread_local unsigned long long t_cc_seq = 0;   /* this thread's last cou
 /* the input of the chain's last matmul on this thread (cc_matmul: its quantization and f16 copy stay for the next) */
 struct CcMmLast { const float *x; int S, I; unsigned long long seq; cudaStream_t st; };
 static thread_local CcMmLast g_mm_last = {nullptr, 0, 0, 0, nullptr};
+static inline void cc_matmul_forget_last(void) { g_mm_last.x = nullptr; }
+static thread_local bool cc_flash;
+static void cc_flash_schedule(int flash) {
+    if (cc_flash != (flash != 0)) cc_matmul_forget_last();
+    cc_flash = flash != 0;
+    coli_cuda_q38_schedule(flash);
+}
 CcCtx *cur(void) { t_cc_seq = ++g_cc_seq; return g_cur >= 0 ? &g_cc[g_cur] : nullptr; }
 CcCtx *ctx_of(int device) { t_cc_seq = ++g_cc_seq; for (int i = 0; i < g_ncc; i++) if (g_cc[i].device == device) return &g_cc[i]; return nullptr; }
 /* every call: the context's device current (the backend's other calls switch it) */
@@ -6199,10 +6246,11 @@ static void cc_shutdown(void) {
                 cudaEventDestroy(c->side_f); cudaEventDestroy(c->side_j); cudaStreamDestroy(c->side_st);
                 c->side_made = c->side_on = c->side_pend = 0;
             }
+            if (c->host_frame) cudaEventDestroy(c->host_frame);
             cudaStreamDestroy(c->stream);
             if (c->cs_ok) {
                 if (!c->lost) cudaStreamSynchronize(c->cs);
-                for (int s = 0; s < 2; s++) { cudaEventDestroy(c->ev_fetched[s]); cudaEventDestroy(c->ev_free[s]); }
+                for (int s = 0; s < 4; s++) { cudaEventDestroy(c->ev_fetched[s]); cudaEventDestroy(c->ev_free[s]); }
                 if (c->ev_down) {
                     cudaEventDestroy(c->ev_down);
                     cudaEventDestroy(c->ev_down_done);
@@ -6214,6 +6262,7 @@ static void cc_shutdown(void) {
                 cudaStreamDestroy(c->ds);
                 if (!c->cs_ok && c->ev_down) { cudaEventDestroy(c->ev_down); cudaEventDestroy(c->ev_down_done); }
             }
+            if (c->win_ok) { for (int s = 0; s < 4; s++) cudaEventDestroy(c->win_ev[s]); c->win_ok = 0; }
             if (c->up_made) { for (int i = 0; i < CC_UP_MARKS; i++) cudaEventDestroy(c->up_ev[i]); cudaEventDestroy(c->up_after); }
             c->up_made = 0; c->up_seq = 0;
             if (c->adec) cudaFree(c->adec);
@@ -6234,6 +6283,7 @@ static void cc_shutdown(void) {
         c->up = 0; c->ev_ok = 0; c->cs_ok = 0; c->ds_ok = 0;
     }
     g_ncc = 0; g_cur = -1;
+    cc_flash_schedule(0);
 }
 static int cc_device(int d) {
     int was = g_cur >= 0 ? g_cc[g_cur].device : -1;
@@ -6246,11 +6296,37 @@ static int cc_device_now(void) { return g_cur >= 0 ? g_cc[g_cur].device : -1; }
 /* ---- buffers ---------------------------------------------------------------------- */
 static CcBuf *cc_buf(size_t bytes, int kind) {
     CcCtx *c = live();
-    if (!c || kind < 0 || kind > 2) return nullptr;
+    if (!c || kind < 0 || kind > CC_KV_PLANE) return nullptr;
     if (!bytes) bytes = 4;
     CcBuf *b = (CcBuf *)std::calloc(1, sizeof *b);
     if (!b) return nullptr;
     b->kind = kind; b->dev = c->device; b->bytes = bytes;
+    if (kind == CC_POOL || kind == CC_KV_PLANE) {
+#ifdef CC_REGISTER_POOL
+        char pci[32] = {};
+        if (cudaDeviceGetPCIBusId(pci, sizeof pci, c->device) != cudaSuccess) {
+            (void)cudaGetLastError();
+            pci[0] = 0;
+        }
+        void *dp = nullptr;
+        const double started = cc_now_ms();
+        b->h = kind == CC_KV_PLANE ? q38_pool_plane(bytes, pci) : q38_pool_pages(bytes, pci, &c->pool_plan);
+        if (b->h && cudaHostRegister(b->h, bytes, cudaHostRegisterMapped) == cudaSuccess) {
+            if (cudaHostGetDevicePointer(&dp, b->h, 0) == cudaSuccess && dp) {
+                b->registered = 1;
+                b->kind = CC_DOWN;
+                b->d = (float *)dp;
+                if (kind == CC_POOL) q38_pool_sample(&c->pool_plan, bytes, cc_now_ms() - started);
+                return b;
+            }
+            (void)cudaHostUnregister(b->h);
+        }
+        if (b->h) (void)munmap(b->h, bytes);
+        (void)cudaGetLastError();
+#endif
+        std::free(b);
+        return nullptr;
+    }
     if (kind == CC_DEV) {
         /* zeroed on the chain's stream: a cudaMemset runs on the legacy default stream, which
          * a non-blocking stream does not wait for, and landed after a first write now and then */
@@ -6283,8 +6359,27 @@ static CcBuf *cc_buf(size_t bytes, int kind) {
     }
     return b;
 }
+static CcBuf *cc_slice(CcBuf *parent, size_t off_bytes, size_t bytes) {
+    if (!parent || parent->kind != CC_DEV || !parent->d || (off_bytes & 255u) != 0) return nullptr;
+    if (!bytes) bytes = 4;
+    if (off_bytes > parent->bytes || bytes > parent->bytes - off_bytes) return nullptr;
+    CcBuf *b = (CcBuf *)std::calloc(1, sizeof *b);
+    if (!b) return nullptr;
+    b->kind = CC_DEV; b->dev = parent->dev; b->view = CC_SLICE_VIEW; b->bytes = bytes;
+    b->d = (float *)((char *)parent->d + off_bytes);
+    return b;
+}
+static CcBuf *cc_wrap_dev(int dev, void *d, size_t bytes) {
+    if (!d || !bytes || ((uintptr_t)d & 255u) != 0) return nullptr;
+    CcBuf *b = (CcBuf *)std::calloc(1, sizeof *b);
+    if (!b) return nullptr;
+    b->kind = CC_DEV; b->dev = dev; b->view = CC_SLICE_VIEW; b->bytes = bytes;
+    b->d = (float *)d;
+    return b;
+}
 static void cc_free(CcBuf *b) {
     if (!b) return;
+    if (b->view == CC_SLICE_VIEW) { std::free(b); return; }
     CcCtx *c = ctx_of(b->dev);
     if (c && c->up && cudaSetDevice(c->device) == cudaSuccess) {
         if (c->device_profile) {
@@ -6300,6 +6395,11 @@ static void cc_free(CcBuf *b) {
         if (!c->lost && c->cs_ok) cudaStreamSynchronize(c->cs);   /* and the copies that may write it */
         if (b->view) {}   /* the caller's memory: nothing to free */
         else if (b->kind == CC_DEV) { cudaFree(b->d); g_st.dev_bytes -= b->bytes; }
+#ifdef CC_REGISTER_POOL
+        else if (b->registered) {
+            if (cudaHostUnregister(b->h) == cudaSuccess) (void)munmap(b->h, b->bytes);
+        }
+#endif
         else cudaFreeHost(b->h);
     }
     (void)cudaGetLastError();
@@ -6312,7 +6412,7 @@ static CcBuf *cc_buf_view(void *dev, size_t bytes) {
     if (!c || !dev || !bytes || ((uintptr_t)dev & 255)) return nullptr;
     CcBuf *b = (CcBuf *)std::calloc(1, sizeof *b);
     if (!b) return nullptr;
-    b->kind = CC_DEV; b->dev = c->device; b->bytes = bytes; b->d = (float *)dev; b->view = 1;
+    b->kind = CC_DEV; b->dev = c->device; b->bytes = bytes; b->d = (float *)dev; b->view = CC_ARENA_VIEW;
     if (cudaMemsetAsync(b->d, 0, bytes, c->stream) != cudaSuccess) { (void)cudaGetLastError(); std::free(b); return nullptr; }
     return b;
 }
@@ -6337,16 +6437,54 @@ static int cc_begin(void) {
     return 1;
 }
 static int cc_side_join(void);
+static int cc_ensure_sh_stream(CcCtx *c) {
+    if (!c || !c->up) return 0;
+    if (c->sh_ok) return 1;
+    if (c->capturing) return 0;
+    if (cudaSetDevice(c->device) != cudaSuccess) { (void)cudaGetLastError(); return 0; }
+    if (cudaStreamCreateWithFlags(&c->st_sh, cudaStreamNonBlocking) != cudaSuccess) { (void)cudaGetLastError(); return 0; }
+    if (cudaEventCreateWithFlags(&c->ev_sh_fork, cudaEventDisableTiming) != cudaSuccess ||
+        cudaEventCreateWithFlags(&c->ev_sh_done, cudaEventDisableTiming) != cudaSuccess) {
+        if (c->ev_sh_fork) cudaEventDestroy(c->ev_sh_fork);
+        if (c->ev_sh_done) cudaEventDestroy(c->ev_sh_done);
+        cudaStreamDestroy(c->st_sh);
+        c->st_sh = nullptr; c->ev_sh_fork = c->ev_sh_done = nullptr;
+        (void)cudaGetLastError();
+        return 0;
+    }
+    c->sh_ok = 1; c->sh_active = 0; c->sh_pending = 0;
+    return 1;
+}
+static void cc_sh_unwind(CcCtx *c) {
+    if (!c || !c->sh_ok) return;
+    if (c->sh_active) {
+        if (c->pend_norm) (void)cc_flush_norm(c);
+        (void)cudaEventRecord(c->ev_sh_done, c->st_sh);
+        c->stream = c->main_stream;
+        c->sh_active = 0;
+        c->sh_pending = 1;
+    }
+    if (c->sh_pending) {
+        (void)cudaStreamWaitEvent(c->stream, c->ev_sh_done, 0);
+        c->sh_pending = 0;
+    }
+}
 static int cc_submit(int wait) {
     CcCtx *c = live();
     if (!c) return 0;
+    cc_sh_unwind(c);
     if (!cc_side_join()) return 0;   /* a frame ends with its side branch in */
     c->in_frame = 0;
-    if (!cc_ok(c, cudaEventRecord(c->ev, c->stream), "frame event")) return 0;
+    // A CPU down callback needs the host cores while the application
+    // waits for the prompt layer. Do not spin on one of those cores.
+    // Other submissions (in particular every decode) use the usual event.
+    cudaEvent_t fence = wait && c->host_armed && c->host_frame ? c->host_frame : c->ev;
+    c->host_armed = false;
+    if (!cc_ok(c, cudaEventRecord(fence, c->stream), "frame event")) return 0;
     c->ev_pending = 1;
     if (!wait) return 1;
     double t0 = cc_now_ms();
-    int ok = cc_ok(c, cudaEventSynchronize(c->ev), "frame wait");
+    int ok = cc_ok(c, cudaEventSynchronize(fence), "frame wait");
     g_st.waits++; g_st.wait_ms += cc_now_ms() - t0;
     c->ev_pending = 0;
     if (ok) cc_adec_reap(c);
@@ -6411,9 +6549,13 @@ static int cc_finish(void) {
     CcCtx *c = live();
     if (!c) return 0;
     if (!cc_side_join()) return 0;
+    c->host_armed = false;
+    cc_sh_unwind(c);
     double t0 = cc_now_ms();
     int ok = cc_ok(c, cudaStreamSynchronize(c->stream), "finish");
+    if (ok && c->sh_ok) ok = cc_ok(c, cudaStreamSynchronize(c->st_sh), "finish sh");
     if (ok && c->cs_ok) ok = cc_ok(c, cudaStreamSynchronize(c->cs), "finish copies");
+    if (ok) coli_cuda_moe_stage_sync(c->device);
     g_st.waits++; g_st.wait_ms += cc_now_ms() - t0;
     c->ev_pending = 0;
     if (ok) cc_adec_reap(c);
@@ -6444,6 +6586,41 @@ __global__ static void cc_regions_k(float *__restrict__ d, const float *__restri
     const unsigned i = blockIdx.x;
     if (i >= r.n) return;
     for (unsigned j = threadIdx.x; j < r.len[i]; j += blockDim.x) d[r.d[i] + j] = s[r.s[i] + j];
+}
+/* Equal-sized, disjoint VRAM copies. Assign multiple blocks to each
+ * region and keep the offsets in the launch parameters. The grid and
+ * small scattered-copy paths below also handle mapped host memory. */
+struct CcBulk {
+    uint4 *dst[CC_REG_K];
+    const uint4 *src[CC_REG_K];
+};
+__global__ static void __launch_bounds__(256) cc_bulk_k(CcBulk b, unsigned vectors) {
+    COLI_PDL_WAIT();
+    const unsigned i = blockIdx.x * 1024 + threadIdx.x, row = blockIdx.y;
+    uint4 *d = b.dst[row];
+    const uint4 *s = b.src[row];
+    #pragma unroll
+    for (unsigned j = 0; j < 4; ++j) {
+        const unsigned k = i + j * 256;
+        if (k < vectors) d[k] = s[k];
+    }
+}
+static int cc_bulk_layout(const CcBuf *dst, const CcBuf *src, const CcRegion *r, int n) {
+    if (n < 2 || n > 2 * CC_REG_K || dst->kind != CC_DEV || src->kind != CC_DEV ||
+        !dst->d || !src->d || dst->dev != src->dev || r[0].n < 16384 || r[0].n > (1u << 28) ||
+        (r[0].n & 3) || (((uintptr_t)dst->d | (uintptr_t)src->d) & 15u)) return 0;
+    const uintptr_t d = (uintptr_t)dst->d, s = (uintptr_t)src->d;
+    if (d >= s ? d - s < src->bytes : s - d < dst->bytes) return 0;
+    const size_t width = r[0].n;
+    for (int i = 0; i < n; ++i) {
+        if (r[i].n != width || ((r[i].dst | r[i].src) & 3)) return 0;
+        for (int j = 0; j < i; ++j) {
+            const size_t a = r[i].dst, b = r[j].dst;
+            if ((a > b ? a - b : b - a) < width) return 0;
+        }
+    }
+    const char *opt = getenv("COLI_CUDA_COPY_BULK");
+    return !opt || *opt != '0';
 }
 static int cc_copy_k_on(void) {
     static int on = -1;
@@ -6588,6 +6765,59 @@ static int cc_grid_run(const CcRegion *r, int n) {
     }
     return Q * per;
 }
+/* Each lane swaps a disjoint vector in registers. There is no temporary
+ * buffer or intermediate host copy. Completion of the frame publishes
+ * both sides of the exchange to the owner of the placement table. */
+struct CcSwapBatch {
+    uint4 *device[CC_SWAP_MAX], *host[CC_SWAP_MAX];
+    unsigned vectors[CC_SWAP_MAX];
+};
+__global__ static void cc_exchange_k(CcSwapBatch b) {
+    COLI_PDL_WAIT();
+    const unsigned i = blockIdx.y;
+    uint4 *d = b.device[i], *h = b.host[i];
+    for (unsigned j = blockIdx.x * blockDim.x + threadIdx.x; j < b.vectors[i]; j += blockDim.x * gridDim.x) {
+        const uint4 a = d[j], x = h[j];
+        d[j] = x;
+        h[j] = a;
+    }
+}
+static bool cc_swap_intersects(const uint4 *a, unsigned an, const uint4 *b, unsigned bn) {
+    const uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < (size_t)an * sizeof(uint4) : x - y < (size_t)bn * sizeof(uint4);
+}
+static int cc_exchange_regions(CcBuf *arena, CcBuf *const *pool, const CcRegion *r, int n) {
+    CcCtx *c = live();
+    if (!c) return 0;
+    if (n <= 0 || n > CC_SWAP_MAX || !arena || !pool || !r || arena->kind != CC_DEV ||
+        arena->dev != c->device || !arena->d || c->capturing || c->device_profile) return -1;
+    CcSwapBatch batch = {};
+    size_t bytes = 0;
+    for (int i = 0; i < n; ++i) {
+        CcBuf *h = pool[i];
+        const size_t words = r[i].n, d0 = r[i].dst, h0 = r[i].src;
+        if (!h || h->kind == CC_DEV || h->dev != c->device || !h->h || !h->d ||
+            !words || (words & 3) || words > UINT32_MAX || d0 > arena->bytes / 4 ||
+            words > arena->bytes / 4 - d0 || h0 > h->bytes / 4 || words > h->bytes / 4 - h0 ||
+            (((uintptr_t)(arena->d + d0) | (uintptr_t)(h->d + h0)) & 15u)) return -1;
+        batch.device[i] = reinterpret_cast<uint4 *>(arena->d + d0);
+        batch.host[i] = reinterpret_cast<uint4 *>(h->d + h0);
+        batch.vectors[i] = (unsigned)(words / 4);
+        if (cc_swap_intersects(batch.device[i], batch.vectors[i], batch.host[i], batch.vectors[i])) return -1;
+        for (int j = 0; j < i; ++j) {
+            if (cc_swap_intersects(batch.device[i], batch.vectors[i], batch.device[j], batch.vectors[j]) ||
+                cc_swap_intersects(batch.host[i], batch.vectors[i], batch.host[j], batch.vectors[j]) ||
+                cc_swap_intersects(batch.host[i], batch.vectors[i], batch.device[j], batch.vectors[j]) ||
+                cc_swap_intersects(batch.device[i], batch.vectors[i], batch.host[j], batch.vectors[j])) return -1;
+        }
+        bytes += words * sizeof(float);
+    }
+    g_st.bytes_up += bytes;
+    g_st.bytes_down += bytes;
+    coli_launch(cc_exchange_k, dim3(64, (unsigned)n), 256, 0, c->stream, batch);
+    return launched(c, "exchange regions");
+}
+
 static int cc_copy_regions(CcBuf *dst, CcBuf *src, const CcRegion *r, int n) {
     CcCtx *c = live();
     if (!c || !dst || !src || (n > 0 && !r)) return 0;
@@ -6595,6 +6825,21 @@ static int cc_copy_regions(CcBuf *dst, CcBuf *src, const CcRegion *r, int n) {
         if ((r[i].dst + r[i].n) * 4 > dst->bytes || (r[i].src + r[i].n) * 4 > src->bytes) return 0;
     if (c->device_profile && n > 0) coli_cuda_qx_invalidate(c->device, dst->d, dst->bytes / sizeof(float));
     int small = !cc_uses_feature(c, Q36_ASYNC_COPIES) && n > 0 && cc_copy_k_on();
+    if (small && cc_bulk_layout(dst, src, r, n)) {
+        const unsigned vectors = (unsigned)(r[0].n / 4);
+        for (int i = 0; i < n; i += CC_REG_K) {
+            const int count = n - i < CC_REG_K ? n - i : CC_REG_K;
+            CcBulk batch = {};
+            for (int j = 0; j < count; ++j) {
+                batch.dst[j] = reinterpret_cast<uint4 *>(dst->d + r[i + j].dst);
+                batch.src[j] = reinterpret_cast<const uint4 *>(src->d + r[i + j].src);
+            }
+            coli_launch(cc_bulk_k, dim3((vectors + 1023) / 1024, count), 256, 0, c->stream, batch, vectors);
+            if (!launched(c, "copy regions (bulk)")) return 0;
+        }
+        g_st.ops++;
+        return 1;
+    }
     for (int i = 0; i < n && small; i++) small = r[i].n * 4 <= CC_COPY_K_MAX && r[i].dst + r[i].n < (1ull << 32) && r[i].src + r[i].n < (1ull << 32);
     if (small && !(n >= 2 && dst != src && cc_grid_run(r, n) == n)) {   /* scattered regions: a block each, by kernel */
         for (int i = 0; i < n; i += CC_REG_K) {
@@ -8392,6 +8637,42 @@ static int cc_router_route(ColiCudaTensor *t, CcBuf *x, CcBuf *l, CcBuf *ids, Cc
 extern "C" int coli_cuda_moe_xq_async(int device, const CcExpert *tab, const float *x, const void *gxq, const int *ids, const float *w,
                                       float *hid, float *y, const float *hy, const CcMoe *p, void *stream);
 static int cc_moe_x(CcBuf *tab, CcBuf *x, CcBuf *xq, CcBuf *ids, CcBuf *w, CcBuf *hid, CcBuf *y, CcBuf *hy, const CcMoe *p);
+/* A complete device table needs no dependent expert lookups here.
+ * Negative IDs still denote empty slots. Read only the live down rows
+ * and keep the same FP32 accumulation order as moe_sum_k. */
+__global__ static void cc_moe_sum_full_k(const int *__restrict__ ids, const float *__restrict__ w,
+                                        const float *__restrict__ down, float *__restrict__ y) {
+    COLI_PDL_WAIT();
+    constexpr int D = 2560, K = 10;
+    const int d = blockIdx.x * 128 + threadIdx.x, first = blockIdx.y * K;
+    float weight[K], value[K];
+    int e[K];
+#pragma unroll
+    for (int k = 0; k < K; ++k) {
+        e[k] = ids[first + k];
+        weight[k] = w[first + k];
+    }
+#pragma unroll
+    for (int k = 0; k < K; ++k)
+        value[k] = e[k] >= 0 ? down[(first + k) * D + d] : 0.f;
+    float result = 0.f;
+#pragma unroll
+    for (int k = 0; k < K; ++k)
+        if (e[k] >= 0) result += weight[k] * value[k];
+    y[blockIdx.y * D + d] = result;
+}
+
+static int cc_moe_sum_full_op(CcBuf *ids, CcBuf *w, size_t offset, CcBuf *hid, CcBuf *y, int n) {
+    CcCtx *c = live(CC_OVERLAP_DOWN);
+    if (!c || !ids || !w || !hid || !y || n < 1 || n > CC_MOE_FRAME_ROWS) return 0;
+    const size_t slots = (size_t)n * 10, limit = (ids->bytes < w->bytes ? ids->bytes : w->bytes) / 4;
+    if (offset > limit || slots > limit - offset || slots * (640 + 2560) > hid->bytes / 4 ||
+        (size_t)n * 2560 > y->bytes / 4) return 0;
+    coli_launch(cc_moe_sum_full_k, dim3(2560 / 128, n), 128, 0, c->stream,
+                (const int *)fp(ids) + offset, fp(w) + offset, fp(hid) + slots * 640, fpw(y));
+    return launched(c, "moe complete table sum");
+}
+
 static int cc_moe(CcBuf *tab, CcBuf *x, CcBuf *ids, CcBuf *w, CcBuf *hid, CcBuf *y, CcBuf *hy, const CcMoe *p) {
     return cc_moe_x(tab, x, nullptr, ids, w, hid, y, hy, p);
 }
@@ -8403,11 +8684,12 @@ static int cc_moe_xq(CcBuf *tab, CcBuf *x, CcBuf *xq, CcBuf *ids, CcBuf *w, CcBu
 }
 static int cc_moe_x(CcBuf *tab, CcBuf *x, CcBuf *xq, CcBuf *ids, CcBuf *w, CcBuf *hid, CcBuf *y, CcBuf *hy, const CcMoe *p) {
     CcCtx *c = cur();
-    if (!c || !tab || !ids || !hid || !p || p->parts < 1 || p->parts > 3 || p->S < 1 || p->K < 1) return 0;
-    if ((p->parts & 1) && !x) return 0;
-    if ((p->parts & 2) && (!w || !y || (p->h_off >= 0 && !hy))) return 0;
+    if (!c || !tab || !ids || !hid || !p || p->parts < 1 || p->parts > 6 || p->S < 1 || p->K < 1) return 0;
+    const int is_split = p->parts == 4 || p->parts == 5, is_pf = p->parts == 6;
+    if (((p->parts & 1) || is_split) && !x) return 0;
+    if (!is_split && !is_pf && (p->parts & 2) && (!w || !y || (p->h_off >= 0 && !hy))) return 0;
     const int LS = p->lay_S > 0 ? p->lay_S : p->S;
-    if (p->lay_S < 0 || p->lay_s0 < 0 || p->lay_s0 > LS - p->S || ((p->parts & 1) && (LS != p->S || p->lay_s0))) return 0;
+    if (p->lay_S < 0 || p->lay_s0 < 0 || p->lay_s0 > LS - p->S || (((p->parts & 1) || is_split || is_pf) && (LS != p->S || p->lay_s0))) return 0;
     /* CC_INK2_MOE's (the scales' pairs inside the table's buffer; a prompt chunk's rows a GGUF's experts,
      * CC_INK2_MOE_ROWS, or int4, CC_INK2_MOE_ROWS_I4): refused here, not a lost device */
     if (p->act < 0 || p->act > 2 || p->esc_off < 0 || ((p->act || p->esc_off) && LS > CC_MOE_FRAME_ROWS && p->fmt < 100 && p->fmt != 4) ||
@@ -8466,13 +8748,13 @@ static int cc_matmul_hcmix(ColiCudaTensor *t, CcBuf *x, size_t x_off, CcBuf *hn,
  * taken, the device as it was */
 static int cc_moe_cols(CcBuf *tab, CcBuf *x, CcBuf *ids, CcBuf *w, CcBuf *hid, CcBuf *y, const CcMoe *p, int cols) {
     CcCtx *c = live();
-    if (!c || !tab || !x || !ids || !w || !hid || !y || !p || p->parts != 3 || p->S < 1 || p->K < 1 || p->lay_S || p->lay_s0 ||
-        p->h_off >= 0 || cols < 128 || cols % 128) return -1;
+    if (!c || !tab || !ids || !hid || !p || (p->parts < 1 || p->parts > 3) || ((p->parts & 1) && !x) || ((p->parts & 2) && (!w || !y)) ||
+        p->S < 1 || p->K < 1 || p->lay_S || p->lay_s0 || p->h_off >= 0 || cols < 128 || cols % 128) return -1;
     if (cc_moe_hid_floats(p->S, p->K, cols < p->D ? cols : p->D, p->I, p->E) * 4 > hid->bytes ||
-        (size_t)(p->x_off + (size_t)(p->S - 1) * p->x_row + p->D) * 4 > x->bytes ||
-        (size_t)(p->y_off + (size_t)(p->S - 1) * p->y_row + p->D) * 4 > y->bytes) return -1;
-    const int r = coli_cuda_moe_cols_async(c->device, (const CcExpert *)fp(tab), fp(x), (const int *)fp(ids), fp(w), fpw(hid), fpw(y), p,
-                                           cols, (void *)c->stream);
+        (x && (size_t)(p->x_off + (size_t)(p->S - 1) * p->x_row + p->D) * 4 > x->bytes) ||
+        (y && (size_t)(p->y_off + (size_t)(p->S - 1) * p->y_row + p->D) * 4 > y->bytes)) return -1;
+    const int r = coli_cuda_moe_cols_async(c->device, (const CcExpert *)fp(tab), x ? fp(x) : nullptr, (const int *)fp(ids),
+                                           w ? fp(w) : nullptr, fpw(hid), y ? fpw(y) : nullptr, p, cols, (void *)c->stream);
     if (r > 0) { g_st.ops++; return 1; }
     if (r == 0) c->lost = 1;
     return r;
@@ -8683,19 +8965,26 @@ static int cc_kv_store(CcBuf *k, CcBuf *v, CcBuf *kc, CcBuf *vc, int half, const
     coli_launch(cc_kv_store_k, (unsigned)n, 256, 0, c->stream, L);
     return launched(c, "attention rows stored") ? 1 : 0;
 }
-static int cc_moe_stage_op(CcBuf *b, size_t slot_bytes, int slots) {
+static int cc_moe_stage_prompt_op(CcBuf *b, size_t slot_bytes, int slots, int copy_ctas) {
     CcCtx *c = live();
     if (!c || (b && (b->kind != CC_DEV || slots < 1 || CC_MOE_STAGE_MAP + (size_t)slots * slot_bytes > b->bytes))) return 0;
+    if (b && copy_ctas > 0)
+        return coli_cuda_moe_stage_prompt(c->device, (void *)b->d, slot_bytes, slots, copy_ctas);
     return coli_cuda_moe_stage(c->device, b ? (void *)b->d : nullptr, b ? slot_bytes : 0, b ? slots : 0);
+}
+static int cc_moe_stage_op(CcBuf *b, size_t slot_bytes, int slots) {
+    return cc_moe_stage_prompt_op(b, slot_bytes, slots, 0);
 }
 static void cc_stats(CcStats *st) { if (st) *st = g_st; }
 
 /* ---- staging: copies from page-locked host memory beside the frame ---------------- */
+static int cc_up_batch_on(void);
 static int cc_copy_stream(CcCtx *c) {
     if (c->cs_ok) return 1;
     if (!cc_ok(c, cudaStreamCreateWithFlags(&c->cs, cudaStreamNonBlocking), "copy stream")) return 0;
-    cudaEvent_t *ev[4] = {&c->ev_fetched[0], &c->ev_fetched[1], &c->ev_free[0], &c->ev_free[1]};
-    for (int s = 0; s < 4; s++) {
+    cudaEvent_t *ev[8] = {&c->ev_fetched[0], &c->ev_fetched[1], &c->ev_fetched[2], &c->ev_fetched[3],
+                          &c->ev_free[0], &c->ev_free[1], &c->ev_free[2], &c->ev_free[3]};
+    for (int s = 0; s < 8; s++) {
         if (cudaEventCreateWithFlags(ev[s], cudaEventDisableTiming) == cudaSuccess) continue;
         while (s--) (void)cudaEventDestroy(*ev[s]);
         (void)cudaStreamDestroy(c->cs); return cc_ok(c, cudaErrorMemoryAllocation, "copy event");
@@ -8703,36 +8992,113 @@ static int cc_copy_stream(CcCtx *c) {
     c->cs_ok = 1;
     return 1;
 }
+static int cc_prefer_overlap_mode(void) {
+    const char *e = getenv("COLI_CUDA_PREFER_OVERLAP");
+    return (e && *e) ? atoi(e) : 1;
+}
+static int cc_pcie_arbiter_on(void) {
+    const char *e = getenv("COLI_CUDA_PCIE_ARBITER");
+    return !(e && *e == '0');
+}
+static int cc_fetch_copies(CcCtx *c, CcBuf *dst, const CcFetch *r, int n) {
+    for (int base = 0; base < n; ) {
+        void *dp[512]; const void *sp[512]; size_t nb[512];
+        int k = 0;
+        while (base < n && k < 512) {
+            if (r[base].bytes) { dp[k] = (char *)dst->d + r[base].dst; sp[k] = r[base].src; nb[k] = r[base].bytes; k++; }
+            base++;
+        }
+        if (k == 0) continue;
+        int sent = 0;
+#if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__)) && defined(CUDART_VERSION) && CUDART_VERSION >= 12080
+        if (k > 1 && cc_up_batch_on()) {
+            cudaMemcpyAttributes at;
+            memset(&at, 0, sizeof at);
+            at.srcAccessOrder = cudaMemcpySrcAccessOrderStream;
+            if (cc_prefer_overlap_mode() >= 1) at.flags = cudaMemcpyFlagPreferOverlapWithCompute;
+            size_t ai = 0;
+#if CUDART_VERSION >= 13000
+            cudaError_t e = cudaMemcpyBatchAsync(dp, sp, nb, (size_t)k, &at, &ai, 1, c->cs);
+#else
+            size_t fail = 0;
+            cudaError_t e = cudaMemcpyBatchAsync(dp, (void **)sp, nb, (size_t)k, &at, &ai, 1, &fail, c->cs);
+#endif
+            if (e == cudaSuccess) sent = 1;
+            else (void)cudaGetLastError();
+        }
+#endif
+        for (int i = 0; i < k && !sent; i++)
+            if (!cc_ok(c, cudaMemcpyAsync(dp[i], sp[i], nb[i], cudaMemcpyHostToDevice, c->cs), "fetch")) return 0;
+        for (int i = 0; i < k; i++) g_st.bytes_up += nb[i];
+    }
+    return 1;
+}
 static int cc_fetch_at(CcBuf *dst, const CcFetch *r, int n, int bank) {
     CcCtx *c = live();
-    if (!c || !dst || dst->kind != CC_DEV || n < 0 || (n && !r) || (unsigned)bank > 1) return 0;
+    if (!c || !dst || dst->kind != CC_DEV || n < 0 || (n && !r) || (unsigned)bank > 3) return 0;
     for (int i = 0; i < n; i++) if (!r[i].src || r[i].dst > dst->bytes || r[i].bytes > dst->bytes - r[i].dst) return 0;
     if (c->device_profile && n > 0) coli_cuda_qx_invalidate(c->device, dst->d, dst->bytes / sizeof(float));
     if (!cc_copy_stream(c)) return 0;
     /* an event never recorded is no wait: the first fetch starts at once */
     if (!cc_ok(c, cudaStreamWaitEvent(c->cs, c->ev_free[bank], 0), "fetch's reader")) return 0;
-    for (int i = 0; i < n; i++) {
-        if (!r[i].bytes) continue;
-        if (!cc_ok(c, cudaMemcpyAsync((char *)dst->d + r[i].dst, r[i].src, r[i].bytes, cudaMemcpyHostToDevice, c->cs), "fetch")) return 0;
-        g_st.bytes_up += r[i].bytes;
-    }
+    if (n > 0 && !cc_fetch_copies(c, dst, r, n)) return 0;
     g_st.ops++;
     return cc_ok(c, cudaEventRecord(c->ev_fetched[bank], c->cs), "fetch event");
 }
+static int cc_fetch_stage(CcBuf *dst, const CcFetch *r, int n, int wait_free_bank, int mark_fetched_bank) {
+    CcCtx *c = live();
+    const int wait_moe_stg = (wait_free_bank >= 0 && (wait_free_bank & 0x10) != 0);
+    if (wait_moe_stg) wait_free_bank = (wait_free_bank & 0xF) == 0xF ? -1 : (wait_free_bank & 0xF);
+    if (!c || !dst || dst->kind != CC_DEV || n < 0 || (n && !r) ||
+        wait_free_bank < -1 || wait_free_bank > 3 || mark_fetched_bank < -1 || mark_fetched_bank > 3) return 0;
+    for (int i = 0; i < n; i++) if (!r[i].src || r[i].dst > dst->bytes || r[i].bytes > dst->bytes - r[i].dst) return 0;
+    if (c->device_profile && n > 0) coli_cuda_qx_invalidate(c->device, dst->d, dst->bytes / sizeof(float));
+    if (!cc_copy_stream(c)) return 0;
+    if (wait_free_bank >= 0 && !cc_ok(c, cudaStreamWaitEvent(c->cs, c->ev_free[wait_free_bank], 0), "fetch stage wait")) return 0;
+    if (wait_moe_stg && !coli_cuda_moe_stage_wait_stream(c->device, (void *)c->cs)) return 0;
+    if (n > 0 && !cc_fetch_copies(c, dst, r, n)) return 0;
+    g_st.ops++;
+    if (mark_fetched_bank >= 0 && !cc_ok(c, cudaEventRecord(c->ev_fetched[mark_fetched_bank], c->cs), "fetch stage mark")) return 0;
+    return 1;
+}
 static int cc_fetch_wait_at(int bank) {
     CcCtx *c = live();
-    if (!c || !c->cs_ok || (unsigned)bank > 1) return 0;
+    if (!c || !c->cs_ok || (unsigned)bank > 3) return 0;
     g_st.ops++;
     return cc_ok(c, cudaStreamWaitEvent(c->stream, c->ev_fetched[bank], 0), "fetch wait");
 }
 static int cc_fetch_done_at(int bank) {
     CcCtx *c = live();
-    if (!c || !c->cs_ok || (unsigned)bank > 1) return 0;
+    if (!c || !c->cs_ok || (unsigned)bank > 3) return 0;
     return cc_ok(c, cudaEventRecord(c->ev_free[bank], c->stream), "fetch done");
 }
 static int cc_fetch(CcBuf *dst, const CcFetch *r, int n) { return cc_fetch_at(dst, r, n, 0); }
 static int cc_fetch_wait(void) { return cc_fetch_wait_at(0); }
 static int cc_fetch_done(void) { return cc_fetch_done_at(0); }
+static int cc_win_events(CcCtx *c) {
+    if (c->win_ok) return 1;
+    for (int s = 0; s < 4; s++) {
+        if (cudaEventCreateWithFlags(&c->win_ev[s], cudaEventDisableTiming) == cudaSuccess) continue;
+        while (s--) (void)cudaEventDestroy(c->win_ev[s]);
+        return cc_ok(c, cudaErrorMemoryAllocation, "win event");
+    }
+    c->win_ok = 1;
+    return 1;
+}
+static int cc_win_mark(int slot) {
+    CcCtx *c = live();
+    if (!c || (unsigned)slot > 3 || !cc_win_events(c)) return 0;
+    return cc_ok(c, cudaEventRecord(c->win_ev[slot], c->stream), "win mark");
+}
+static int cc_win_wait(int slot) {
+    CcCtx *c = live();
+    if (!c || (unsigned)slot > 3 || !c->win_ok) return 0;
+    double t0 = cc_now_ms();
+    int ok = cc_ok(c, cudaEventSynchronize(c->win_ev[slot]), "win wait");
+    g_st.waits++; g_st.wait_ms += cc_now_ms() - t0;
+    if (ok) cc_adec_reap(c);
+    return ok;
+}
 /* host_up's events: the frame's point a copy waits for, the ring of marks */
 static int cc_up_events(CcCtx *c) {
     if (!c->up_made) {
@@ -8787,6 +9153,7 @@ static int cc_host_xfer_n(void *const *dst, const void *const *src, const size_t
         cudaMemcpyAttributes at;
         memset(&at, 0, sizeof at);
         at.srcAccessOrder = cudaMemcpySrcAccessOrderStream;
+        if (cc_prefer_overlap_mode() >= 2 || cc_pcie_arbiter_on()) at.flags = cudaMemcpyFlagPreferOverlapWithCompute;
         size_t ai = 0;
 #if CUDART_VERSION >= 13000
         cudaError_t e = cudaMemcpyBatchAsync(dst, src, bytes, (size_t)n, &at, &ai, 1, c->cs);
@@ -8819,6 +9186,109 @@ static int cc_host_up_done(unsigned ticket) {
     cudaError_t e = cudaEventQuery(c->up_ev[ticket % CC_UP_MARKS]);
     if (e == cudaErrorNotReady) { (void)cudaGetLastError(); return 0; }
     return cc_ok(c, e, "host up done");
+}
+/* Promote the gate, up and down regions from the retained stage to
+ * their new slots. Split the disjoint copies into 64 KiB pieces. Use
+ * uint4 only if both ends are aligned. */
+__global__ static void __launch_bounds__(256) cc_promo_scatter_k(CcByteBatch batch) {
+    COLI_PDL_WAIT();
+    const int bid = (int)blockIdx.x, gdim = (int)gridDim.x, tid = (int)threadIdx.x;
+    constexpr size_t CHUNK = 65536;
+    int cidx = 0;
+    for (int r = 0; r < batch.n; r++) {
+        const size_t n = batch.reg[r].bytes;
+        if (!n) continue;
+        const int nch = (int)((n + CHUNK - 1) / CHUNK), c0 = cidx, c1 = cidx + nch;
+        cidx = c1;
+        int first = bid;
+        if (first < c0) first += ((c0 - first + gdim - 1) / gdim) * gdim;
+        if (first >= c1) continue;
+        char *dst = (char *)batch.reg[r].dst;
+        const char *src = (const char *)batch.reg[r].src;
+        const bool al16 = ((((uintptr_t)dst | (uintptr_t)src) & 15u) == 0);
+        for (int c = first; c < c1; c += gdim) {
+            const size_t off = (size_t)(c - c0) * CHUNK;
+            size_t len = n - off;
+            if (len > CHUNK) len = CHUNK;
+            char *dp = dst + off;
+            const char *sp = src + off;
+            if (al16) {
+                const size_t nv = len >> 4;
+                uint4 *d4 = (uint4 *)dp;
+                const uint4 *s4 = (const uint4 *)sp;
+                size_t i = (size_t)tid;
+                for (; i + 256 < nv; i += 512) {
+                    const uint4 v0 = __ldg(s4 + i), v1 = __ldg(s4 + i + 256);
+                    d4[i] = v0; d4[i + 256] = v1;
+                }
+                if (i < nv) d4[i] = __ldg(s4 + i);
+                for (size_t j = (nv << 4) + (size_t)tid; j < len; j += 256) dp[j] = sp[j];
+            } else {
+                for (size_t j = (size_t)tid; j < len; j += 256) dp[j] = sp[j];
+            }
+        }
+    }
+}
+static int cc_promo_scatter(const CcByteBatch *batch, unsigned *ticket) {
+    CcCtx *c = live();
+    if (!c || !batch || !ticket || batch->n < 1 || batch->n > 96) return 0;
+    size_t chunks = 0;
+    for (int i = 0; i < batch->n; i++) {
+        const size_t nb = batch->reg[i].bytes;
+        if (!nb) continue;
+        if (!batch->reg[i].dst || !batch->reg[i].src) return 0;
+        chunks += (nb + 65535u) / 65536u;
+    }
+    if (!cc_copy_stream(c) || !cc_up_events(c)) return 0;
+    unsigned t = ++c->up_seq;
+    cudaEvent_t ev = c->up_ev[t % CC_UP_MARKS];
+    if (t > CC_UP_MARKS && !cc_ok(c, cudaEventSynchronize(ev), "promo scatter ring")) return 0;   /* the mark it reuses landed */
+    if (chunks > 0) {
+        coli_launch(cc_promo_scatter_k, dim3((unsigned)(chunks < 216u ? chunks : 216u)), 256, 0, c->stream, *batch);
+        if (!cc_ok(c, cudaGetLastError(), "promo scatter")) return 0;
+        for (int s = 0; s < 4; s++)
+            if (!cc_ok(c, cudaEventRecord(c->ev_free[s], c->stream), "promo scatter free")) return 0;
+    }
+    if (!cc_ok(c, cudaEventRecord(ev, c->stream), "promo scatter mark")) return 0;
+    g_st.ops++;
+    *ticket = t;
+    return 1;
+}
+static int cc_moe_stage_retain_op(CcBuf *b, size_t total_bytes, size_t tail_bytes, CcBuf *layer_log, CcBuf *end_log, uint64_t epoch, uint32_t binding) {
+    CcCtx *c = live();
+    if (!c) return 0;
+    if (!b) return coli_cuda_moe_stage_retain(c->device, nullptr, 0, 0, nullptr, 0, nullptr, 0, 0);
+    if (b->kind != CC_DEV || !layer_log || layer_log->kind != CC_DOWN || !end_log || end_log->kind != CC_DOWN ||
+        end_log->bytes < 2 * sizeof(CcStageEnd) || layer_log->bytes < sizeof(CcStageLayer) || (total_bytes & 255u) || (tail_bytes & 255u) ||
+        !tail_bytes || total_bytes <= tail_bytes || CC_MOE_STAGE_MAP + total_bytes > b->bytes) return 0;
+    return coli_cuda_moe_stage_retain(c->device, (void *)b->d, total_bytes, tail_bytes, (CcStageLayer *)layer_log->d,
+                                      (int)(layer_log->bytes / sizeof(CcStageLayer)), (CcStageEnd *)end_log->d, epoch, binding);
+}
+static int cc_stage_reset_op(void) {
+    CcCtx *c = live();
+    return c ? coli_cuda_moe_stage_reset(c->device) : 0;
+}
+static int cc_moe_stage_vbank_op(CcBuf *vtags, CcBuf *voff, CcBuf *vbase, int nbanks, int par) {
+    CcCtx *c = live();
+    if (!c) return 0;
+    if (!vtags || !vbase || nbanks <= 0)
+        return coli_cuda_moe_stage_vbank(c->device, nullptr, nullptr, nullptr, 0, 0, 0);
+    if (vtags->kind != CC_DEV || vbase->kind != CC_DEV || (voff && voff->kind != CC_DOWN) || !q38_cuda_banks_valid(nbanks)) return 0;
+    const int vlayer_cap = (int)(vbase->bytes / sizeof(uint64_t));
+    if (vlayer_cap < 1 || vtags->bytes < (size_t)2 * vlayer_cap * (size_t)nbanks * sizeof(CcVerifyTag)) return 0;
+    if (voff && voff->bytes < (size_t)vlayer_cap * 64u * sizeof(uint32_t)) return 0;
+    return coli_cuda_moe_stage_vbank(c->device, (CcVerifyTag *)vtags->d, voff ? (uint32_t *)voff->d : nullptr,
+                                     (const uint64_t *)vbase->d, vlayer_cap, nbanks, par);
+}
+static int cc_pf_prewarm_op(size_t bytes) {
+    CcCtx *c = live();
+    if (!c) return 0;
+    (void)coli_cuda_pf_scratch(c->device, (void *)c->stream, bytes);
+    return 1;
+}
+static int cc_pf_release_op(void) {
+    CcCtx *c = live();
+    return c && !c->capturing && coli_cuda_pf_release(c->device, (void *)c->stream);
 }
 static const void *cc_dev_addr(const CcBuf *b) { return b ? (const void *)b->d : nullptr; }   /* a mapped UP/DOWN buffer's: where the device reads it */
 /* cc_attn with a window and sinks (Flint), the same three forms cc_attn picks: a prompt chunk
@@ -9867,6 +10337,8 @@ static int g_cc_rel8;        /* Inkling's rings in fp8 (cuda_inkc.cuh, relattn_k
 static int cc_graph_begin(void) {
     CcCtx *c = live();
     if (!c || c->capturing) return 0;
+    cc_matmul_forget_last();
+    coli_cuda_bd_x_forget(c->device, (void *)c->stream);
     if (cudaStreamBeginCapture(c->stream, cudaStreamCaptureModeRelaxed) != cudaSuccess) {
         (void)cudaGetLastError();
         return 0;
@@ -9879,13 +10351,30 @@ static void *cc_graph_end(int *broke) {
     CcCtx *c = cur();
     if (!c || !c->up || !c->capturing) return nullptr;
     if (cudaSetDevice(c->device) != cudaSuccess) { c->capturing = 0; c->lost = 1; (void)cudaGetLastError(); return nullptr; }
+    cc_sh_unwind(c);
+    if (c->pend_norm && !cc_flush_norm(c)) c->cap_broke = 1;
+    if (c->cap_broke) coli_cuda_moe_stage_abort_capture(c->device, (void *)c->stream);
     cudaGraph_t g = nullptr;
     cudaError_t e = cudaStreamEndCapture(c->stream, &g);
     c->capturing = 0;
+    cc_matmul_forget_last();
+    coli_cuda_bd_x_forget(c->device, (void *)c->stream);
     cudaGraphExec_t x = nullptr;
-    if (e == cudaSuccess && !c->cap_broke && g) e = cudaGraphInstantiate(&x, g, 0);
+    if (e == cudaSuccess && !c->cap_broke && g) {
+#if CUDART_VERSION >= 12000
+        e = cudaGraphInstantiate(&x, g, cudaGraphInstantiateFlagUseNodePriority);
+#else
+        e = cudaGraphInstantiate(&x, g, 0);
+#endif
+    }
     if (g) cudaGraphDestroy(g);
-    if (e == cudaSuccess && !c->cap_broke && x) return (void *)x;
+    if (e == cudaSuccess && !c->cap_broke && x) {
+#if CUDART_VERSION >= 12000
+        (void)cudaGraphUpload(x, c->stream);
+        (void)cudaGetLastError();
+#endif
+        return (void *)x;
+    }
     std::fprintf(stderr, "[CUDA] chain: graph capture: %s%s -- the ops run without a graph\n",
                  c->cap_broke ? "an op broke it" : cudaGetErrorString(e), c->lost ? " (a failure inside it)" : "");
     (void)cudaGetLastError();
@@ -9897,6 +10386,8 @@ static void *cc_graph_end(int *broke) {
 static int cc_graph_launch(void *g) {
     CcCtx *c = live();
     if (!c || !g || c->capturing) return 0;
+    cc_matmul_forget_last();
+    coli_cuda_bd_x_forget(c->device, (void *)c->stream);
     if (!cc_ok(c, cudaGraphLaunch((cudaGraphExec_t)g, c->stream), "graph launch")) return 0;
     /* a frame's graph may hold a signal the host spins on (cc_signal's, the routes'): under a driver that batches
      * launches (cc_flush_on) it waits in the driver until a call flushes it, as an eager signal does */
