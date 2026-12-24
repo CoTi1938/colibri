@@ -10,6 +10,7 @@
 #include "../ggml_view.h"
 #include "../vk_gguf.h"
 #include "../vk_metal_read.h"
+#include "../vk_metal_int.h"
 #include "../mac_expert_io.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
@@ -485,6 +486,32 @@ static void mc_xb_group32(int fmt, int act, float limit) {
     ok = ok && coli_vk_xb_issue_w(ex, rows, NE, xr, weights) && coli_vk_xb_join(yr, &ms);
     for (int j = 0; ok && j < count - 1; j++) ok = !memcmp(first + j * D, yr[j], D * sizeof(float));
     CHECK(ok, "group-32 expert output, format %d, activation %d, limit %.1f", fmt, act, limit);
+    /* Issue two halves into one allocation with guard rows at both ends.
+     * Then offer an out-of-range view: join must copy to the supplied
+     * destinations without overwriting the arena. */
+    const size_t rb = D * sizeof(float);
+    q36_tensor *span = q36_tensor_new((size_t)(count + 1) * rb);
+    float *shared = q36_tensor_data(span);
+    const int split = 3, at = rows[0] + rows[1] + rows[2];
+    if (shared) memset(shared, 0x5a, (size_t)(count + 1) * rb);
+    ok = ok && shared && coli_vk_xb_sub_reserve(count, NE);
+    int left = ok && vkm_xb_sub_into(0, ex, rows, split, xr, weights, span, 1);
+    int right = left && vkm_xb_sub_into(1, ex + split, rows + split, NE - 1 - split,
+                                         xr + at, weights + at, span, 1 + at);
+    if (left) left = coli_vk_xb_sub_join(0, NULL, &ms);
+    if (right) right = coli_vk_xb_sub_join(1, NULL, &ms);
+    uint8_t guard[D * sizeof(float)];
+    memset(guard, 0x5a, sizeof guard);
+    ok = left && right && !memcmp(shared, guard, rb) && !memcmp(shared + count * D, guard, rb) &&
+         !memcmp(shared + D, first, (size_t)(count - 1) * rb);
+    CHECK(ok, "two shared result ranges, format %d, activation %d", fmt, act);
+    float *out[MAX_ROWS];
+    for (int i = 0; i < count; i++) out[i] = x + (size_t)i * D;
+    ok = ok && vkm_xb_sub_into(0, ex, rows, NE - 1, xr, weights, span, count) &&
+         coli_vk_xb_sub_join(0, out, &ms) && !memcmp(x, first, (size_t)(count - 1) * rb) &&
+         !memcmp(shared + count * D, guard, rb);
+    CHECK(ok, "refused output range, format %d, activation %d", fmt, act);
+    q36_tensor_free(span);
     for (int i = 0; i < NE; i++) coli_vk_xb_expert_free(ex[i]);
     free(x);
     rng = saved;

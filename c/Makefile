@@ -3372,8 +3372,8 @@ vk_metal.o: vk_metal.c vk_copy_grid.h vk_metal_int.h vk_mla_layer.h vk_chain.h b
 vk_metal_tier.o: vk_metal_tier.c vk_metal_int.h vk_chain.h backend_vulkan.h qwen36_gpu.h .build-config
 	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -c vk_metal_tier.c -o $@
 # vk_tier.c for Metal: its give-back answers the Vulkan chain's memory, which Metal's chain does not ask
-vk_tier_metal.o: vk_tier.c vk_tier.h backend_vulkan.h tier.h vk_metal_read.h ggml_quants.h mac_read.h .build-config
-	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -DVKT_NO_GIVE_BACK=1 -c vk_tier.c -o $@
+vk_tier_metal.o: vk_tier.c vk_tier.h vk_metal_int.h qwen36_gpu.h backend_vulkan.h tier.h vk_metal_read.h ggml_quants.h mac_read.h .build-config
+	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -DVKT_NO_GIVE_BACK=1 -DVKT_METAL_ROWS=1 -c vk_tier.c -o $@
 vk_metal_stubs.o: vk_metal_stubs.c backend_vulkan.h vk_chain.h vk_tier.h .build-config
 	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -std=gnu2x -c vk_metal_stubs.c -o $@
 tests/test_metal_chain$(EXE): tests/test_metal_chain.c $(CHAIN_METAL_OBJ) $(VK_OBJ)

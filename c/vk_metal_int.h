@@ -24,6 +24,11 @@ struct ColiVkTensor {
     int imported;  /* read-only resident rows borrowed from the engine */
 };
 
+/* Pack the step's sub-batch outputs into successive rows of the shared
+ * result buffer when it can be imported. A refused view still uses the
+ * ordinary sub-batch copy. */
+int vkm_xb_sub_into(int h, ColiVkExpert *const *ex, const int *rows, int count,
+                    const float *const *xrows, const float *wrows, q36_tensor *buffer, int first);
 int vkm_open(void);                  /* the Metal device and the chain's library, once; 1 when usable */
 int vkm_sync(void);                  /* every batch committed done: q36_gpu_sync, spun first (COLI_METAL_SPIN_MS) */
 /* y (S rows of O floats) = x (S rows of I floats) times t's rows, encoded on the current batch: q36_dot_gq for

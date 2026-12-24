@@ -35,6 +35,9 @@
 #include "ggml_quants.h"
 #ifdef COLI_METAL
 #include "vk_metal_read.h"
+#ifdef VKT_METAL_ROWS
+#include "vk_metal_int.h"
+#endif
 #endif
 /* the plan's tier budget a CUDA tier on a shared-memory card reads (cu_tier.c defines VKT_PLAN_GB_ENV) */
 static int vkt_plan_gb_set(void) {
@@ -246,6 +249,9 @@ static struct {
     VSub hf[2];                           /* the two in flight */
     float *sy; size_t csy;                /* the step's device rows, S*K*hidden */
     int *ypos; int cypos, sy_arena, apos;  /* VKT_SUB_OUT: pair i's row of sy (sub-batch order), the next free one */
+#ifdef VKT_METAL_ROWS
+    q36_tensor *sy_view;   /* the same allocation as sy */
+#endif
     size_t sy_pin;                         /* sy's bytes page-locked (0: none) */
     float *sy_step;                       /* the backend's whole-step rows instead (coli_vk_xb_step_begin), or NULL */
     int big_valid;                        /* the step's routed assignments (idx >= 0) */
@@ -1821,6 +1827,10 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
 #ifdef VKT_SUB_OUT
         if (T.sy_pin) { vkt_host_unpin(T.sy); T.sy_pin = 0; }
 #endif
+#ifdef VKT_METAL_ROWS
+        q36_tensor_free(T.sy_view);
+        T.sy_view = NULL;
+#endif
         float *ny = realloc(T.sy, (size_t)n * H * sizeof(float));
         if (!ny) return 0;
         T.sy = ny; T.csy = (size_t)n * H;
@@ -1852,7 +1862,26 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
         T.sy_arena = T.cypos >= n && T.sy_pin >= (size_t)n * H * sizeof(float);
     }
 #endif
-    T.can_balance = 0;
+    int shared_rows = 0;
+#ifdef VKT_METAL_ROWS
+    /* Map only complete pages of sy. Both sub-batches can write to
+     * disjoint consecutive regions. map[i] retains the location of
+     * the output for assignment i, in the original routing order. */
+    if (!T.sy_step && !nd2 && (ndev || nst)) {
+        const size_t page = coli_vk_import_alignment(), bytes = T.csy * sizeof(float);
+        if (!T.sy_view && page && !((uintptr_t)T.sy % page) && !(bytes % page)) {
+            q36_map *mapping = q36_map_new(T.sy, bytes);
+            if (mapping) {
+                T.sy_view = q36_map_view(mapping, 0, bytes);
+                q36_map_free(mapping);
+            }
+        }
+        shared_rows = T.sy_view != NULL;
+    }
+#define VKT_SUB_ISSUE() vkm_xb_sub_into(curh, bex, brows, cnt_b, bx, bw, shared_rows ? T.sy_view : NULL, T.apos)
+#else
+#define VKT_SUB_ISSUE() coli_vk_xb_sub_issue(curh, bex, brows, cnt_b, bx, bw)
+#endif
     /* the order: resident experts, then the streamed ones already in a slot, then the rest */
     int *order = malloc((size_t)E * sizeof(int)), no = 0;
     ColiVkExpert **bex = malloc((size_t)(E + 1) * sizeof(*bex));
@@ -1888,10 +1917,10 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
         if (cnt_b) { \
             if (T.sy_arena && !T.big_fail) SUB_OUT(curh, SY + (size_t)T.apos * H); \
             int okk = !T.big_fail && (T.sy_step ? coli_vk_xb_sub_issue_step(curh, bex, brows, cnt_b, bidx, bw) \
-                                                : coli_vk_xb_sub_issue(curh, bex, brows, cnt_b, bx, bw)); \
+                                                : VKT_SUB_ISSUE()); \
             if (okk) { \
-                for (int q = 0; q < rows_b; q++) { taken[bidx[q]] = 1; T.map[bidx[q]] = bidx[q]; } \
-                if (T.sy_arena) T.apos += rows_b; \
+                for (int q = 0; q < rows_b; q++) { taken[bidx[q]] = 1; T.map[bidx[q]] = shared_rows ? T.apos + q : bidx[q]; } \
+                if (T.sy_arena || shared_rows) T.apos += rows_b; \
                 total += rows_b; T.st_subs++; T.sk++; \
                 T.inflight = 1; \
             } else { \
@@ -1991,7 +2020,7 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
                 bw[rows_b + q] = w ? w[i] : 1.0f;
                 bidx[rows_b + q] = i;
                 if (T.sy_arena) { T.ypos[i] = T.apos + rows_b + q; cur->yout[rows_b + q] = SY + (size_t)T.ypos[i] * H; }
-                else cur->yout[rows_b + q] = SY + (size_t)i * H;
+                else cur->yout[rows_b + q] = SY + (size_t)(shared_rows ? T.apos + rows_b + q : i) * H;
             }
             rows_b += take; cur->n = rows_b;
             if (sl >= 0) {
@@ -2005,6 +2034,7 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
     }
     SUBMIT_CURRENT();
 #undef SUBMIT_CURRENT
+#undef VKT_SUB_ISSUE
 #undef PREFILL_GROUP
     coli_vk_xb_sub_copy_drop();   /* copies no submit took (a step that ended early): their slots go back free */
     free(order); free(bex); free(brows); free(bx); free(bw); free(bidx); free(eslot);
@@ -2084,7 +2114,7 @@ static int join_big_run(const float **rows) {
     int ok = !T.big_fail;
     const float *SY = T.sy_step ? T.sy_step : T.sy;
     for (int i = 0; i < T.big_n; i++)
-        rows[i] = !(ok && ok1 && hok) ? NULL : T.map[i] >= 0 ? SY + (size_t)(T.sy_arena ? T.ypos[i] : i) * T.c.hidden
+        rows[i] = !(ok && ok1 && hok) ? NULL : T.map[i] >= 0 ? SY + (size_t)(T.sy_arena ? T.ypos[i] : T.map[i]) * T.c.hidden
                 : hn && T.hy_of[i] >= 0 ? T.hy_out + (size_t)T.hy_of[i] * T.c.hidden : NULL;
     for (int i = 0; T.st && i < T.st_n; i++) if (T.st[i].state == SS_BUSY) { T.st[i].state = SS_FREE; T.st[i].pending = 0; }
     if (!ok) {
@@ -4646,6 +4676,9 @@ void vkt_shutdown(void) {
     if (T.sy_pin) { vkt_host_unpin(T.sy); T.sy_pin = 0; }
 #endif
     free(T.ypos); T.ypos = NULL; T.cypos = 0;
+#ifdef VKT_METAL_ROWS
+    q36_tensor_free(T.sy_view);
+#endif
     free(T.st); free(T.sy); free(T.bcnt); free(T.bofs); free(T.bcls); free(T.blist); free(T.pred); free(T.pred_ok);
     for (int h = 0; h < 2; h++) { free(T.hf[h].slot); free(T.hf[h].yout); }
     free(T.d2_idx); free(T.d2_y); free(T.d2_bex); free(T.d2_brows); free(T.d2_bx); free(T.d2_bw);

@@ -263,7 +263,7 @@ static struct {
     XbBufs main;                     /* coli_vk_xb_issue_w's */
     int inflight, rows;
     double ms;                       /* the batch's device time (q36_gpu_flush_timed, filled at the sync) */
-    struct { XbBufs b; int busy, rows, mark; } half[2];   /* a prompt step's sub-batches (vk_tier.c's streaming) */
+    struct { XbBufs b; int busy, rows, mark, direct; } half[2];   /* a prompt step's sub-batches (vk_tier.c's streaming) */
     ColiVkXbStats st;
 } XB;
 
@@ -545,9 +545,28 @@ int coli_vk_xb_sub_reserve(int rows, int experts) {
 }
 int coli_vk_xb_sub_issue(int h, ColiVkExpert *const *ex, const int *rows, int count, const float *const *xrows,
                          const float *wrows) {
+    return vkm_xb_sub_into(h, ex, rows, count, xrows, wrows, NULL, 0);
+}
+int vkm_xb_sub_into(int h, ColiVkExpert *const *ex, const int *rows, int count,
+                    const float *const *xrows, const float *wrows, q36_tensor *buffer, int first) {
     if (!XB.on || h < 0 || h > 1 || XB.half[h].busy) return 0;
+    XbBufs bufs = XB.half[h].b;
+    q36_tensor *view = NULL;
+    if (buffer && first >= 0 && rows && count > 0) {
+        size_t rb = (size_t)XB.D * sizeof(float), cap = q36_tensor_bytes(buffer) / rb;
+        size_t n = 0;
+        for (int j = 0; j < count; j++) {
+            if (rows[j] < 1 || (size_t)rows[j] > bufs.cap - n) return 0;
+            n += rows[j];
+        }
+        if (n <= cap && (size_t)first <= cap - n && (first * rb) % 16 == 0)
+            view = q36_tensor_view(buffer, first * rb, n * rb);
+        if (view) bufs.y = view;
+    }
+    XB.half[h].direct = view != NULL;
     size_t total = 0;
-    int ok = xb_encode(&XB.half[h].b, 0, ex, rows, count, xrows, wrows, &total), mark = q36_gpu_mark();
+    int ok = xb_encode(&bufs, 0, ex, rows, count, xrows, wrows, &total), mark = q36_gpu_mark();
+    q36_tensor_free(view);  /* the step owns its backing until both marks have completed */
     if (!ok || !mark) { q36_gpu_sync(); return 0; }
     XB.half[h].busy = 1; XB.half[h].rows = (int)total; XB.half[h].mark = mark;
     XB.st.sub_batches++; XB.st.sub_experts += (unsigned long long)count; XB.st.sub_rows += total;
@@ -558,7 +577,7 @@ int coli_vk_xb_sub_join(int h, float *const *yout, double *device_ms) {
     if (h < 0 || h > 1 || !XB.half[h].busy) return 0;
     int ok = q36_gpu_wait_mark(XB.half[h].mark);
     XB.half[h].busy = 0;
-    if (ok && yout) {
+    if (ok && yout && !XB.half[h].direct) {
         const float *y = q36_tensor_data(XB.half[h].b.y);
         for (int j = 0; j < XB.half[h].rows; j++) memcpy(yout[j], y + (size_t)j * XB.D, (size_t)XB.D * 4);
     }
