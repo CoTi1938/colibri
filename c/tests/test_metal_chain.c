@@ -7,6 +7,7 @@
 #define main vk_chain_main
 #include "test_vk_chain.c"
 #undef main
+#include "../vk_gguf.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
 /* CPU part of a mixed Metal step. Exercise every scale code, unaligned
@@ -149,9 +150,23 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
         int valid = a && !posix_memalign(&mem, a, n);
         if (valid) {
             memcpy(mem, w, bytes);
+            /* Scratch may happen to be page aligned too. Its owner is free
+             * to recycle the rows as soon as the upload returns. */
+            ColiVkTensor *scratch = NULL;
+            int copied = coli_vk_gguf_ensure(&scratch, mem, 0, fmt, I, O, 0);
+            memset(mem, 0, bytes);
+            copied = copied && coli_vk_imported_bytes() == before &&
+                     vkc_begin() && vkc_zero(Y, yo, (size_t)S * O) &&
+                     vkc_matmul(scratch, X, xo, Y, yo, S) && vkc_submit(1);
+            float *saved = copied ? down(Y, yo, (size_t)S * O) : NULL;
+            CHECK(saved && !memcmp(got, saved, (size_t)S * O * sizeof(float)), "temporary GGUF rows for S=%d", S);
+            free(saved);
+            vkc_finish();
+            coli_vk_tensor_free(scratch);
+            memcpy(mem, w, bytes);
             valid = !coli_vk_tensor_import(&shared, (uint8_t *)mem + 1, n - 1, NULL, fmt, I, O, 0) &&
                     !coli_vk_tensor_import(&shared, mem, n - 1, NULL, fmt, I, O, 0) &&
-                    coli_vk_tensor_import(&shared, mem, n, NULL, fmt, I, O, 0) &&
+                    coli_vk_gguf_ensure(&shared, mem, n, fmt, I, O, 0) &&
                     coli_vk_imported_bytes() == before + bytes &&
                     vkc_begin() && vkc_zero(Y, yo, (size_t)S * O) &&
                     vkc_matmul(shared, X, xo, Y, yo, S) && vkc_submit(1);

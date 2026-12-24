@@ -72,6 +72,7 @@
 #include "stop_ids.h"
 #define ST_GGUF   /* a gguf_import folder reads as the checkpoint (st_gguf.h) */
 #include "st.h"
+#include "vk_gguf.h"
 #include "ggml_view.h"
 #include "quant.h"
 #include "fp8_format.h"
@@ -1091,7 +1092,7 @@ static Mat load_mat(GModel *m, int64_t rows, int64_t columns, const char *fmt, .
                     (long long)t->nbytes, gq_type_name(type), (long long)rows, (long long)columns);
             exit(1);
         }
-        uint8_t *blocks = malloc((size_t)t->nbytes);
+        uint8_t *blocks = coli_vk_gguf_alloc((size_t)t->nbytes, 1);
         if (!blocks) { fprintf(stderr, "OOM on %s\n", name); exit(1); }
         st_pread_full(t->fd, blocks, t->nbytes, t->off, name);
         /* its rows interleaved by 16 for the products (coli_ggml_held_type) */

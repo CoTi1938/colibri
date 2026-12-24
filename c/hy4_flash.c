@@ -48,6 +48,7 @@
 #include "json.h"
 #define ST_GGUF
 #include "st.h"
+#include "vk_gguf.h"
 #include "ggml_view.h"
 #include "coli_env.h"
 #include "quant.h"

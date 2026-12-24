@@ -66,6 +66,7 @@
 #include "oracle.h"
 #define ST_GGUF   /* a gguf_import folder reads as the checkpoint (st_gguf.h) */
 #include "st.h"
+#include "vk_gguf.h"
 #include "ggml_view.h"   /* a GGUF's matrices (QT_GGML) on ggml_quants.h */
 #ifdef __linux__
 #include "uring.h"

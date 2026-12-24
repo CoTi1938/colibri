@@ -36,6 +36,7 @@
 #include "cli_args.h"
 #define ST_GGUF   /* a gguf_import folder reads as the checkpoint (st_gguf.h) */
 #include "st.h"
+#include "vk_gguf.h"
 #include "ggml_view.h"
 #include "tok.h"
 #ifdef _OPENMP
@@ -1394,18 +1395,7 @@ static Wt load_w(Model *m, const char *name, int gpu_ok) {
     st_tensor *t = st_find(&m->S, name);
     if (!t) { fprintf(stderr, "missing %s\n", name); exit(1); }
     if (st_is_ggml(t->dtype)) {   /* a GGUF matrix: its blocks as the file has them */
-        uint8_t *b = NULL;
-#if defined(COLI_METAL) && defined(COLI_VULKAN)
-        /* Never round up an allocation to obtain an import. Only align
-         * full pages that the chain could read directly. */
-        const char *metal = getenv("COLI_VULKAN");
-        const size_t page = gpu_ok && metal && *metal && strcmp(metal, "0") ? coli_vk_import_alignment() : 0;
-        if (page && t->nbytes > 0 && (size_t)t->nbytes % page == 0) {
-            void *aligned = NULL;
-            if (!posix_memalign(&aligned, page, (size_t)t->nbytes)) b = aligned;
-        }
-#endif
-        if (!b) b = malloc((size_t)t->nbytes);
+        uint8_t *b = coli_vk_gguf_alloc((size_t)t->nbytes, gpu_ok);
         if (!b) { fprintf(stderr, "OOM %s\n", name); exit(1); }
         pread_all(t->fd, b, t->nbytes, t->off);
         w.gq = b; w.gqt = st_ggml_type(t->dtype); w.qn = t->nbytes;

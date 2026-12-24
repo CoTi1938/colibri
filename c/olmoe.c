@@ -45,6 +45,7 @@
 #include "cli_args.h"
 #define ST_GGUF   /* a gguf_import folder reads as the checkpoint (st_gguf.h) */
 #include "st.h"
+#include "vk_gguf.h"
 #include "ggml_view.h"
 #include "expert_store.h"
 #ifdef _OPENMP
@@ -754,7 +755,7 @@ static float *load_t_gx(Model *m, const char *name, int64_t rows, int64_t column
             fprintf(stderr, "%s: not [%lld, %lld] in ggml type %s, refusing (untrusted container)\n",
                     name, (long long)rows, (long long)columns, gq_type_name(type)); exit(1); }
         const int held = rows16 ? coli_ggml_held_type(type, rows, columns, "OLM_ILV16") : type;
-        g->b = malloc((size_t)(gq_row_bytes(held, columns) * rows));
+        g->b = coli_vk_gguf_alloc((size_t)(gq_row_bytes(held, columns) * rows), held == type);
         if (!g->b) { fprintf(stderr, "OOM reading %s\n", name); exit(1); }
         if (held == type) st_read_raw(&m->S, name, g->b, 0);
         else {

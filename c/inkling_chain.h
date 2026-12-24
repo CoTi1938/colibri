@@ -163,13 +163,8 @@ static ColiVkTensor *inkc_tensor(int d, Wt view, int I, int O) {
         if (rows) gq_r16_unpack(view.gqt, rows, view.gq, Og, I);
         const void *src = rows ? (const void *)rows : (const void *)view.gq;
         ColiVkTensor *t = NULL;
-#ifdef COLI_METAL
-        /* The GGUF loader keeps these immutable CPU weights. Temporary
-         * deinterleaved rows are freed below and must be copied. */
-        if (!d && !rows && view.qn > 0 &&
-            coli_vk_tensor_import(&t, src, (size_t)view.qn, NULL, fmt, I, O, 0)) return t;
-#endif
-        int ok = d ? coli_vk_tensor_ensure2(&t, src, NULL, fmt, I, O, 0) : coli_vk_tensor_ensure(&t, src, NULL, fmt, I, O, 0);
+        const size_t held = !rows && view.qn > 0 ? (size_t)view.qn : 0;
+        int ok = coli_vk_gguf_ensure(&t, src, held, fmt, I, O, d);
         free(rows);
         return ok ? t : NULL;
     }

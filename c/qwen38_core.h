@@ -26,6 +26,7 @@
 #include "vq2_g32.h"     /* the vq2 routed experts: two-stage vector codes (experts-vq2g32/) */
 #include "vq1_g64.h"     /* the vq1 routed experts: 16-dim vector codes at ~1.3 bits (experts-vq1g64/) */
 #include "gguf.h"         /* SNAP = a tools/gguf_import.py directory: llama.cpp's qwen4exp GGUF, read in place */
+#include "vk_gguf.h"
 #include <pthread.h>   /* q38_ehit_mark publishes the lazy HITS table under a lock */
 #ifdef Q38_METAL
 #include "qwen38_metal.h" /* COLI_METAL=1: the prompt's GGUF matrix products and routed experts on the Apple GPU */
@@ -442,12 +443,14 @@ static void q38_weight_free(Q38Weight *weight) {
 #ifdef Q38_METAL
     if(weight->owns_data&&weight->data)q38m_forget(weight->data);
 #endif
+#ifdef COLI_VULKAN
+    if(weight->vk)coli_vk_tensor_free((ColiVkTensor*)weight->vk);
+#endif
     if(weight->owns_data)free(weight->data);
     if(weight->owns_scales)free(weight->scales);
     free(weight->q8); free(weight->q8sc);
     free(weight->q4); free(weight->q4sc); free(weight->act2);
 #ifdef COLI_VULKAN
-    if(weight->vk)coli_vk_tensor_free((ColiVkTensor*)weight->vk);
     free(weight->vk_name);
 #endif
     memset(weight,0,sizeof(*weight));
@@ -714,8 +717,16 @@ static ColiVkTensor *q38_vk_tensor(const Q38Weight *weight) {
         gq_r16_unpack(w->gq_type,rows,(const uint8_t*)w->data,w->rows,w->cols);
         wq=rows;
     }
-    int ok=g_q38_vk_dev?coli_vk_tensor_ensure2(t,wq,sc,fmt,w->cols,w->rows,0)
+    int ok;
+    if(fmt>=100){
+        /* q38_dho_drop keeps the CPU copy of the chain's GGUF blocks. */
+        const size_t held=!rows&&w->owns_data&&w->vk_res
+            ? (size_t)gq_row_bytes(w->gq_type,w->cols)*w->rows : 0;
+        ok=coli_vk_gguf_ensure(t,wq,held,fmt,w->cols,w->rows,g_q38_vk_dev);
+    }else{
+        ok=g_q38_vk_dev?coli_vk_tensor_ensure2(t,wq,sc,fmt,w->cols,w->rows,0)
                        :coli_vk_tensor_ensure(t,wq,sc,fmt,w->cols,w->rows,0);
+    }
     free(rows);
     if(!ok){w->vk_off=1;return NULL;}
     g_q38_vk_placed[fmt==1?0:fmt==11?1:2]++;
@@ -1509,7 +1520,7 @@ static Q38Weight q38_gg_weight_parts(Model *m,const gguf_tensor *const *parts,in
         for(int i=0;i<n;i++){q38_gg_read(parts[i],p,0,parts[i]->nbytes);p+=parts[i]->nbytes;}
     } else if(gq_blk_decoder(type)){
         int64_t rb=gq_row_bytes(type,cols);
-        w.data=malloc((size_t)(rb*rows)); if(!w.data){fprintf(stderr,"OOM GGUF weight\n");exit(1);}
+        w.data=coli_vk_gguf_alloc((size_t)(rb*rows),1); if(!w.data){fprintf(stderr,"OOM GGUF weight\n");exit(1);}
         uint8_t *p=(uint8_t*)w.data;
         for(int i=0;i<n;i++){q38_gg_read(parts[i],p,0,parts[i]->nbytes);p+=parts[i]->nbytes;}
         const int ht=held?q38_gg_held_type(type,rows,cols):type;
@@ -1541,7 +1552,7 @@ static Q38Weight q38_gg_weight_cols(Model *m,const gguf_tensor *t,int rows,int c
     } else if(gq_blk_decoder(type)){
         int64_t rbf=gq_row_bytes(type,full),rbh=gq_row_bytes(type,cols);
         if(rbh<=0||rbf!=2*rbh){fprintf(stderr,"GGUF %s: %s does not split at column %d\n",t->name,gq_type_name(type),cols);exit(1);}
-        uint8_t *all=(uint8_t*)malloc((size_t)(rbf*rows)); w.data=malloc((size_t)(rbh*rows));
+        uint8_t *all=(uint8_t*)malloc((size_t)(rbf*rows)); w.data=coli_vk_gguf_alloc((size_t)(rbh*rows),1);
         if(!all||!w.data){fprintf(stderr,"OOM GGUF weight\n");exit(1);}
         q38_gg_read(t,all,0,rbf*rows);
         for(int r=0;r<rows;r++)memcpy((uint8_t*)w.data+(int64_t)r*rbh,all+(int64_t)r*rbf+(col0?rbh:0),(size_t)rbh);
@@ -1582,7 +1593,7 @@ static Q38Weight q38_gg_weight_rows(Model *m,const gguf_tensor *t,int row0,int r
         q38_weight_reserve(&w,Q38_WEIGHT_BF16,rows,cols);
         q38_gg_read(t,w.data,off,nbytes);
     } else if(gq_blk_decoder(type)){
-        w.data=malloc((size_t)nbytes); if(!w.data){fprintf(stderr,"OOM GGUF weight slice\n");exit(1);}
+        w.data=coli_vk_gguf_alloc((size_t)nbytes,1); if(!w.data){fprintf(stderr,"OOM GGUF weight slice\n");exit(1);}
         q38_gg_read(t,w.data,off,nbytes);
         const int ht=held?q38_gg_held_type(type,rows,cols):type;
         if(ht!=type){
