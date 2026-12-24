@@ -164,7 +164,7 @@ static ColiVkTensor *inkc_tensor(int d, Wt view, int I, int O) {
         const void *src = rows ? (const void *)rows : (const void *)view.gq;
         ColiVkTensor *t = NULL;
         const size_t held = !rows && view.qn > 0 ? (size_t)view.qn : 0;
-        int ok = coli_vk_gguf_ensure(&t, src, held, fmt, I, O, d);
+        int ok = coli_vk_gguf_ensure(&t, src, held, view.vk_view == 0, fmt, I, O, d);
         free(rows);
         return ok ? t : NULL;
     }

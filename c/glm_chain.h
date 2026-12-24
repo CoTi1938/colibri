@@ -187,7 +187,7 @@ static ColiVkTensor *glmc_tensor(QT *t) {
         /* Only qt_load's named, owned dense matrices. Recycled slots have
          * no vk_name, and mmap views can disappear between forwards. */
         const size_t held = !rows && t->vk_name && !t->mmap_view && t->gcap > 0 ? (size_t)t->gcap : 0;
-        const int ok = coli_vk_gguf_ensure(&t->vk, src, held, f, t->I, t->O, g_glmc_dev);
+        const int ok = coli_vk_gguf_ensure(&t->vk, src, held, 1, f, t->I, t->O, g_glmc_dev);
         free(rows);
         return ok ? t->vk : NULL;
     }

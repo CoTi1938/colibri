@@ -130,7 +130,7 @@ static ColiVkTensor *olc_gq_tensor(int d, void **vk, const OlmGx *g, int I, int 
     if (rows) gq_r16_unpack(g->t, rows, g->b, O, I);
     const void *src = rows ? (const void *)rows : (const void *)g->b;
     const size_t held = rows ? 0 : (size_t)gq_row_bytes(g->t, I) * O;
-    int ok = coli_vk_gguf_ensure((ColiVkTensor **)vk, src, held, f, I, O, d);
+    int ok = coli_vk_gguf_ensure((ColiVkTensor **)vk, src, held, 1, f, I, O, d);
     free(rows);
     if (!ok) { *vk = &g_vk_refused; return NULL; }
     return (ColiVkTensor *)*vk;

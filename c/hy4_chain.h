@@ -66,7 +66,7 @@ static ColiVkTensor *hy4v_t(const Mat *wc) {
     if (!mat_vk_params(w, &fmt, &wp, &sp, &gs)) return NULL;
     if (w->kind == MAT_GGML) {
         size_t held = wp == w->gg_buf ? w->nbytes : 0;
-        if (!coli_vk_gguf_ensure(&w->vk, wp, held, fmt, w->cols, w->rows, 0)) return NULL;
+        if (!coli_vk_gguf_ensure(&w->vk, wp, held, 1, fmt, w->cols, w->rows, 0)) return NULL;
     } else if (!coli_vk_tensor_ensure(&w->vk, wp, sp, fmt, w->cols, w->rows, gs)) return NULL;
     w->vk_try = 1;
     return w->vk;

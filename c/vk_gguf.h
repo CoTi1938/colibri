@@ -8,6 +8,9 @@
 #include <string.h>
 #ifdef COLI_VULKAN
 #include "backend_vulkan.h"
+#if defined(__APPLE__) && defined(COLI_METAL)
+#include <malloc/malloc.h>
+#endif
 #endif
 
 /* Ask for whole pages only when they fit the original allocation exactly.
@@ -27,10 +30,26 @@ static inline uint8_t *coli_vk_gguf_alloc(size_t bytes, int resident) {
 }
 
 #ifdef COLI_VULKAN
-/* immutable_bytes is the allocation that will remain intact until the tensor
- * is released. Pass zero for scratch rows, including unpacked CPU layouts. */
+/* immutable_bytes is the byte count available from rows until the tensor
+ * is released. Pass zero for scratch rows. allocation_base means that rows
+ * is the original malloc or posix_memalign result, never a slice of it. */
 static inline int coli_vk_gguf_ensure(ColiVkTensor **tensor, const void *rows, size_t immutable_bytes,
-                                      int fmt, int I, int O, int dev) {
+                                      int allocation_base, int fmt, int I, int O, int dev) {
+#if defined(__APPLE__) && defined(COLI_METAL)
+    /* Darwin may already back an irregular payload with a complete last
+     * page. Register it only for a whole, owned matrix. The tensor and
+     * its accounting still cover just the weights. No padded allocation. */
+    if (!dev && allocation_base && rows && immutable_bytes && I > 0 && O > 0) {
+        const size_t page = coli_vk_import_alignment();
+        if (page && (uintptr_t)rows % page == 0 && immutable_bytes % page &&
+            immutable_bytes == coli_vk_tensor_payload(fmt, I, O, 0)) {
+            const size_t span = malloc_size(rows);
+            if (span > immutable_bytes) immutable_bytes = span;
+        }
+    }
+#else
+    (void)allocation_base;
+#endif
 #ifdef COLI_METAL
     if (!dev && immutable_bytes &&
         coli_vk_tensor_import(tensor, rows, immutable_bytes, NULL, fmt, I, O, 0)) return 1;

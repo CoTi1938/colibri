@@ -373,7 +373,7 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
             /* Scratch may happen to be page aligned too. Its owner is free
              * to recycle the rows as soon as the upload returns. */
             ColiVkTensor *scratch = NULL;
-            int copied = coli_vk_gguf_ensure(&scratch, mem, 0, fmt, I, O, 0);
+            int copied = coli_vk_gguf_ensure(&scratch, mem, 0, 0, fmt, I, O, 0);
             memset(mem, 0, bytes);
             copied = copied && coli_vk_imported_bytes() == before &&
                      vkc_begin() && vkc_zero(Y, yo, (size_t)S * O) &&
@@ -384,9 +384,17 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
             vkc_finish();
             coli_vk_tensor_free(scratch);
             memcpy(mem, w, bytes);
+            if (bytes != n) {
+                /* A view can be page aligned without owning the rest of the
+                 * page. Its declared range must remain the upper bound. */
+                ColiVkTensor *slice = NULL;
+                int copied_view = coli_vk_gguf_ensure(&slice, mem, bytes, 0, fmt, I, O, 0);
+                CHECK(copied_view && coli_vk_imported_bytes() == before, "partial GGUF view for S=%d", S);
+                coli_vk_tensor_free(slice);
+            }
             valid = !coli_vk_tensor_import(&shared, (uint8_t *)mem + 1, n - 1, NULL, fmt, I, O, 0) &&
                     !coli_vk_tensor_import(&shared, mem, n - 1, NULL, fmt, I, O, 0) &&
-                    coli_vk_gguf_ensure(&shared, mem, n, fmt, I, O, 0) &&
+                    coli_vk_gguf_ensure(&shared, mem, bytes, 1, fmt, I, O, 0) &&
                     coli_vk_imported_bytes() == before + bytes &&
                     vkc_begin() && vkc_zero(Y, yo, (size_t)S * O) &&
                     vkc_matmul(shared, X, xo, Y, yo, S) && vkc_submit(1);

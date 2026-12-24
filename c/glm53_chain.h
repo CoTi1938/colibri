@@ -184,7 +184,7 @@ static ColiVkTensor *g53c_tensor(const Mat *wc) {
         const void *src = rows ? (const void *)rows : (const void *)w->q4;
         /* g53_dho_drop leaves G53_GGML weights in the resident model. */
         const size_t held = !rows && w->resident ? (size_t)gq_row_bytes(t, w->columns) * w->rows : 0;
-        int ok = coli_vk_gguf_ensure((ColiVkTensor **)&w->vk, src, held, f, w->columns, w->rows, g_g53c_dev);
+        int ok = coli_vk_gguf_ensure((ColiVkTensor **)&w->vk, src, held, 1, f, w->columns, w->rows, g_g53c_dev);
         free(rows);
         return ok ? (ColiVkTensor *)w->vk : NULL;
     }

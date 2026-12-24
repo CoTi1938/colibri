@@ -722,7 +722,7 @@ static ColiVkTensor *q38_vk_tensor(const Q38Weight *weight) {
         /* q38_dho_drop keeps the CPU copy of the chain's GGUF blocks. */
         const size_t held=!rows&&w->owns_data&&w->vk_res
             ? (size_t)gq_row_bytes(w->gq_type,w->cols)*w->rows : 0;
-        ok=coli_vk_gguf_ensure(t,wq,held,fmt,w->cols,w->rows,g_q38_vk_dev);
+        ok=coli_vk_gguf_ensure(t,wq,held,1,fmt,w->cols,w->rows,g_q38_vk_dev);
     }else{
         ok=g_q38_vk_dev?coli_vk_tensor_ensure2(t,wq,sc,fmt,w->cols,w->rows,0)
                        :coli_vk_tensor_ensure(t,wq,sc,fmt,w->cols,w->rows,0);
