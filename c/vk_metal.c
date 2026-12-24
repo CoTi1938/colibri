@@ -498,13 +498,17 @@ int vkm_mm(const ColiVkTensor *t, q36_tensor *x, size_t xo, q36_tensor *y, size_
     if (t->O >= 128 && t->I >= 128) {
         int g64 = t->fmt == 4 && t->gs == 64;
         uint32_t rows = S >= 8 ? 8 : S >= 4 ? 4 : 1;
-        if (t->O % 4 == 0 && (t->fmt == 10 || t->fmt == 11 || t->fmt == 14)) {
-            static const char *const names[3][3] = {
+        const int g32 = t->gs == 32 && t->I % 32 == 0 && (t->fmt == 7 || t->fmt == 13);
+        if (t->O % 4 == 0 && (g32 || t->fmt == 10 || t->fmt == 11 || t->fmt == 14)) {
+            static const char *const names[][3] = {
                 {"vkc_f10_r1", "vkc_f10_r4", "vkc_f10_r8"},
                 {"vkc_f11_r1", "vkc_f11_r4", "vkc_f11_r8"},
                 {"vkc_f14_r1", "vkc_f14_r4", "vkc_f14_r8"},
+                {"vkc_mx4_r1", "vkc_mx4_r4", "vkc_mx4_r8"},
+                {"vkc_i8g32_r1", "vkc_i8g32_r4", "vkc_i8g32_r8"},
             };
-            const char *tile = names[t->fmt == 10 ? 0 : t->fmt == 11 ? 1 : 2][rows == 1 ? 0 : rows == 4 ? 1 : 2];
+            const int type = g32 ? (t->fmt == 7 ? 3 : 4) : t->fmt == 10 ? 0 : t->fmt == 11 ? 1 : 2;
+            const char *tile = names[type][rows == 1 ? 0 : rows == 4 ? 1 : 2];
             if (q36_chain_run(tile, bufs, 4, &a, sizeof a, groups((uint64_t)t->O, 16), groups((uint64_t)S, rows),
                               1, 128, 1, 1)) return 1;
         }

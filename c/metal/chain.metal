@@ -836,7 +836,8 @@ template [[host_name("vkc_qmv_g64")]] kernel vkc_qmv_t vkc_qmv_rows<1, true>;
 template [[host_name("vkc_qmv4_g64")]] kernel vkc_qmv_t vkc_qmv_rows<4, true>;
 template [[host_name("vkc_qmv8_g64")]] kernel vkc_qmv_t vkc_qmv_rows<8, true>;
 
-// Each SIMD group computes R prompt rows by C output channels.
+// Each SIMD group computes R prompt rows by C output channels. With
+// 32-weight scales all lanes use the same scale for a given channel.
 // The host requires whole output tiles. Tail rows repeat the last valid
 // input and skip the store. Lanes still take i = lane + 32*k and reduce in the original order.
 template <int R, int C, int F>
@@ -856,7 +857,15 @@ kernel void vkc_float_tile(device const float *x [[buffer(0)]], device const uch
         float a[C];
         for (int c = 0; c < C; c++) {
             device const uchar *wr = row + c * ulong(p.rb);
-            if (F == 10) a[c] = ((device const float *)wr)[i];
+            if (F == 13 || F == 7) {
+                float v;
+                if (F == 13) v = float(as_type<char>(wr[i]));
+                else {
+                    uchar b = wr[i >> 1];
+                    v = vkc_mx4((i & 1) ? (b >> 4) : (b & 15));
+                }
+                a[c] = v * sc[ulong(o + c) * ulong(p.I >> 5) + uint(i >> 5)];
+            } else if (F == 10) a[c] = ((device const float *)wr)[i];
             else if (F == 11) a[c] = as_type<float>(uint(((device const ushort *)wr)[i]) << 16);
             else a[c] = float(((device const half *)wr)[i]);
         }
@@ -881,6 +890,12 @@ template [[host_name("vkc_f11_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 11>
 template [[host_name("vkc_f14_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 14>;
 template [[host_name("vkc_f14_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 14>;
 template [[host_name("vkc_f14_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 14>;
+template [[host_name("vkc_mx4_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 7>;
+template [[host_name("vkc_mx4_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 7>;
+template [[host_name("vkc_mx4_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 7>;
+template [[host_name("vkc_i8g32_r1")]] kernel vkc_float_t vkc_float_tile<1, 4, 13>;
+template [[host_name("vkc_i8g32_r4")]] kernel vkc_float_t vkc_float_tile<4, 4, 13>;
+template [[host_name("vkc_i8g32_r8")]] kernel vkc_float_t vkc_float_tile<8, 4, 13>;
 
 // ---- chain_sconv.comp: Inkling's depthwise causal short convolution, residual inside, in place, its ring carried
 // (mode 0, a thread a channel; with n > 0 the ring after each row s also at ring_off + (s+1)*n), x *= fc (mode 1),

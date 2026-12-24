@@ -144,6 +144,42 @@ static void mc_region_order(void) {
     vkc_free(b);
 }
 
+/* O + 1 forces the generic projection. Its first O channels have exactly
+ * the same weights and scales as the tiled matrix. Check every bit across
+ * row cutovers and the tail of the last threadgroup. */
+static void mc_group32(int fmt) {
+    enum { I = 160, O = 132, S = 33, X0 = 3, Y0 = 5 };
+    const unsigned saved = rng;
+    const int steps[] = {1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 33};
+    uint8_t bytes[(O + 1) * I];
+    float scales[(O + 1) * (I / 32)];
+    for (size_t j = 0; j < sizeof bytes; j++) bytes[j] = (uint8_t)rnd();
+    for (size_t j = 0; j < sizeof scales / sizeof *scales; j++)
+        scales[j] = (j % 17) ? (1.f + frnd()) * 0.037f : 0.f;
+    float *x = fvec(S * I + X0, 1.f);
+    VkcBuf *X = up(x, S * I + X0);
+    VkcBuf *A = vkc_buf((S * O + Y0) * sizeof(float), VKC_DEV);
+    VkcBuf *B = vkc_buf((S * (O + 1) + Y0) * sizeof(float), VKC_DEV);
+    ColiVkTensor *a = NULL, *b = NULL;
+    int ok = X && A && B && coli_vk_tensor_ensure(&a, bytes, scales, fmt, I, O, 32) &&
+             coli_vk_tensor_ensure(&b, bytes, scales, fmt, I, O + 1, 32);
+    CHECK(ok, "group-32 matrices, format %d", fmt);
+    for (size_t j = 0; ok && j < sizeof steps / sizeof *steps; j++) {
+        int n = steps[j];
+        ok = vkc_begin() && vkc_matmul(a, X, X0, A, Y0, n) && vkc_matmul(b, X, X0, B, Y0, n) && vkc_submit(1);
+        float *got = ok ? down(A, Y0, n * O) : NULL;
+        float *ref = ok ? down(B, Y0, n * (O + 1)) : NULL;
+        int equal = got && ref;
+        for (int r = 0; equal && r < n; r++)
+            equal = !memcmp(got + r * O, ref + r * (O + 1), O * sizeof(float));
+        CHECK(equal, "group-32 projection, format %d, rows %d", fmt, n);
+        free(got); free(ref);
+    }
+    coli_vk_tensor_free(a); coli_vk_tensor_free(b);
+    vkc_free(X); vkc_free(A); vkc_free(B); free(x);
+    rng = saved;
+}
+
 /* y = x W^T on float weights and on Q8_0 blocks (an f16 scale and 32 int8), at offsets */
 static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
     float *x = fvec((size_t)S * I + xo, 1.f), *wf = fvec((size_t)I * O, 1.f);
@@ -306,6 +342,8 @@ int main(void) {
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
     mc_i8_blocks();
+    mc_group32(7);
+    mc_group32(13);
     mc_nvfp4_host();
     mc_transfers();
     mc_uploads();
