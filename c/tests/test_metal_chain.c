@@ -50,6 +50,42 @@ static void mc_i8_blocks(void) {
 #endif
 }
 
+static void mc_neon32_rows(void) {
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+    enum { I = 2560, R = 8, STRIDE = 3 };
+    const unsigned saved = rng;
+    const int types[] = {GQ_Q2_0, GQ_IQ2_S, GQ_IQ2_XXS, GQ_IQ4_NL};
+    float *inputs = fvec(I * R, 1.f);
+    gq_act a = {0};
+    int ok = gq_act_set(&a, inputs, R, I) == 0;
+    CHECK(ok, "allocating test activations");
+    for (unsigned k = 0; ok && k < sizeof types / sizeof *types; k++) {
+        const int t = types[k], bytes = GQ_TYPES[t].bytes;
+        const int64_t n = gq_row_bytes(t, I);
+        uint8_t raw[I + 1], *row = raw + 1;
+        int8_t w[I];
+        float scales[I / 16], mins[I / 16], values[I], got[R * STRIDE];
+        for (int j = 0; j < n; j++) row[j] = (uint8_t)rnd();
+        for (int j = 1; j < n; j += bytes) row[j] &= 0xfb;
+        CHECK(!gq_dequant_row(t, row, values, I) && !gq_unpack_row(t, row, I, w, scales, mins),
+              "unpacking type %d", t);
+        int j = 0;
+        while (j < I && values[j] == scales[j / 16] * (float)w[j]) j++;
+        CHECK(j == I, "type %d differs at column %d", t, j);
+        for (a.S = 1; a.S <= R; a.S++) {
+            gq_row_all(got, STRIDE, &a, row, t, I);
+            for (int r = 0; r < a.S; r++) {
+                float ref = gq_dot_i8(w, scales, mins, 0, a.q + r*I, a.d + r*(I / 32), a.s + r*(I / 16), I);
+                CHECK(!memcmp(&ref, got + r*STRIDE, sizeof ref), "type %d, rows %d, row %d", t, a.S, r);
+            }
+        }
+    }
+    gq_act_free(&a);
+    free(inputs);
+    rng = saved;
+#endif
+}
+
 /* CPU part of a mixed Metal step. Exercise every scale code, unaligned
  * GGUF rows and the dimensions of Inkling's NVFP4 experts. */
 static void mc_nvfp4_host(void) {
@@ -342,6 +378,7 @@ int main(void) {
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
     mc_i8_blocks();
+    mc_neon32_rows();
     mc_group32(7);
     mc_group32(13);
     mc_nvfp4_host();

@@ -616,6 +616,7 @@ static inline int gq_quant_block_neon(const float *v, int8_t *q, float *d, int32
     }
     return 1;
 }
+static int gq_rows_i8_neon(int t, const uint8_t *src, int rows, int cols, float mul, int8_t *dst, float *sc);
 #endif
 
 /* One matrix of ggml rows (or of a GQ_*_R16 form) as int8 with one f32 scale per 32 weights (the Vulkan tier's
@@ -623,6 +624,9 @@ static inline int gq_quant_block_neon(const float *v, int8_t *q, float *d, int32
  * Qwen3.6's unsloth levels (IQ1_M to Q8_0): +0.4-0.55% relative error on top of each
  * level's own against Q8_0, and exactly the weights for Q8_0; int4 would add 7-10%. */
 static void gq_rows_i8(int t, const uint8_t *src, int rows, int cols, float mul, int8_t *dst, float *sc) {
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    if (gq_rows_i8_neon(t, src, rows, cols, mul, dst, sc)) return;
+#endif
     const int64_t rb = gq_row_bytes(t, cols); const int ng = cols / 32;
     #pragma omp parallel
     {
@@ -874,6 +878,85 @@ static inline void gq_set_g(float *sw, float *mw, int g0, int ng, float s, float
  * per-layer state of the AVX2, scalar and NEON builds. */
 #define GQ_SIGN8(v) (GGML_SIGN8 + 8 * (v))
 static inline void gq_sign8_init(void) {}
+#if defined(__aarch64__) && defined(__ARM_NEON)
+/* One group in registers, usable by both the CPU dot and the tier's
+ * int8 conversion. IQ2_S has a separate scale for each half. */
+typedef struct { int8x16_t lo, hi; float sl, sh; } GqNeon32;
+static inline int gq_neon32_ok(int t) {
+    return t == GQ_Q2_0 || t == GQ_IQ4_NL || t == GQ_IQ2_S || t == GQ_IQ2_XXS;
+}
+static inline GqNeon32 gq_neon32(int t, const uint8_t *b, int g, float d) {
+    if (t == GQ_Q2_0) {
+        /* Each byte stores four consecutive values, least significant pair first. */
+        const uint8x8_t q = vld1_u8(b + 2 + 8*g), mask = vdup_n_u8(3);
+        const uint8x8x2_t ac = vzip_u8(vand_u8(q, mask), vand_u8(vshr_n_u8(q, 4), mask));
+        const uint8x8x2_t bd = vzip_u8(vand_u8(vshr_n_u8(q, 2), mask), vshr_n_u8(q, 6));
+        const uint8x16_t a = vcombine_u8(ac.val[0], ac.val[1]), z = vcombine_u8(bd.val[0], bd.val[1]);
+        const int8x16_t bias = vdupq_n_s8(1);
+        return (GqNeon32){vsubq_s8(vreinterpretq_s8_u8(vzip1q_u8(a, z)), bias),
+                          vsubq_s8(vreinterpretq_s8_u8(vzip2q_u8(a, z)), bias), d, d};
+    }
+    if (t == GQ_IQ4_NL) {
+        const int8x16_t table = vld1q_s8(GGML_KVALUES_IQ4NL);
+        const uint8x16_t q = vld1q_u8(b + 2);
+        return (GqNeon32){vqtbl1q_s8(table, vandq_u8(q, vdupq_n_u8(15))),
+                          vqtbl1q_s8(table, vshrq_n_u8(q, 4)), d, d};
+    }
+    int8x8_t v[4];
+    float sl, sh;
+    if (t == GQ_IQ2_S) {
+        const uint8_t *q = b + 2 + 4*g;
+        const unsigned high = b[66 + g], s = b[74 + g];
+        sl = d * (0.5f + (float)(s & 15)) * 0.25f;
+        sh = d * (0.5f + (float)(s >> 4)) * 0.25f;
+        for (int j = 0; j < 4; j++) {
+            const int index = q[j] | (((high >> (2*j)) & 3) << 8);
+            const int8x8_t grid = vreinterpret_s8_u8(vld1_u8(GGML_IQ2S_GRID + 8*index));
+            v[j] = vmul_s8(grid, vld1_s8(GQ_SIGN8(q[32 + j])));
+        }
+    } else {   /* IQ2_XXS */
+        const uint8_t *q = b + 2 + 8*g;
+        const uint32_t s = gq_rd32(q + 4);
+        sl = sh = d * (0.5f + (float)(s >> 28)) * 0.25f;
+        for (int j = 0; j < 4; j++) {
+            const int8x8_t grid = vreinterpret_s8_u8(vld1_u8(GGML_IQ2XXS_GRID + 8*q[j]));
+            v[j] = vmul_s8(grid, vld1_s8(GQ_SIGN8(GGML_KSIGNS_IQ2XS[(s >> (7*j)) & 127])));
+        }
+    }
+    return (GqNeon32){vcombine_s8(v[0], v[1]), vcombine_s8(v[2], v[3]), sl, sh};
+}
+static inline void gq_neon_to_float(float *dst, int8x16_t v, float scale) {
+    int16x8_t lo = vmovl_s8(vget_low_s8(v)), hi = vmovl_high_s8(v);
+    vst1q_f32(dst,      vmulq_n_f32(vcvtq_f32_s32(vmovl_s16(vget_low_s16(lo))), scale));
+    vst1q_f32(dst + 4,  vmulq_n_f32(vcvtq_f32_s32(vmovl_high_s16(lo)), scale));
+    vst1q_f32(dst + 8,  vmulq_n_f32(vcvtq_f32_s32(vmovl_s16(vget_low_s16(hi))), scale));
+    vst1q_f32(dst + 12, vmulq_n_f32(vcvtq_f32_s32(vmovl_high_s16(hi)), scale));
+}
+/* The same float values as gq_dequant_row, consumed 32 at a time. No
+ * per-thread row allocation. A nonfinite scale defers to the reference. */
+static inline int gq_block_i8_neon(int t, const uint8_t *b, float mul, int8_t *dst, float *sc) {
+    const float d = gq_f16(gq_rd16(b));
+    for (int g = 0; g < GQ_TYPES[t].blck / 32; g++) {
+        const GqNeon32 w = gq_neon32(t, b, g, d);
+        float values[32], scale;
+        gq_neon_to_float(values, w.lo, w.sl);
+        gq_neon_to_float(values + 16, w.hi, w.sh);
+        if (!gq_quant_block_neon(values, dst + 32*g, &scale, NULL)) return 0;
+        sc[g] = scale * mul;
+    }
+    return 1;
+}
+static int gq_rows_i8_neon(int t, const uint8_t *src, int rows, int cols, float mul, int8_t *dst, float *sc) {
+    if (!gq_neon32_ok(t) || cols % GQ_TYPES[t].blck) return 0;
+    const int bl = GQ_TYPES[t].blck, bytes = GQ_TYPES[t].bytes;
+    const int64_t blocks = (int64_t)rows * (cols / bl);
+    int failed = 0;
+    #pragma omp parallel for schedule(static) reduction(|:failed)
+    for (int64_t i = 0; i < blocks; i++)
+        failed |= !gq_block_i8_neon(t, src + i*bytes, mul, dst + i*bl, sc + i*(bl / 32));
+    return !failed;
+}
+#endif
 #if defined(__AVX2__)
 /* the four sign bytes (bit j of byte k: element 8k+j negative) applied to 32 grid bytes as a
  * byte mask and a conditional negation, (v ^ m) - m: the values of _mm256_sign_epi8 against
@@ -1299,15 +1382,14 @@ GQ_EXACT_FN static void gq_ublk(int t, const uint8_t *b, int8_t *w, float *sw, f
             vst1q_s8(w + 32 * ib, vqtbl1q_s8(tab, vandq_u8(v, vdupq_n_u8(15)))); vst1q_s8(w + 32 * ib + 16, vqtbl1q_s8(tab, vshrq_n_u8(v, 4)));
         }
         return; }
-    case GQ_IQ2_XXS: {
-        gq_sign8_init(); const float d = gq_f16(gq_rd16(b)); const uint8_t *qs = b + 2;
-        for (int ib = 0; ib < 8; ib++) {
-            uint32_t a0 = gq_rd32(qs + 8 * ib), a1 = gq_rd32(qs + 8 * ib + 4);
-            gq_set_g(sw, mw, 2 * ib, 2, d * (0.5f + (float)(a1 >> 28)) * 0.25f, 0.f);
-            for (int l = 0; l < 4; l++) {
-                int8x8_t g = vreinterpret_s8_u8(vld1_u8(GGML_IQ2XXS_GRID + 8 * ((a0 >> (8 * l)) & 0xFF)));
-                vst1_s8(w + 32 * ib + 8 * l, vmul_s8(g, vld1_s8(GQ_SIGN8(GGML_KSIGNS_IQ2XS[(a1 >> (7 * l)) & 127]))));
-            }
+    case GQ_Q2_0: case GQ_IQ2_XXS: case GQ_IQ2_S: {
+        const float d = gq_f16(gq_rd16(b));
+        for (int g = 0; g < GQ_TYPES[t].blck / 32; g++) {
+            const GqNeon32 p = gq_neon32(t, b, g, d);
+            vst1q_s8(w + 32*g, p.lo);
+            vst1q_s8(w + 32*g + 16, p.hi);
+            sw[2*g] = p.sl; sw[2*g + 1] = p.sh;
+            mw[2*g] = mw[2*g + 1] = 0.f;
         }
         return; }
     case GQ_IQ2_XS: {
@@ -1317,15 +1399,6 @@ GQ_EXACT_FN static void gq_ublk(int t, const uint8_t *b, int8_t *w, float *sw, f
             if (!(k & 1)) { int s = (sc[si >> 1] >> (4 * (si & 1))) & 0x0F; sw[si] = d * (0.5f + (float)s) * 0.25f; mw[si] = 0.f; }
             int8x8_t g = vreinterpret_s8_u8(vld1_u8(GGML_IQ2XS_GRID + 8 * (q & 511)));
             vst1_s8(w + 8 * k, vmul_s8(g, vld1_s8(GQ_SIGN8(GGML_KSIGNS_IQ2XS[q >> 9]))));
-        }
-        return; }
-    case GQ_IQ2_S: {
-        gq_sign8_init(); const float d = gq_f16(gq_rd16(b)); const uint8_t *qs = b + 2, *sg = b + 34, *qh = b + 66, *sc = b + 74;
-        for (int k = 0; k < 32; k++) {
-            int si = k >> 1;
-            if (!(k & 1)) { int s = (sc[si >> 1] >> (4 * (si & 1))) & 0x0F; sw[si] = d * (0.5f + (float)s) * 0.25f; mw[si] = 0.f; }
-            int idx = qs[k] | (((qh[k >> 2] >> (2 * (k & 3))) & 3) << 8);
-            vst1_s8(w + 8 * k, vmul_s8(vreinterpret_s8_u8(vld1_u8(GGML_IQ2S_GRID + 8 * idx)), vld1_s8(GQ_SIGN8(sg[k]))));
         }
         return; }
     case GQ_IQ3_XXS: {
@@ -2672,6 +2745,38 @@ GQ_EXACT_FN static int gq_row_512(float *y, int ystride, const gq_act *a, const 
 }
 #endif
 #if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+/* Cold experts often have only a handful of input rows. Consume both
+ * halves in gq_dot_i8 order, reusing the unpacked values across those
+ * rows. As in that dot, don't combine the two integer products. */
+static inline __attribute__((always_inline)) void gq_dot_neon32(float *y, int stride, const gq_act *a,
+        const uint8_t *row, int t, int I, int n) {
+    float32x4_t acc[8] = {0};
+    const int bl = GQ_TYPES[t].blck, bytes = GQ_TYPES[t].bytes;
+    for (int col = 0; col < I; col += bl, row += bytes) {
+        const float d = gq_f16(gq_rd16(row));
+        for (int g = 0; g < bl / 32; g++) {
+            const GqNeon32 w = gq_neon32(t, row, g, d);
+            for (int r = 0; r < n; r++) {
+                const int64_t j = (int64_t)r * I + col + 32*g;
+                const float dx = a->d[j / 32];
+                const int32x4_t lo = vdotq_s32(vdupq_n_s32(0), w.lo, vld1q_s8(a->q + j));
+                const int32x4_t hi = vdotq_s32(vdupq_n_s32(0), w.hi, vld1q_s8(a->q + j + 16));
+                acc[r] = vmlaq_n_f32(acc[r], vcvtq_f32_s32(lo), w.sl * dx);
+                acc[r] = vmlaq_n_f32(acc[r], vcvtq_f32_s32(hi), w.sh * dx);
+            }
+        }
+    }
+    for (int r = 0; r < n; r++) y[(int64_t)r * stride] = vaddvq_f32(acc[r]);
+}
+static void gq_small_neon32(float *y, int stride, const gq_act *a, const uint8_t *row, int t, int I) {
+    /* A fixed row count lets the compiler keep all sums in registers. */
+#define GQ_NEON_32_ROWS(N) case N: gq_dot_neon32(y, stride, a, row, t, I, N); break
+    switch (a->S) {
+        GQ_NEON_32_ROWS(1); GQ_NEON_32_ROWS(2); GQ_NEON_32_ROWS(3); GQ_NEON_32_ROWS(4);
+        GQ_NEON_32_ROWS(5); GQ_NEON_32_ROWS(6); GQ_NEON_32_ROWS(7); GQ_NEON_32_ROWS(8);
+    }
+#undef GQ_NEON_32_ROWS
+}
 /* A nonresident NVFP4 expert can run on the CPU while Metal handles the
  * resident choices. Decode a 16-weight group into registers and consume it
  * immediately. Keep gq_dot_i8's four lanes and scale/FMA order exactly. */
@@ -2695,6 +2800,10 @@ static inline float gq_nvfp4_neon(const uint8_t *row, const int8_t *xq, const fl
 #endif
 static inline void gq_row_all(float *y, int ystride, const gq_act *a, const uint8_t *row, int t, int I) {
 #if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+    if (a->S > 0 && a->S <= 8 && gq_neon32_ok(t) && I % GQ_TYPES[t].blck == 0) {
+        gq_small_neon32(y, ystride, a, row, t, I);
+        return;
+    }
     if (t == GQ_NVFP4 && a->S == 1 && I % 64 == 0) {
         y[0] = gq_nvfp4_neon(row, a->q, a->d, I);
         return;
