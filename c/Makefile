@@ -3376,7 +3376,23 @@ vk_tier_metal.o: vk_tier.c vk_tier.h vk_metal_int.h qwen36_gpu.h backend_vulkan.
 	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -DVKT_NO_GIVE_BACK=1 -DVKT_METAL_ROWS=1 -c vk_tier.c -o $@
 vk_metal_stubs.o: vk_metal_stubs.c backend_vulkan.h vk_chain.h vk_tier.h .build-config
 	$(CC) $(CFLAGS) $(CHAIN_METAL_CFLAGS) -std=gnu2x -c vk_metal_stubs.c -o $@
-tests/test_metal_chain$(EXE): tests/test_metal_chain.c $(CHAIN_METAL_OBJ) $(VK_OBJ)
+# Each engine compiles the chain into its own translation unit. Keep
+# incremental Metal builds in step with the shared readers and adapters.
+# The deepseek-v4 sub-build generates its own dependency files.
+ifneq ($(strip $(CHAIN_METAL_OBJ)),)
+$(addsuffix $(EXE),colibri glm53 hy4_flash inkling kimi_k3 mimo olmoe qwen38 deepseek_v41): vk_tier.h ggml_quants.h st.h mac_read.h gguf.h
+$(addsuffix $(EXE),colibri glm53 hy4_flash inkling olmoe qwen38 deepseek_v41): vk_gguf.h
+$(addsuffix $(EXE),glm53 hy4_flash inkling mimo qwen38): mac_expert_io.h
+colibri$(EXE): glm_chain.h
+glm53$(EXE): glm53_chain.h ggml_view.h
+hy4_flash$(EXE): hy4_chain.h ggml_view.h
+inkling$(EXE): inkling_chain.h inkling2_chain.h
+deepseek_v41$(EXE): deepseek_v41_chain.h ggml_view.h
+mimo$(EXE): mimo_chain.h ggml_view.h
+olmoe$(EXE): olmoe_chain.h ggml_view.h
+qwen38$(EXE): qwen38_core.h qwen38_chain.h
+endif
+tests/test_metal_chain$(EXE): tests/test_metal_chain.c $(CHAIN_METAL_OBJ) $(VK_OBJ) vk_gguf.h vk_metal_read.h ggml_view.h mac_expert_io.h
 	@[ "$(METAL)" = 1 ] && [ "$(VK)" != 1 ] || { echo "tests/test_metal_chain needs METAL=1 (and no VK=1)" >&2; exit 1; }
 	$(CC) $(CFLAGS) -O1 -DCOLI_VULKAN $< $(CHAIN_METAL_OBJ) $(VK_OBJ) -o $@ $(LDFLAGS)
 .PHONY: metal-chain-check
