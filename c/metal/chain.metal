@@ -1489,11 +1489,8 @@ static inline float xb_bf16r(float f) {
     if ((u & 0x7f800000u) != 0x7f800000u) u += 0x7fffu + ((u >> 16) & 1u);
     return as_type<float>(u & 0xffff0000u);
 }
-kernel void vkc_xb_act(device float *gate [[buffer(0)]], device const float *up [[buffer(1)]],
-                       constant vkc_xb_act_args &p [[buffer(15)]], uint gid [[thread_position_in_grid]]) {
-    int i = int(gid);
-    if (i >= p.n) return;
-    float gt = gate[i], ut = up[i], h;
+static inline float vkc_xb_point(float gt, float ut, constant vkc_xb_act_args &p) {
+    float h;
     if (p.act == 1) {
         h = p.a * xb_situ_tanh(gt / p.a) * (1.0f / (1.0f + exp(-gt))) * (p.b * xb_situ_tanh(ut / p.b));
     } else if (p.act == 2) {
@@ -1509,8 +1506,72 @@ kernel void vkc_xb_act(device float *gate [[buffer(0)]], device const float *up 
         }
         h = (gt / (1.0f + exp(-gt))) * ut;
     }
-    gate[i] = h;
+    return h;
 }
+kernel void vkc_xb_act(device float *gate [[buffer(0)]], device const float *up [[buffer(1)]],
+                       constant vkc_xb_act_args &p [[buffer(15)]], uint gid [[thread_position_in_grid]]) {
+    int i = int(gid);
+    if (i >= p.n) return;
+    gate[i] = vkc_xb_point(gate[i], up[i], p);
+}
+
+// Gate and up reuse the same input. Two channels from each matrix give
+// the four accumulators per row of vkc_float_tile. Each dot keeps the
+// lane order and the full SIMD reduction before the activation.
+struct vkc_gu_args { int first, S, D, I; vkc_xb_act_args act; };
+template <int F>
+inline float xb_w32(device const uchar *w, device const float *sc, uint i) {
+    float v;
+    if (F == 13) v = float(as_type<char>(w[i]));
+    else {
+        const uchar pair = w[i >> 1];
+        v = vkc_mx4((i & 1) ? pair >> 4 : pair & 15);
+    }
+    return v * sc[i >> 5];
+}
+template <int R, int F>
+kernel void xb_gu32(device const float *x [[buffer(0)]], device const uchar *gate [[buffer(1)]],
+                    device const float *sgate [[buffer(2)]], device const uchar *up [[buffer(3)]],
+                    device const float *sup [[buffer(4)]], device float *y [[buffer(5)]],
+                    constant vkc_gu_args &p [[buffer(15)]], uint2 wg [[threadgroup_position_in_grid]],
+                    uint simd [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]],
+                    uint nsg [[simdgroups_per_threadgroup]]) {
+    int o = int(wg.x * nsg + simd) * 2, s = int(wg.y) * R;
+    if (o >= p.I || s >= p.S) return;
+    uint ix[R];
+    for (int r = 0; r < R; r++) ix[r] = uint(p.first + min(p.S - 1, s + r)) * uint(p.D);
+    float ag[R][2] = {}, au[R][2] = {};
+    for (uint j = lane; j < uint(p.D); j += 32) {
+        float g[2], u[2];
+        for (int c = 0; c < 2; c++) {
+            const uint i = uint(o + c) * uint(p.D) + j;
+            g[c] = xb_w32<F>(gate, sgate, i);
+            u[c] = xb_w32<F>(up, sup, i);
+        }
+        for (int r = 0; r < R; r++) {
+            float v = x[ix[r] + j];
+            for (int c = 0; c < 2; c++) {
+                ag[r][c] += v * g[c];
+                au[r][c] += v * u[c];
+            }
+        }
+    }
+    for (int r = 0; r < R; r++)
+        for (int c = 0; c < 2; c++) {
+            float gt = simd_sum(ag[r][c]), ut = simd_sum(au[r][c]);
+            if (lane == 0 && s + r < p.S)
+                y[uint(p.first + s + r) * uint(p.I) + o + c] = vkc_xb_point(gt, ut, p.act);
+        }
+}
+typedef decltype(xb_gu32<8, 13>) vkc_gu32_t;
+template [[host_name("vkc_gu7_r1")]] kernel vkc_gu32_t xb_gu32<1, 7>;
+template [[host_name("vkc_gu7_r2")]] kernel vkc_gu32_t xb_gu32<2, 7>;
+template [[host_name("vkc_gu7_r4")]] kernel vkc_gu32_t xb_gu32<4, 7>;
+template [[host_name("vkc_gu7_r8")]] kernel vkc_gu32_t xb_gu32<8, 7>;
+template [[host_name("vkc_gu13_r1")]] kernel vkc_gu32_t xb_gu32<1, 13>;
+template [[host_name("vkc_gu13_r2")]] kernel vkc_gu32_t xb_gu32<2, 13>;
+template [[host_name("vkc_gu13_r4")]] kernel vkc_gu32_t xb_gu32<4, 13>;
+template [[host_name("vkc_gu13_r8")]] kernel vkc_gu32_t xb_gu32<8, 13>;
 
 // ---- chain_mla.comp: multi-head latent attention's core over the latent and rope caches (mode 0), RoPE from a host
 // table over segments (mode 1), LayerNorm over segments (mode 2); the push constants' 32 words as the shader reads

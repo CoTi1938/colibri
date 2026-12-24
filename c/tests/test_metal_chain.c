@@ -444,6 +444,52 @@ static ColiVkTensor *xb_tensor(int fmt, int I, int O, double *wd) {
     }
     return coli_vk_tensor_commit(&t, 1) ? t : NULL;
 }
+/* Append one expert with a different format to force separate projections.
+ * The preceding experts must give the same output, including the last bits
+ * of the three activations and the tail tiles. */
+static void mc_xb_group32(int fmt, int act, float limit) {
+    enum { D = 256, I = 128, NE = 8, MAX_ROWS = 64 };
+    const int rows[NE] = {1, 2, 3, 4, 7, 8, 17, 1};
+    const unsigned saved = rng;
+    ColiVkExpert *ex[NE] = {0};
+    int ok = coli_vk_xb_init(D, I, act, limit, 2.5f, 3.f), count = 0;
+    for (int n = 1; n <= 8; n *= 2) {
+        char name[32];
+        snprintf(name, sizeof name, "vkc_gu%d_r%d", fmt, n);
+        CHECK(q36_chain_ready(name), "load gate and up kernel %s", name);
+    }
+    for (int e = 0; ok && e < NE; e++) {
+        int f = e == NE - 1 ? (fmt == 7 ? 13 : 7) : fmt;
+        ColiVkTensor *t[3] = {NULL};
+        for (int k = 0; ok && k < 3; k++) {
+            uint8_t bytes[D * I];
+            float sc[D * I / 32];
+            for (size_t i = 0; i < sizeof bytes; i++) bytes[i] = (uint8_t)rnd();
+            for (size_t i = 0; i < sizeof sc / sizeof *sc; i++)
+                sc[i] = i % 11 ? (f == 7 ? .05f : .002f) * (1.f + frnd()) : 0.f;
+            ok = coli_vk_tensor_ensure(&t[k], bytes, sc, f, k < 2 ? D : I, k < 2 ? I : D, 32);
+        }
+        if (ok) ex[e] = coli_vk_xb_expert(t[0], t[1], t[2]);
+        if (!ex[e]) {
+            for (int k = 0; k < 3; k++) coli_vk_tensor_free(t[k]);
+            ok = 0;
+        }
+        count += rows[e];
+    }
+    const float *xr[MAX_ROWS], *yr[MAX_ROWS];
+    float *x = fvec(MAX_ROWS * D, 1.f), first[MAX_ROWS * D], weights[MAX_ROWS];
+    for (int j = 0; j < count; j++) { xr[j] = x + j * D; weights[j] = frnd(); }
+    double ms;
+    ok = ok && coli_vk_xb_issue_w(ex, rows, NE - 1, xr, weights) && coli_vk_xb_join(yr, &ms);
+    for (int j = 0; ok && j < count - 1; j++) memcpy(first + j * D, yr[j], D * sizeof(float));
+    ok = ok && coli_vk_xb_issue_w(ex, rows, NE, xr, weights) && coli_vk_xb_join(yr, &ms);
+    for (int j = 0; ok && j < count - 1; j++) ok = !memcmp(first + j * D, yr[j], D * sizeof(float));
+    CHECK(ok, "group-32 expert output, format %d, activation %d, limit %.1f", fmt, act, limit);
+    for (int i = 0; i < NE; i++) coli_vk_xb_expert_free(ex[i]);
+    free(x);
+    rng = saved;
+}
+
 static void mc_xb(int fmt, int act, float limit, int NE) {
     enum { D = 256, I = 128, NEMAX = 12 };
     int rows[NEMAX], R = 0;
@@ -649,6 +695,12 @@ int main(void) {
     }
     mc_xb(10, COLI_VK_ACT_SWIGLU, 0.f, 3); mc_xb(108, COLI_VK_ACT_SWIGLU, 0.f, 3); mc_xb(108, COLI_VK_ACT_SWIGLU, 0.f, 11);
     mc_xb(108, COLI_VK_ACT_SWIGLU, 0.5f, 3); mc_xb(10, COLI_VK_ACT_SITU, 0.f, 3);
+    for (int f = 7; f <= 13; f += 6) {
+        mc_xb_group32(f, COLI_VK_ACT_SWIGLU, 0.f);
+        mc_xb_group32(f, COLI_VK_ACT_SWIGLU, .5f);
+        mc_xb_group32(f, COLI_VK_ACT_SITU, 0.f);
+        mc_xb_group32(f, COLI_VK_ACT_SWIGLU_V4, .75f);
+    }
     printf("expert batch done (%d failed)\n", fails);
     mc_matmul(10, 1, 192, 70, 0, 0); mc_matmul(10, 3, 128, 96, 64, 128); mc_matmul(10, 40, 256, 160, 0, 0);
     mc_matmul(10, 2, 64, 33, 3, 5);

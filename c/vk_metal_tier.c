@@ -356,8 +356,8 @@ static int xb_proj(const ColiVkTensor *t, q36_tensor *in, int in_w, q36_tensor *
     if (r0 > ins || (size_t)n > ins - r0 || r0 > outs || (size_t)n > outs - r0) return 0;
     return vkm_mm(t, in, r0 * in_w, out, r0 * out_w, n);
 }
-/* COLI_METAL_XB_FUSED (on): a batch whose experts are all slots of one layer's GGUF types, with SwiGLU and no clamp,
- * on the fused kernels; 0 runs every batch an expert at a time */
+/* COLI_METAL_XB_FUSED controls the GGUF slot kernels with unclamped
+ * SwiGLU and the group-32 gate/up kernels. Zero uses separate products. */
 static int xb_fused_on(void) {
     static int on = -1;
     if (on < 0) { const char *e = getenv("COLI_METAL_XB_FUSED"); on = !(e && *e == '0'); }
@@ -397,6 +397,37 @@ static int xb_encode_fused(XbBufs *b, ColiVkExpert *const *ex, const int *rows, 
     }
     return 1;
 }
+/* The packed input row for an expert feeds both of its projections.
+ * Validate the whole batch before dispatch. If any encoding is refused
+ * the ordinary path overwrites all gate and up values. */
+static int xb_gate_up(XbBufs *b, ColiVkExpert *const *ex, const int *rows, int count, size_t total) {
+    if (!xb_fused_on() || XB.D < 128 || XB.I < 128 || XB.D % 32 || XB.I % 4 ||
+        (uint64_t)XB.I * XB.D > UINT32_MAX || total > UINT32_MAX / XB.D || total > (size_t)INT32_MAX / XB.I) return 0;
+    const int fmt = ex[0]->g->fmt;
+    if (fmt != 13 && fmt != 7) return 0;
+    for (int j = 0; j < count; j++) {
+        const ColiVkTensor *g = ex[j]->g, *u = ex[j]->u;
+        if (g->fmt != fmt || u->fmt != fmt || g->gs != 32 || u->gs != 32 || !g->sc || !u->sc ||
+            g->I != XB.D || u->I != XB.D || g->O != XB.I || u->O != XB.I) return 0;
+    }
+    static const char *const names[][4] = {
+        {"vkc_gu7_r1", "vkc_gu7_r2", "vkc_gu7_r4", "vkc_gu7_r8"},
+        {"vkc_gu13_r1", "vkc_gu13_r2", "vkc_gu13_r4", "vkc_gu13_r8"}
+    };
+    int first = 0;
+    for (int j = 0; j < count; j++) {
+        const ColiVkTensor *g = ex[j]->g, *u = ex[j]->u;
+        int n = rows[j], tile = n >= 8 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0;
+        struct { int first, S, D, I; int len, act; float limit, a, b; } p = {
+            first, n, XB.D, XB.I, (int)total * XB.I, XB.act, XB.limit, XB.a, XB.b };
+        q36_tensor *bufs[] = {b->x, g->w, g->sc, u->w, u->sc, b->gt};
+        if (!q36_chain_run(names[fmt == 13][tile], bufs, 6, &p, sizeof p, ((uint32_t)XB.I + 7) / 8,
+                           ((uint32_t)n + (1u << tile) - 1) >> tile, 1, 128, 1, 1)) return 0;
+        first += n;
+    }
+    return 1;
+}
+
 /* the rows packed, every expert's gate and up, the activation over all of them, every expert's down: encoded on the
  * current batch, not yet committed. *total: the rows. 0 when a buffer could not grow or a product was declined. */
 static int xb_encode(XbBufs *b, int grow, ColiVkExpert *const *ex, const int *rows, int count, const float *const *xrows,
@@ -419,13 +450,15 @@ static int xb_encode(XbBufs *b, int grow, ColiVkExpert *const *ex, const int *ro
     }
     int ok = 1;
     size_t r0 = 0;
-    for (int c = 0; ok && c < count; r0 += (size_t)rows[c], c++)
-        ok = xb_proj(ex[c]->g, b->x, D, b->gt, I, r0, rows[c]) && xb_proj(ex[c]->u, b->x, D, b->ut, I, r0, rows[c]);
-    if (ok) {
-        struct { int n, act; float limit, a, b; } ap = {(int)(n * (size_t)I), XB.act, XB.limit, XB.a, XB.b};
-        q36_tensor *bufs[2] = {b->gt, b->ut};
-        ok = q36_chain_run("vkc_xb_act", bufs, 2, &ap, sizeof ap, (uint32_t)((n * (size_t)I + 255) / 256), 1, 1,
-                           256, 1, 1);
+    if (!xb_gate_up(b, ex, rows, count, n)) {
+        for (int c = 0; ok && c < count; r0 += (size_t)rows[c], c++)
+            ok = xb_proj(ex[c]->g, b->x, D, b->gt, I, r0, rows[c]) && xb_proj(ex[c]->u, b->x, D, b->ut, I, r0, rows[c]);
+        if (ok) {
+            struct { int n, act; float limit, a, b; } ap = {(int)(n * (size_t)I), XB.act, XB.limit, XB.a, XB.b};
+            q36_tensor *bufs[2] = {b->gt, b->ut};
+            ok = q36_chain_run("vkc_xb_act", bufs, 2, &ap, sizeof ap, (uint32_t)((n * (size_t)I + 255) / 256), 1, 1,
+                               256, 1, 1);
+        }
     }
     if (ok && XB.act == COLI_VK_ACT_SWIGLU_V4) {   /* each row times its route weight, bf16, E4M3 in blocks of 128 */
         float *w = q36_tensor_data(b->pairs);      /* the fused kernels' entries, unused on this path: the weights */
