@@ -299,14 +299,25 @@ static void mc_region_order(void) {
 /* O + 1 forces the generic projection. Its first O channels have exactly
  * the same weights and scales as the tiled matrix. Check every bit across
  * row cutovers and the tail of the last threadgroup. */
-static void mc_group32(int fmt) {
-    enum { I = 160, O = 132, S = 33, X0 = 3, Y0 = 5 };
+static void mc_tiled_projection(int fmt, int O) {
+    enum { I = 160, S = 33, X0 = 3, Y0 = 5 };
     const unsigned saved = rng;
-    const int steps[] = {1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 33};
-    uint8_t bytes[(O + 1) * I];
-    float scales[(O + 1) * (I / 32)];
-    for (size_t j = 0; j < sizeof bytes; j++) bytes[j] = (uint8_t)rnd();
-    for (size_t j = 0; j < sizeof scales / sizeof *scales; j++)
+    const int steps[] = {1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 33};
+    const size_t size = coli_vk_tensor_row_bytes(fmt, I) * (O + 1);
+    uint8_t *bytes = malloc(size);
+    float *scales = malloc((size_t)(O + 1) * (I / 32) * sizeof(float));
+    if (fmt == 10) {
+        for (size_t j = 0; j < size; j += 4) {
+            float v = frnd();
+            memcpy(bytes + j, &v, 4);
+        }
+    } else if (fmt == 11 || fmt == 14) {
+        for (size_t j = 0; j < size; j += 2) {
+            uint16_t bits = (uint16_t)((rnd() & 0x83ffu) | 0x3c00u);   /* finite in both 16-bit formats */
+            memcpy(bytes + j, &bits, 2);
+        }
+    } else for (size_t j = 0; j < size; j++) bytes[j] = (uint8_t)rnd();
+    for (int j = 0; j < (O + 1) * (I / 32); j++)
         scales[j] = (j % 17) ? (1.f + frnd()) * 0.037f : 0.f;
     float *x = fvec(S * I + X0, 1.f);
     VkcBuf *X = up(x, S * I + X0);
@@ -315,7 +326,7 @@ static void mc_group32(int fmt) {
     ColiVkTensor *a = NULL, *b = NULL;
     int ok = X && A && B && coli_vk_tensor_ensure(&a, bytes, scales, fmt, I, O, 32) &&
              coli_vk_tensor_ensure(&b, bytes, scales, fmt, I, O + 1, 32);
-    CHECK(ok, "group-32 matrices, format %d", fmt);
+    CHECK(ok, "tiled matrices, format %d O %d", fmt, O);
     for (size_t j = 0; ok && j < sizeof steps / sizeof *steps; j++) {
         int n = steps[j];
         ok = vkc_begin() && vkc_matmul(a, X, X0, A, Y0, n) && vkc_matmul(b, X, X0, B, Y0, n) && vkc_submit(1);
@@ -324,11 +335,12 @@ static void mc_group32(int fmt) {
         int equal = got && ref;
         for (int r = 0; equal && r < n; r++)
             equal = !memcmp(got + r * O, ref + r * (O + 1), O * sizeof(float));
-        CHECK(equal, "group-32 projection, format %d, rows %d", fmt, n);
+        CHECK(equal, "tiled projection, format %d O %d rows %d", fmt, O, n);
         free(got); free(ref);
     }
     coli_vk_tensor_free(a); coli_vk_tensor_free(b);
     vkc_free(X); vkc_free(A); vkc_free(B); free(x);
+    free(bytes); free(scales);
     rng = saved;
 }
 
@@ -597,8 +609,13 @@ int main(void) {
 #ifdef COLI_MAC_EXPERT_READS
     mc_expert_reads();
 #endif
-    mc_group32(7);
-    mc_group32(13);
+    mc_tiled_projection(7, 132);
+    mc_tiled_projection(13, 132);
+    mc_tiled_projection(1, 132);
+    mc_tiled_projection(1, 16);
+    mc_tiled_projection(10, 48);
+    mc_tiled_projection(11, 48);
+    mc_tiled_projection(14, 48);
     mc_nvfp4_host();
     mc_transfers();
     mc_uploads();
@@ -614,6 +631,14 @@ int main(void) {
     test_norm(VKC_NORM_NOW, 1); test_norm(VKC_NORM_L2 | VKC_NORM_NOW, 0);
     test_rope();
     printf("element-wise, norms, rope done (%d failed)\n", fails);
+    {   /* Grouped query heads must give each row the bits of a one-row call. */
+        const unsigned saved = rng;
+        test_attn_rows_bits(16, 125, 4, 2, 64);
+        test_attn_rows_bits(19, 254, 8, 2, 256);
+        test_attn_hk(19, 264, 8, 2, 256, 1);
+        test_attn_win(49, 100, 8, 2, 64, 48, 73, 140, 1, 1);
+        rng = saved;
+    }
     test_attn(1, 0, 16, 0); test_attn(1, 140, 32, 0); test_attn(5, 200, 64, 0); test_attn(6, 9, 256, 1); test_attn(130, 3, 24, 0);
     test_attn_hk(16, 0, 16, 2, 256, 0); test_attn_hk(37, 200, 16, 2, 256, 0); test_attn_hk(21, 70, 16, 1, 128, 0);
     test_attn_win(40, 0, 32, 4, 128, 128, 16, 0, 1, 0); test_attn_win(90, 900, 32, 4, 128, 128, 129, 230, 1, 0);

@@ -496,11 +496,17 @@ int vkm_mm(const ColiVkTensor *t, q36_tensor *x, size_t xo, q36_tensor *y, size_
         (int)coli_vk_tensor_row_bytes(t->fmt, t->I), t->gs, xo, yo};
     q36_tensor *bufs[4] = {x, t->w, t->sc, y};
     uint32_t cols = groups((uint64_t)t->O, 8);
-    if (t->O >= 128 && t->I >= 128) {
+    /* A prompt has enough independent rows to tile even a projection
+     * with few outputs, such as a DeltaNet gate. For a single vector
+     * that would leave too little work to occupy the device. */
+    const int row_scale = S >= 16 && t->fmt == 1;
+    const int fp = t->fmt == 10 || t->fmt == 11 || t->fmt == 14;
+    const int narrow = S >= 16 && t->O >= 16 && t->O % 4 == 0 && (fp || row_scale);
+    if ((t->O >= 128 || narrow) && t->I >= 128) {
         int g64 = t->fmt == 4 && t->gs == 64;
         uint32_t rows = S >= 8 ? 8 : S >= 4 ? 4 : 1;
         const int g32 = t->gs == 32 && t->I % 32 == 0 && (t->fmt == 7 || t->fmt == 13);
-        if (t->O % 4 == 0 && (g32 || t->fmt == 10 || t->fmt == 11 || t->fmt == 14)) {
+        if (t->O % 4 == 0 && (g32 || fp || row_scale)) {
             static const char *const names[][3] = {
                 {"vkc_f10_r1", "vkc_f10_r4", "vkc_f10_r8"},
                 {"vkc_f11_r1", "vkc_f11_r4", "vkc_f11_r8"},
@@ -509,7 +515,7 @@ int vkm_mm(const ColiVkTensor *t, q36_tensor *x, size_t xo, q36_tensor *y, size_
                 {"vkc_i8g32_r1", "vkc_i8g32_r4", "vkc_i8g32_r8"},
             };
             const int type = g32 ? (t->fmt == 7 ? 3 : 4) : t->fmt == 10 ? 0 : t->fmt == 11 ? 1 : 2;
-            const char *tile = names[type][rows == 1 ? 0 : rows == 4 ? 1 : 2];
+            const char *tile = row_scale ? "vkc_i8_r8" : names[type][rows == 1 ? 0 : rows == 4 ? 1 : 2];
             if (q36_chain_run(tile, bufs, 4, &a, sizeof a, groups((uint64_t)t->O, 16), groups((uint64_t)S, rows),
                               1, 128, 1, 1)) return 1;
         }
@@ -619,6 +625,18 @@ static int attn_run(const char *k, VkcBuf *q, VkcBuf *kc, VkcBuf *vc, VkcBuf *o,
     if (w.a.S < 1 || w.a.H < 1) return 1;
     q36_tensor *bufs[7] = {T(q), T(kc), T(vc), T(o), T(gate), T(sel), T(snk)};
     g_st.ops++;
+    /* Retain the single-head parallelism for short batches. The
+     * selected heads must all use the same key and value rows. */
+    if (w.a.S >= 16) {
+        const int group = w.a.H / w.a.KVH;
+        int n = group % 4 == 0 ? 4 : group % 2 == 0 ? 2 : 1;
+        if (n > 1) {
+            char name[32];
+            snprintf(name, sizeof name, "%s_g%d", k, n);
+            if (q36_chain_run(name, bufs, 7, &w, sizeof w, (uint32_t)(w.a.H / n),
+                              (uint32_t)w.a.S, 1, 128, 1, 1)) return 1;
+        }
+    }
     return q36_chain_run(k, bufs, 7, &w, sizeof w, (uint32_t)w.a.H, (uint32_t)w.a.S, 1, 128, 1, 1);
 }
 int vkc_attn_w(VkcBuf *q, VkcBuf *kc, VkcBuf *vc, VkcBuf *o, VkcBuf *gate, VkcBuf *sel, VkcBuf *snk, const VkcAttnW *p) {
