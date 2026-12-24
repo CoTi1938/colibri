@@ -2933,6 +2933,22 @@ static VktExpertSrc ink_vk_slot_src(const Model *m, int layer, Slot *e) {
     return (VktExpertSrc){e->f13, e->f13 + I * D, e->f2, NULL, NULL, NULL};
 }
 static void ink_vk_drop_rows(Slot *e) { free(e->vk_rows); e->vk_rows = NULL; }
+#ifdef COLI_METAL
+static int ink_vk_ranges(void *ctx, int layer, int eid, VktFileRange ranges[3]) {
+    Model *m = ctx;
+    if (!m->gx || layer < 0 || layer >= m->c.n_layers ||
+        eid < 0 || eid >= m->c.n_experts || ink_gx_ilv(m, layer)) return 0;
+    static const char *names[] = {"gate_proj", "up_proj", "down_proj"};
+    for (int k = 0; k < 3; k++) {
+        char name[320];
+        snprintf(name, sizeof name, "%s.%d.mlp.experts.%d.%s", ink_lpfx(m), layer, eid, names[k]);
+        st_tensor *t = st_find(&m->S, name);
+        if (!t || !st_is_ggml(t->dtype) || t->nbytes <= 0 || t->off < 0) return 0;
+        ranges[k] = (VktFileRange){t->fd, st_ggml_type(t->dtype), (uint64_t)t->off, (size_t)t->nbytes};
+    }
+    return 1;
+}
+#endif
 /* Is the expert in this layer's RAM cache now (the tier's balance asks)? */
 static int ink_vk_in_ram(void *ctx, int layer, int e) {
     Slot *s = slot_indexed((Model *)ctx, layer, e);
@@ -3304,6 +3320,9 @@ static void ink_vk_tier_start(Model *m) {
                         .ram_later = ink_kv_later(m) + ink_ps_plan(),
                         .dense_bytes = ink_vk_dense_bytes(m),
                         .in_ram = ink_vk_in_ram, .ram_ctx = m,
+#ifdef COLI_METAL
+                        .file_ranges = ink_vk_ranges,
+#endif
                         .load = ink_vk_load, .release = ink_vk_unhold, .load_ctx = m, .load_batch = ink_vk_load_batch};
         atexit(coli_vk_shutdown);   /* before vkt_init, which makes the expert batch's pipelines and can still refuse (no room): the device goes at exit either way, after the tier's teardown */
         const int tier_on = vkt_init(&vc, m->eusage);

@@ -33,6 +33,9 @@
 #include "backend_vulkan.h"
 #include "tier.h"
 #include "ggml_quants.h"
+#ifdef COLI_METAL
+#include "vk_metal_read.h"
+#endif
 /* the plan's tier budget a CUDA tier on a shared-memory card reads (cu_tier.c defines VKT_PLAN_GB_ENV) */
 static int vkt_plan_gb_set(void) {
 #ifdef VKT_PLAN_GB_ENV
@@ -249,6 +252,10 @@ static struct {
     int *bcnt, *bofs, *blist, *bcls, cblist; /* per expert of the step: rows, first row, class; the rows grouped */
     uint32_t *pred; uint8_t *pred_ok;     /* per layer: the last big step's rows per expert */
     unsigned long long st_steps, st_experts, st_rows, st_bytes, st_subs, st_sums, st_kept, st_kept_rows, pf_n, pf_used;
+#ifdef COLI_METAL
+    unsigned long long file_experts, file_bytes;
+    double file_ms;
+#endif
     double st_up_ms, st_load_ms, st_put_ms, st_commit_ms;   /* the cold experts' fill: all, the engine's reads, the conversions, the copies */
     unsigned long long st_direct;                           /* matrices up from page-locked RAM as they are (st_put) */
     unsigned long long st_prefill;                          /* streamed experts filled beside the residents' sub-batches */
@@ -1447,6 +1454,64 @@ static void st_copy_group(int layer, const int *eids, const int *slots, int n, u
     }
     if (good) { T.pc_experts += (unsigned long long)n; T.pc_bytes += bytes; }
 }
+#ifdef COLI_METAL
+/* Bind the three views in order on the engine thread. Changing a tensor's
+ * format can move the two following views of the same Metal buffer. */
+static int st_file_views(int layer, int eid, int slot_id, VktFileRead jobs[3]) {
+    VktFileRange file[3];
+    if (T.c.in_ram(T.c.ram_ctx, layer, eid) || !T.c.file_ranges(T.c.load_ctx, layer, eid, file)) return 0;
+    const __typeof__(T.form[0]) *fm = &T.form[T.per_layer ? form_of(layer) : 0];
+    const int width[2] = {T.c.hidden, T.c.inter};
+    const int fmt[2] = {fm->gu_fmt, fm->dn_fmt}, gs[2] = {fm->gu_gs, fm->dn_gs};
+    size_t expected[3];
+    for (int k = 0; k < 3; k++) {
+        const int d = k == 2;
+        expected[k] = vkt_file_stride(&file[k], fmt[d], gs[d], width[d], width[1-d]);
+        if (!expected[k]) return 0;
+    }
+    for (int k = 0; k < 3; k++) {
+        const int d = k == 2;
+        uint8_t *rows; float *scales; size_t stride;
+        if (!coli_vk_tensor_refill_as(T.st[slot_id].t[k], fmt[d], width[d], width[1-d], gs[d],
+                                      &rows, &stride, &scales) ||
+            !rows || stride != expected[k] || (fmt[d] == 13 && !scales)) return 0;
+        if (fmt[d] >= 100 && scales) scales[0] = 1.f;
+        jobs[k] = (VktFileRead){file[k], rows, fmt[d] == 13 ? scales : NULL, stride * width[1-d]};
+    }
+    return 1;
+}
+
+/* Only cold experts with a fixed route can skip the CPU cache. In
+ * particular, a load must not change later CPU/device balance decisions.
+ * Any failure leaves the entire expert for the regular loader. */
+static int st_read_metal(int layer, const int *eids, const int *slots, int n, uint8_t *ok) {
+    if (!T.c.file_ranges || !T.c.in_ram || T.balance || !coli_vk_device_metal()) return 0;
+    if (layer < 0 || layer >= T.main_layers || n < 1 || n > 64) return 0;
+    VktFileRead jobs[64][3];
+    int ids[64], count = 0;
+    for (int i = 0; i < n; i++)
+        if (st_file_views(layer, eids[i], slots[i], jobs[count])) ids[count++] = i;
+    if (!count) return 0;
+    const double start = vkt_now_ms();
+    uint8_t done[64][3];
+    int filled = 0;
+    #pragma omp parallel for schedule(dynamic, 1) if (T.st_par)
+    for (int i = 0; i < 3*count; i++)
+        done[i/3][i%3] = (uint8_t)vkt_file_read(&jobs[i/3][i%3]);
+    const double elapsed = vkt_now_ms() - start;
+    T.file_ms += elapsed;
+    T.st_up_ms += elapsed;
+    for (int i = 0; i < count; i++) {
+        if (!done[i][0] || !done[i][1] || !done[i][2]) continue;
+        ok[ids[i]] = 1;
+        filled++;
+        for (int k = 0; k < 3; k++) T.file_bytes += jobs[i][k].src.bytes;
+    }
+    T.file_experts += filled;
+    return filled;
+}
+#endif
+
 /* experts into slots: pool[i] set (or NULL), the host pool's copied on the device, the rest
  * loaded by the engine and uploaded */
 static void st_fill_group(int layer, const int *eids, const int *slots, int n, uint8_t *ok, const uint8_t *pool, int half) {
@@ -1464,11 +1529,21 @@ static void st_fill_group(int layer, const int *eids, const int *slots, int n, u
         return;
     }
     double ms = 0;
+#ifdef COLI_METAL
+    memset(ok, 0, (size_t)n);
+    const int from_file = st_read_metal(layer, eids, slots, n, ok);
+#endif
     /* A device upload group can exceed the RAM cache. Consume each cache-sized
      * batch completely before loading the next, which may reuse those RAM slots.
      * A partial batch is capacity, not a reason to serialize all remaining reads. */
     for (int base = 0; base < n;) {
         int left = n - base;
+#ifdef COLI_METAL
+        if (from_file) {
+            if (ok[base]) { base++; continue; }
+            for (int j = 1; j < left; j++) if (ok[base + j]) { left = j; break; }
+        }
+#endif
         const double tl = vkt_now_ms();
         int got = T.c.load_batch && left >= 2
                 ? T.c.load_batch(T.c.load_ctx, layer, eids + base, left, srcs, hs) : 0;
@@ -1524,7 +1599,12 @@ static void st_fill_group(int layer, const int *eids, const int *slots, int n, u
     }
     ms += vkt_now_ms() - t0;
     T.st_up_ms += ms; T.st_bytes += (unsigned long long)done * T.exp_bytes;
-    if (done && ms > 0) { double bw = (double)done * T.exp_bytes / ms; T.bw_up = T.bw_up > 0 ? 0.8 * T.bw_up + 0.2 * bw : bw; }
+#ifdef COLI_METAL
+    /* File reads populate the final buffers. Only an ordinary CPU copy
+     * is a bandwidth sample for stream_min_rows(). */
+    if (done) done -= from_file;
+#endif
+    if (done > 0 && ms > 0) { double bw = (double)done * T.exp_bytes / ms; T.bw_up = T.bw_up > 0 ? 0.8 * T.bw_up + 0.2 * bw : bw; }
 }
 /* a sub-batch in flight joined: its rows copied to their places, its slots free */
 static int st_join_half(int h) {
@@ -2057,6 +2137,12 @@ int vkt_stream_prefetch(int layer, int S) {
         for (int e = 0; e < E; e++) {
             VSlot *v = slot(layer, e);
             if (v->state == VS_RESIDENT || est[e] < R) continue;
+#ifdef COLI_METAL
+            /* Require enough actual rows in the previous step. Scaling
+             * a short turn up to a large one can fill the slots with
+             * unused weights, reading all three matrices per expert. */
+            if (!T.balance && T.pred && T.pred_ok[layer] && T.pred[(size_t)layer * E + e] < (uint32_t)R) continue;
+#endif
             int at = nc++;
             while (at > 0 && est[cand[at - 1]] < est[e]) { cand[at] = cand[at - 1]; at--; }
             cand[at] = e;
@@ -4314,6 +4400,11 @@ void vkt_report(const char *scope, unsigned long long ram_hits, unsigned long lo
                 T.st_steps, T.st_experts, human((double)T.st_bytes, hs, sizeof hs),
                 T.st_up_ms > 0 ? (double)T.st_bytes / T.st_up_ms / 1e6 : 0.0, T.st_rows, T.st_subs, T.pf_n, T.pf_used,
                 T.st_kept, T.st_kept_rows);
+#ifdef COLI_METAL
+        if (T.file_experts)
+            fprintf(stderr, ", %llu directly from file (%.3f GiB, %.0f ms)", T.file_experts,
+                    (double)T.file_bytes / 1073741824.0, T.file_ms);
+#endif
         if (T.st_load_ms + T.st_put_ms + T.st_commit_ms > 0)
             fprintf(stderr, " (the engine's reads %.0f ms, the conversions %.0f ms, the copies %.0f ms; %llu matrices up as they are; "
                             "%llu experts filled beside the residents; %llu CPU experts computed while a join would wait, %.0f ms)",

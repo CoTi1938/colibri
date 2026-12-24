@@ -8,6 +8,7 @@
 #include "test_vk_chain.c"
 #undef main
 #include "../vk_gguf.h"
+#include "../vk_metal_read.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
 #include <fenv.h>
@@ -48,6 +49,51 @@ static void mc_i8_blocks(void) {
     }
     rng = saved;
 #endif
+}
+
+/* A read into the last bytes of a slot must give exactly the same weights
+ * as a separate read and conversion. Include the last, overlapping block. */
+static void mc_file_ranges(void) {
+    enum { I = 512, O = 3, N = O * I };
+    const unsigned saved = rng;
+    FILE *f = tmpfile();
+    CHECK(f != NULL, "temporary file for streaming");
+    if (!f) return;
+    const int types[] = {GQ_Q2_0, GQ_IQ2_S, GQ_IQ2_XXS, GQ_IQ4_NL};
+    uint8_t src[N], slot[N + 2];
+    fputc(0, f);
+    for (unsigned i = 0; i < sizeof types / sizeof *types; i++) {
+        const int t = types[i], bl = GQ_TYPES[t].bytes;
+        const size_t rb = (size_t)gq_row_bytes(t, I), len = O * rb;
+        for (size_t j = 0; j < len; j++) src[j] = (uint8_t)rnd();
+        for (size_t j = 1; j < len; j += bl) src[j] &= 0xfb;
+        VktFileRange file = {fileno(f), t, (uint64_t)ftell(f), len};
+        CHECK(fwrite(src, 1, len, f) == len && !fflush(f), "writing test block %d", t);
+        CHECK(vkt_file_stride(&file, 100 + t, 0, I, O) == rb, "GGUF range %d", t);
+        VktFileRead job = {file, slot + 1, NULL, len};
+        memset(slot, 0xa5, sizeof slot);
+        CHECK(vkt_file_read(&job) && !memcmp(slot + 1, src, len) &&
+              slot[0] == 0xa5 && slot[len+1] == 0xa5, "unaligned GGUF read %d", t);
+#if defined(__aarch64__) && defined(__ARM_NEON)
+        int8_t ref[N];
+        float want[N/32], scales[N/32];
+        gq_rows_i8(t, src, O, I, 1.f, ref, want);
+        CHECK(vkt_file_stride(&file, 13, 32, I, O) == I, "expanded stride %d", t);
+        job.bytes = N;
+        job.scales = scales;
+        CHECK(vkt_file_read(&job) && !memcmp(slot + 1, ref, N) && !memcmp(scales, want, sizeof want) &&
+              slot[0] == 0xa5 && slot[N+1] == 0xa5, "in-place conversion %d", t);
+#endif
+        job.src.offset++;
+        CHECK(!vkt_file_read(&job), "short read %d", t);
+        file.bytes--;
+        CHECK(!vkt_file_stride(&file, 100 + t, 0, I, O), "partial block %d", t);
+        file.bytes++;
+        file.offset = INT64_MAX;
+        CHECK(!vkt_file_stride(&file, 100 + t, 0, I, O), "offset overflow %d", t);
+    }
+    fclose(f);
+    rng = saved;
 }
 
 static void mc_neon32_rows(void) {
@@ -379,6 +425,7 @@ int main(void) {
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
     mc_i8_blocks();
     mc_neon32_rows();
+    mc_file_ranges();
     mc_group32(7);
     mc_group32(13);
     mc_nvfp4_host();

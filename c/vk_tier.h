@@ -177,6 +177,14 @@ typedef struct {
     const void *gs, *us, *ds;
 } VktExpertSrc;
 
+/* One unmodified GGUF matrix. The loader owns the descriptor and keeps
+ * it open for the duration of a streaming fill. */
+typedef struct {
+    int fd, type;
+    uint64_t offset;
+    size_t bytes;
+} VktFileRange;
+
 typedef struct {
     const char *engine;            /* names the [VK] tier lines */
     int layers, experts, hidden, inter, topk;
@@ -261,6 +269,11 @@ typedef struct {
      * flight: no tier call from it (the engine notes the expert once the frame is done).
      * 1 = computed. Uses load_ctx. COLI_VK_HYBRID_COLD=0 turns it off. */
     int  (*cold_rows)(void *ctx, int layer, int eid, const float *const *x, int n, float *out);
+    /* Optional on Metal. A cold expert's GGUF ranges, gate, up, down.
+     * Return 1 only if the ordinary loader could serve it here and the
+     * tier takes the file's rows unchanged or via gq_rows_i8 with mul=1.
+     * Runs on the engine thread with load_ctx. No slot is held. */
+    int (*file_ranges)(void *ctx, int layer, int eid, VktFileRange ranges[3]);
 } VktConfig;
 /* The forms a tier holds: form 1 the extra layers', so VKT_FORMS - 1 for the main layers.
  * unsloth's flint UD-Q2_K_XL mixes 14 (gate, down) pairs of block types over its layers. */

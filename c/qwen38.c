@@ -4787,6 +4787,27 @@ static int q38_vk_read_direct(Model *m,int layer,int e,uint8_t *buf,int64_t cap,
     *src=(VktExpertSrc){buf,buf+w[0]->nbytes,buf+pair,sc,sc+bank->scale_count,sc+2*bank->scale_count};
     return 1;
 }
+#ifdef COLI_METAL
+static int q38_vk_ranges(void *ctx, int layer, int eid, VktFileRange ranges[3]) {
+    Model *m = ctx;
+    if (!g_q38_gguf || !m->expert_parallel_reads || layer < 0 || layer >= m->c.layers ||
+        eid < 0 || eid >= m->c.experts || q38_layer_int4(m, layer)) return 0;
+    const gguf_tensor *ts[3];
+    q38_gg_expert_tensors(m, layer, ts);
+    for (int k = 0; k < 3; k++) {
+        const gguf_tensor *t = ts[k];
+        const gguf_ctx *g = q38_gg_ctx_of(t);
+        if (t->nbytes <= 0 || t->nbytes % m->c.experts) return 0;
+        size_t bytes = t->nbytes / m->c.experts;
+        uint64_t off = (uint64_t)eid * bytes;
+        if (off > INT64_MAX || t->off > INT64_MAX - off) return 0;
+        int direct = bytes >= 65536 && q38_direct() && g->dfds && g->dfds[t->file] >= 0;
+        int fd = direct ? g->dfds[t->file] : g->fds[t->file];
+        ranges[k] = (VktFileRange){fd, t->type, t->off + off, bytes};
+    }
+    return 1;
+}
+#endif
 /* Is the expert in this layer's RAM cache now (the tier's balance asks)? */
 static int q38_vk_in_ram(void *ctx,int layer,int e){
     Model *m=(Model*)ctx; LCache *lc=&m->cache[layer];
@@ -4983,6 +5004,9 @@ static void q38_vk_tier_start(Model *m,int cap){
                   .stage=g_vk_chain,   /* the chain stages a prompt chunk's host pool experts */
                   .in_ram=q38_vk_in_ram,.ram_ctx=m,
                   .load=q38_vk_load,.release=q38_vk_release,.load_ctx=m,.load_batch=q38_vk_load_batch,
+#ifdef COLI_METAL
+                  .file_ranges=q38_vk_ranges,
+#endif
                   .cold_rows=q38_vk_cold_rows,
                   .layer_gate_up=lgu,.layer_down=ldn};
     if(vc.max_rows<64)vc.max_rows=64;
