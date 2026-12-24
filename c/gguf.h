@@ -29,6 +29,7 @@
 #include <unistd.h>
 #endif
 #include "ggml_quants.h"
+#include "mac_read.h"
 
 enum { GGUF_T_U8 = 0, GGUF_T_I8, GGUF_T_U16, GGUF_T_I16, GGUF_T_U32, GGUF_T_I32,
        GGUF_T_F32, GGUF_T_BOOL, GGUF_T_STRING, GGUF_T_ARRAY, GGUF_T_U64, GGUF_T_I64,
@@ -456,18 +457,18 @@ static int gguf_read(const gguf_ctx *g, const gguf_tensor *t, void *dst, int64_t
 /* gguf_read through the part's O_DIRECT twin (dfds), past the page cache: an expert read from
  * the disk is wanted once, and a buffered read copies it into the page cache, which under a
  * RAM cap (a cgroup counts the page cache) the kernel then reclaims, refaults and compacts
- * around the engine's threads (as glm53.c's G53_DIRECT). The read covers whole 4 KiB blocks
- * into an aligned buffer of its own and copies the n bytes out: the bytes are gguf_read's.
- * No twin, an aligned buffer refused or a short read: gguf_read. Safe in parallel. */
+ * around the engine's threads (as glm53.c's G53_DIRECT). O_DIRECT needs aligned blocks
+ * in a separate buffer. On macOS F_NOCACHE reads into the final slot, avoiding an extra
+ * copy and up to 64 MiB retained per worker. A refused direct read falls back to gguf_read. */
 #define GGUF_DIRECT_ALIGN 4096
-#if (defined(O_DIRECT) || defined(__APPLE__)) && !defined(_WIN32)
+#if defined(O_DIRECT) && !defined(__APPLE__) && !defined(_WIN32)
 /* the aligned buffer gguf_read_direct keeps per thread, up to 64 MiB */
 static __thread void *gguf_tl_buf;
 static __thread size_t gguf_tl_cap;
 #endif
 /* a thread that ends gives its read buffer back (one that lives a short while: it would leak it) */
 static inline void gguf_direct_release(void) {
-#if (defined(O_DIRECT) || defined(__APPLE__)) && !defined(_WIN32)
+#if defined(O_DIRECT) && !defined(__APPLE__) && !defined(_WIN32)
     free(gguf_tl_buf); gguf_tl_buf = NULL; gguf_tl_cap = 0;
 #endif
 }
@@ -477,6 +478,10 @@ static int gguf_read_direct(const gguf_ctx *g, const gguf_tensor *t, void *dst, 
     const int fd = g->dfds && t->file < g->n_files ? g->dfds[t->file] : -1;
     if (fd < 0 || n == 0) return gguf_read(g, t, dst, off, n);
     const uint64_t pos = t->off + (uint64_t)off;
+#ifdef __APPLE__
+    if (!coli_mac_pread(fd, dst, pos, (size_t)n)) return 0;
+    return gguf_read(g, t, dst, off, n);
+#else
     const uint64_t a0 = pos & ~(uint64_t)(GGUF_DIRECT_ALIGN - 1);
     const uint64_t a1 = (pos + (uint64_t)n + GGUF_DIRECT_ALIGN - 1) & ~(uint64_t)(GGUF_DIRECT_ALIGN - 1);
     /* the aligned buffer kept by the thread up to 64 MiB: each read's own above 128 KiB was an mmap, its pages
@@ -503,6 +508,7 @@ static int gguf_read_direct(const gguf_ctx *g, const gguf_tensor *t, void *dst, 
     memcpy(dst, (uint8_t *)buf + (pos - a0), (size_t)n);
     if (own) free(buf);
     return 0;
+#endif
 #else
     return gguf_read(g, t, dst, off, n);
 #endif

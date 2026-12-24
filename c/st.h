@@ -22,6 +22,7 @@
 #include "json.h"
 #include "compat.h"
 #include "load_fail.h"
+#include "mac_read.h"
 
 /* tetto sulla dimensione dell'header safetensors: gli header reali sono piccoli
  * (KB..pochi MB). Un file crafted che dichiara un hlen enorme causerebbe una
@@ -1386,6 +1387,7 @@ static void st_read_range_raw_cap(shards *S, int fd, int64_t off,
 /* One aligned pread, EINTR retried. Returns 0 only on a full transfer: O_DIRECT
  * wants a block-aligned length, so a short read cannot be finished by simply
  * asking for the rest -- the caller falls back to the buffered path instead. */
+#ifndef __APPLE__
 static int st_pread_aligned_try(int fd, void *buf, int64_t n, int64_t off) {
     for (;;) {
         ssize_t r = pread(fd, buf, (size_t)n, (off_t)off);
@@ -1394,6 +1396,7 @@ static int st_pread_aligned_try(int fd, void *buf, int64_t n, int64_t off) {
         return -1;
     }
 }
+#endif
 
 static void st_read_range_rep(shards *S, int fd, int rep, int64_t off, int64_t nbytes,
                               void *out, int64_t cap, int drop, int direct,
@@ -1415,9 +1418,12 @@ static void st_read_range_rep(shards *S, int fd, int rep, int64_t off, int64_t n
      * that no longer exists. Either way the read is valid, just not split. */
     int rfd = st_fd_rep(S, fd, rep);
     if (rfd < 0) { rfd = fd; rep = 0; }
+    int dfd = direct ? st_direct_fd_rep(S, fd, rep) : -1;
+#ifdef __APPLE__
+    if (dfd >= 0 && !coli_mac_pread(dfd, out, (uint64_t)off, (size_t)nbytes)) return;
+#else
     int64_t pad = off % ST_DIRECT_ALIGN;
     uint8_t *window = (uint8_t *)out - pad;      /* the caller's reserved scratch */
-    int dfd = direct ? st_direct_fd_rep(S, fd, rep) : -1;
     if (dfd >= 0 && ((uintptr_t)window & (uintptr_t)(ST_DIRECT_ALIGN - 1)) == 0 &&
         pad + nbytes <= (int64_t)ST_PREAD_CHUNK) {
         int64_t want = pad + nbytes;              /* bytes to fill, window-relative */
@@ -1432,6 +1438,7 @@ static void st_read_range_rep(shards *S, int fd, int rep, int64_t off, int64_t n
             return;
         }
     }
+#endif
     st_pread_full(rfd, out, nbytes, off, label);
     if (drop) posix_fadvise(rfd, off, nbytes, POSIX_FADV_DONTNEED);
 }

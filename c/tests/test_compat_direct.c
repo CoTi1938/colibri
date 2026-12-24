@@ -4,7 +4,62 @@
  * O_DIRECT su Linux: richieste non allineate falliscono, mai dati corrotti). */
 #include <stdio.h>
 
-#ifndef _WIN32
+#if defined(__APPLE__)
+#include "../st.h"
+#include "../gguf.h"
+
+/* Exercise the two loaders with unaligned file slices, unaligned destinations,
+ * concurrent readers and a descriptor that cannot supply the entire range. */
+int main(void) {
+    char name[] = "test_mac_direct.XXXXXX";
+    int fd = mkstemp(name);
+    if (fd < 0) return 1;
+    int direct = compat_open_direct(name);
+    unlink(name);
+    if (direct < 0) return 1;
+    enum { bytes = (1 << 20) + 35, span = 65539 };
+    static uint8_t pattern[bytes];
+    for (int i = 0; i < bytes; i++) pattern[i] = (uint8_t)(i * 13 + (i >> 10));
+    if (write(fd, pattern, bytes) != bytes) return 1;
+    gguf_ctx g = {.n_files = 1, .fds = &fd, .dfds = &direct};
+    gguf_tensor t = {.file = 0, .off = 17, .nbytes = bytes - 17};
+    shards s = {.nfd = 1};
+    s.fds[0] = fd; s.dfds[0] = direct; s.sizes[0] = bytes;
+    int fail = 0;
+    #pragma omp parallel for reduction(|:fail) num_threads(4)
+    for (int i = 0; i < 32; i++) {
+        uint8_t buf[span + 2];
+        int off = i == 31 ? bytes - span : 19 + i * 8193;
+        memset(buf, 0x5a, sizeof buf);
+        fail |= coli_mac_pread(direct, buf + 1, off, span) != 0;
+        fail |= memcmp(pattern + off, buf + 1, span) != 0;
+        memset(buf + 1, 0x55, span);
+        fail |= gguf_read_direct(&g, &t, buf + 1, off - 17, span) != 0;
+        fail |= memcmp(pattern + off, buf + 1, span) != 0;
+        memset(buf + 1, 0x33, span);
+        st_read_range_rep(&s, fd, 0, off, span, buf + 1, span, 0, 1, "test");
+        fail |= memcmp(pattern + off, buf + 1, span) != 0;
+        fail |= buf[0] != 0x5a || buf[span + 1] != 0x5a;
+    }
+    uint8_t buf[64];
+    fail |= !coli_mac_pread(direct, buf, bytes - 2, 3);
+    fail |= !coli_mac_pread(direct, buf, INT64_MAX, 2);
+    fail |= !gguf_read_direct(&g, &t, buf, t.nbytes - 2, 3);
+    fail |= !gguf_read_direct(&g, &t, buf, -1, 1);
+    fail |= gguf_read_direct(&g, &t, buf, t.nbytes, 0) != 0;
+    close(direct);
+    direct = open("/dev/null", O_RDONLY);
+    if (direct < 0) return 1;
+    s.dfds[0] = direct;
+    fail |= gguf_read_direct(&g, &t, buf, 0, sizeof buf) != 0;
+    fail |= memcmp(pattern + 17, buf, sizeof buf) != 0;
+    st_read_range_rep(&s, fd, 0, 51, sizeof buf, buf, sizeof buf, 0, 1, "fallback");
+    fail |= memcmp(pattern + 51, buf, sizeof buf) != 0;
+    close(direct); close(fd);
+    puts(fail ? "macOS direct reads failed" : "macOS direct reads passed");
+    return fail;
+}
+#elif !defined(_WIN32)
 int main(void){ puts("compat direct tests: skipped (POSIX has native O_DIRECT)"); return 0; }
 #else
 
