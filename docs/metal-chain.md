@@ -100,6 +100,18 @@ CPU expert eligible for promotion. If a batch fails, the host still
 computes all newly assigned pairs. `COLI_VK_TIER_IDLE=0` disables the
 overlap.
 
+For prompts of at least 16 rows, grouped-query attention can load the
+same key and value for two or four adjacent query heads. These heads
+must share a KV head. Each query keeps its own softmax, the same
+128-position tiles and the same order of additions. The temporary
+storage lives in the threadgroup. This requires no extra KV cache or
+device buffer. A short step keeps a threadgroup per query head.
+
+With four index queries, QSA reads each pooled key once for four
+independent scores. Selection uses an integer prefix scan within each
+SIMD group and shares only the group totals. Equal scores keep their
+original order.
+
 On a MiMo MXFP4 GGUF, each layer normally keeps at least as many slots
 as the router selects experts per token. When all the experts exceed
 physical memory and the minimum alone exceeds a quarter of RAM, layers
@@ -172,6 +184,25 @@ logits byte for byte with no differences. Faster execution can still
 require more SSD traffic. The Qwen3.8 process read 142.68 GiB on the
 original and 145.41 GiB on the updated revision.
 
+### Additional prompt changes on the same M2 Pro
+
+The next comparison starts at `ab93c230` and ends at `cd4bf54c`. It
+measures the additional changes to the common attention, QSA and
+projection kernels. Both Qwen models used the same 8,192 input and 64
+generated tokens and the same settings as above. Each round ran these
+two models in fresh processes, with the revisions in A B B A order.
+
+| Model | First token | Full request | Tokens/s after the first | Peak footprint |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3.8 Flash Next UD-IQ2_XS | 110.45 → 92.60 s | 132.86 → 114.24 s | 2.81 → 2.91 | 9.88 → 9.87 GiB |
+| Qwen4 35B A3B UD-Q4_K_M | 45.01 → 36.08 s | 58.36 → 48.55 s | 4.72 → 5.05 | 7.01 → 7.01 GiB |
+
+These are separate runs of both revisions. Request times fell by
+14.0% and 16.8% respectively. Most of the time saved came before the
+first token. All 31,784,960 FP32 logits in the separate output checks
+matched byte for byte. The CPU cache limits and the Metal budget stayed
+the same. Individual process footprints varied by a few MiB.
+
 ### Virtual Mac
 
 A 16 GB Mac VM ("Apple M5 Pro (Virtual)", 12 vCPU, paravirtual GPU), a
@@ -235,7 +266,10 @@ Measure the first token and subsequent tokens with a model separately.
   reduce the maximum and sum in the original order.
 - **Native matrices** reuse inputs across four output channels for FP32,
   BF16 and FP16 when both dimensions are at least 128 and the output
-  width is divisible by four. The last row tile skips incomplete stores.
+  width is divisible by four. Prompts of at least 16 rows also take this
+  path for widths down to 16 outputs and for per-row INT8. The latter
+  scales each result after its reduction. The last row tile skips
+  incomplete stores.
 - **GGUF matrices** select a typed kernel by block format, input width
   and row count. The byte checks include partial output groups, unaligned
   row counts and the exact arithmetic path.
