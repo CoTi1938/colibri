@@ -344,6 +344,18 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
             }
         }
         w = q;
+    } else if (fmt == 11) {
+        q = malloc((size_t)I * O * 2);
+        for (size_t i = 0; i < (size_t)I * O; i++) {
+            uint32_t bits;
+            memcpy(&bits, wf + i, 4);
+            uint16_t hi = (uint16_t)(bits >> 16);
+            memcpy(q + i * 2, &hi, 2);
+            bits &= 0xffff0000u;
+            memcpy(wf + i, &bits, 4);
+            wd[i] = wf[i];
+        }
+        w = q;
     } else for (size_t i = 0; i < (size_t)I * O; i++) wd[i] = wf[i];
     ColiVkTensor *t = NULL;
     int ok = coli_vk_tensor_ensure(&t, w, NULL, fmt, I, O, 0);
@@ -363,8 +375,8 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
     double e = got ? relerr(got, ref, (size_t)S * O, 1e-3) : 1;
     CHECK(ok && e < 2e-5, "vkc_matmul fmt %d S %d I %d O %d at %d/%d: %s, err %.2e", fmt, S, I, O, xo, yo,
           ok ? "ran" : "refused", e);
-    if (got && fmt == 108) {
-        size_t a = coli_vk_import_alignment(), bytes = (size_t)O * (I / 32) * 34;
+    if (got && (fmt == 108 || fmt == 11)) {
+        size_t a = coli_vk_import_alignment(), bytes = coli_vk_tensor_payload(fmt, I, O, 0);
         size_t n = a ? (bytes + a - 1) / a * a : 0, before = coli_vk_imported_bytes();
         ColiVkTensor *shared = NULL;
         void *mem = NULL;
@@ -406,7 +418,7 @@ static void mc_matmul(int fmt, int S, int I, int O, int xo, int yo) {
         vkc_finish();
         coli_vk_tensor_free(shared);
         CHECK(valid && coli_vk_imported_bytes() == before && !memcmp(mem, w, bytes),
-              "shared Q8_0 and copied results for S=%d", S);
+              "shared and copied results for fmt=%d, S=%d", fmt, S);
         free(mem);
     }
     coli_vk_tensor_free(t); vkc_free(X); vkc_free(Y);
@@ -731,6 +743,11 @@ int main(void) {
     printf("expert batch done (%d failed)\n", fails);
     mc_matmul(10, 1, 192, 70, 0, 0); mc_matmul(10, 3, 128, 96, 64, 128); mc_matmul(10, 40, 256, 160, 0, 0);
     mc_matmul(10, 2, 64, 33, 3, 5);
+    {
+        const unsigned saved = rng;
+        mc_matmul(11, 1, 256, 70, 0, 0); mc_matmul(11, 7, 512, 96, 64, 32); mc_matmul(11, 40, 1024, 128, 0, 0);
+        rng = saved;
+    }
     mc_matmul(108, 1, 256, 70, 0, 0); mc_matmul(108, 7, 512, 96, 64, 32); mc_matmul(108, 40, 1024, 128, 0, 0);
     { int fmts[5] = {1, 4, 7, 10, 11};   /* test_vk_chain.c's own cases of the per-row formats, MXFP4 (V4's experts) too */
       for (int k = 0; k < 5; k++) { test_matmul(fmts[k], 1, 192, 70, 0, 0); test_matmul(fmts[k], 3, 128, 96, 64, 128);

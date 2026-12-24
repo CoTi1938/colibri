@@ -220,13 +220,14 @@ int coli_vk_tensor_ensure(ColiVkTensor **tensor, const void *weights, const floa
     *tensor = t;
     return 1;
 }
-/* Resident block weights live for the lifetime of the engine. Let Metal read
+/* Resident block and BF16 weights live for the lifetime of the engine. Let Metal read
  * the same pages. A temporary unpack buffer must use tensor_ensure instead.
  * Account for the original payload in the planner so importing a tensor
  * never silently grows the expert tier. */
 int coli_vk_tensor_import(ColiVkTensor **tensor, const void *weights, size_t alloc_bytes, const float *scales,
                           int fmt, int I, int O, int gs) {
-    if (!tensor || !weights || I < 1 || O < 1 || fmt < 100 || fmt >= 200 || scales) return 0;
+    if (!tensor || !weights || I < 1 || O < 1 || scales) return 0;
+    if (fmt != 11 && (fmt < 100 || fmt >= 200)) return 0;
     if (*tensor) return (*tensor)->fmt == fmt && (*tensor)->I == I && (*tensor)->O == O;
     size_t al = coli_vk_import_alignment(), rb = coli_vk_tensor_row_bytes(fmt, I);
     if (!al || (uintptr_t)weights % al || !rb || rb % 4 || (size_t)O > alloc_bytes / rb) return 0;

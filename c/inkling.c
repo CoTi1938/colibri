@@ -812,6 +812,14 @@ static ColiVkTensor *ink_vk_view_tensor(const Wt *W, int I, int O) {
     if (!fmt || (!data && !v->gone)) return NULL;
     InkVkView *e = ink_vk_entry(v, W->vk_view);
     if (!e || e->dead) return NULL;
+#if defined(__APPLE__) && defined(COLI_METAL)
+    /* The table belongs to a single, loaded matrix. It is torn down
+     * before the host rows. A device-only placement may drop those rows
+     * immediately, and a view can begin inside a fused allocation. */
+    if (!e->t && !g_ink_dho && !v->gone && v->n == 1 && !W->vk_view && v->home &&
+        fmt == 11 && W->h && W->h == v->home->h)
+        coli_vk_tensor_import(&e->t, data, malloc_size(data), NULL, fmt, I, O, 0);
+#endif
     if (!e->t && (v->gone || !coli_vk_tensor_ensure(&e->t, data, W->q4 ? W->qs : NULL, fmt, I, O, v->gs))) {
         e->dead = 1; return NULL;
     }
