@@ -5,12 +5,33 @@
 #define COLI_MAC_EXPERT_READS 1
 #include <dispatch/dispatch.h>
 #include <omp.h>
+#include <stdint.h>
+
+enum { COLI_IO_WINDOW = 16, COLI_IO_PARTS = 3, COLI_IO_AHEAD = 4 };
+
+/* Identically sized, engine-owned weight buffers. Only the engine
+ * thread transfers ownership. A detached slot keeps its position in
+ * the LRU, and must be refilled before its bytes can be used again. */
+typedef struct {
+    uint8_t *storage[COLI_IO_WINDOW];
+    int width, count;
+} ColiExpertBuffers;
+static inline uint8_t *coli_buffer_take(ColiExpertBuffers *p) {
+    if (!p->count) return NULL;
+    uint8_t *base = p->storage[--p->count];
+    p->storage[p->count] = NULL;
+    return base;
+}
+static inline int coli_buffer_park(ColiExpertBuffers *p, uint8_t *base) {
+    if (!base || p->count >= p->width || p->count >= COLI_IO_WINDOW) return 0;
+    p->storage[p->count++] = base;
+    return 1;
+}
 
 /* The engine thread reserves the destinations in cache order. Each worker
  * fills one whole expert or a disjoint matrix. No weight buffers live in
  * the queue. Wait before reading a destination and advance only once the
  * next job can safely use its reservation. Drain before leaving the scope. */
-enum { COLI_IO_WINDOW = 16, COLI_IO_PARTS = 3, COLI_IO_AHEAD = 4 };
 typedef void (*ColiReadExpert)(void *ctx, int index, int part);
 typedef struct {
     ColiReadExpert read;

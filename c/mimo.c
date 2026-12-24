@@ -58,6 +58,7 @@
 #include "json.h"
 #define ST_GGUF   /* a gguf_import folder reads as the checkpoint (st_gguf.h) */
 #include "st.h"
+#include "mac_expert_io.h"
 #include "ggml_view.h"   /* coli_mxfp4_unblock: a GGUF's MXFP4 experts */
 #include "quant.h"
 #include "omp_tune.h"
@@ -708,6 +709,9 @@ typedef struct {
     ERef *eref;
     int64_t part[6], e_bytes;    /* down, down scale, gate, gate scale, up, up scale */
     LCache cache[MIMO_MAX_LAYERS];
+#ifdef COLI_MAC_EXPERT_READS
+    ColiExpertBuffers work;
+#endif
     int ctx, pos;
     kv_prefix kvp;
     uint64_t clock, hits, miss, bytes_read, forwards;
@@ -946,10 +950,15 @@ static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out)
     uint64_t stamp = ++m->clock;
     for (int j = 0; j < n; j++) {
         int si = lc->by_expert[want[j]];
-        if (si >= 0) { out[j] = &lc->s[si]; out[j]->used = stamp; m->hits++; }
-        else { out[j] = NULL; miss_idx[nmiss++] = j; }
+        if (si >= 0) {
+            out[j] = &lc->s[si];
+            out[j]->used = stamp;
+            if (out[j]->base) m->hits++;
+            else miss_idx[nmiss++] = j;   /* a shared work slot, still in the same LRU position */
+        } else { out[j] = NULL; miss_idx[nmiss++] = j; }
     }
     for (int k = 0; k < nmiss; k++) {
+        if (out[miss_idx[k]]) continue;   /* returning to its original position */
         int best = -1;
         if (lc->n < lc->cap) best = lc->n++;
         else {   /* the least recently used, and before it one the Vulkan tier holds (vkt_ram_first) */
@@ -972,6 +981,12 @@ static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out)
         out[miss_idx[k]] = s;
     }
     if (!nmiss) return;
+#ifdef COLI_MAC_EXPERT_READS
+    for (int k = 0; k < nmiss && m->work.count; k++) {
+        Slot *s = out[miss_idx[k]];
+        if (!s->base && s - lc->s >= lc->cap - m->work.width) s->base = coli_buffer_take(&m->work);
+    }
+#endif
     double t0 = now_s();
     int threads = env_int("MIMO_READ_THREADS", 8);
     #pragma omp parallel for num_threads(threads) schedule(dynamic, 1)
@@ -1671,6 +1686,18 @@ static void moe(Model *m, int li, const float *xn, int n, float *out) {
     }
     m->t_expert += now_s() - t1;
     free(pair); free(y); free(taken); free(dev); free(sel); free(wt);
+#ifdef COLI_MAC_EXPERT_READS
+    /* Both the CPU and the device have finished. The tier has copied
+     * any promotions. Keep all extra cache slots, lending only the
+     * compulsory top-k workspace to the next layer. */
+    if (m->work.width) {
+        LCache *lc = &m->cache[li];
+        for (int i = lc->cap - m->work.width; i < lc->n; i++) {   /* cap >= top-k */
+            Slot *s = &lc->s[i];
+            if (!s->pin && coli_buffer_park(&m->work, s->base)) s->buf = s->base = NULL;
+        }
+    }
+#endif
 }
 
 static void embed_rows(Model *m, const int *ids, int n, float *h) {
@@ -2427,7 +2454,9 @@ static size_t mimo_tier_dense_bytes(const Model *m) {
 /* Is the expert in this layer's RAM cache now (the tier's balance asks)? */
 static int vk_in_ram(void *ctx, int li, int e) {
     const Model *m = ctx;
-    return m->cache[li].by_expert && m->cache[li].by_expert[e] >= 0;
+    const LCache *cache = &m->cache[li];
+    int slot = cache->by_expert ? cache->by_expert[e] : -1;
+    return slot >= 0 && cache->s[slot].base;
 }
 /* The tier's host pool took `bytes` of the RAM the expert cache was sized from (vk_tier.h,
  * ram_given): fewer slots a layer, top-k at least (COLI_VK_TIER_HOST_GB sizes the pool
@@ -2544,6 +2573,15 @@ static void vk_tier_start(Model *m) {
     free(lgu); free(ldn);   /* read during XT(init) only */
     if (!on) return;
     atexit(XT(shutdown));
+#ifdef COLI_MAC_EXPERT_READS
+    if (m->gx && !m->gxq && g_vk_chain && !xt_cuda()) {
+        const int slots = vkt_metal_work_slots();
+        if (slots > 0 && slots <= COLI_IO_WINDOW) {
+            m->work.width = slots;
+            fprintf(stderr, "[VK] mimo: sharing storage for %d CPU work slots across %d layers\n", slots, nmoe);
+        }
+    }
+#endif
     /* the warm start: the history's experts (and, with COLI_VK_TIER_FILL, more) read and put
      * before the first prompt, in parallel; COLI_VK_TIER_WARM=0 lets the tier fill as experts
      * pass by */
@@ -2777,7 +2815,8 @@ static void serve_emap(Model *m) {
     for (int li = 0; li < c->n_layers; li++) {
         if (!c->moe[li]) continue;
         for (int e = 0; e < cols; e++) {
-            int byte = (XT(resident)(li, e) ? 2 : m->cache[li].by_expert[e] >= 0) << 6;   /* 2 = on the Vulkan device */
+            int si = m->cache[li].by_expert[e];
+            int byte = (XT(resident)(li, e) ? 2 : si >= 0 && m->cache[li].s[si].base) << 6;   /* 2 = on the Vulkan device */
             hex[w++] = "0123456789abcdef"[byte >> 4];
             hex[w++] = "0123456789abcdef"[byte & 15];
         }

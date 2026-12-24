@@ -288,6 +288,11 @@ int  vkt_wanted(void);
 /* 1 = the tier is on. heat: [layers][experts] routing counts, or NULL. */
 int  vkt_init(const VktConfig *cfg, uint32_t *const *heat);
 int  vkt_ready(void);
+#ifdef COLI_METAL
+/* Number of per-layer host work slots eligible to share the same storage
+ * across layers. Zero when the tier can use CPU residency for placement. */
+int vkt_metal_work_slots(void);
+#endif
 int  vkt_lost(void);   /* the device stopped answering under the tier (issue): it is off for the process */
 void vkt_shutdown(void);
 int  vkt_plan(int *layers, int *eids, int max);

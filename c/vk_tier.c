@@ -3515,6 +3515,23 @@ int vkt_resident(int layer, int eid) {
            slot(layer, eid)->state == VS_RESIDENT;
 }
 int vkt_ready(void) { return T.on; }
+#ifdef COLI_METAL
+int vkt_metal_work_slots(void) {
+    if (!T.on || !T.uma || !coli_vk_device_metal() || T.balance || T.ats) return 0;
+    if (!T.c.ram_floor || T.c.topk < 1 || T.c.experts <= T.c.topk || T.main_layers < 2) return 0;
+    /* A layer needs its top-k simultaneously. Holding this workspace
+     * in every layer can displace the dense Metal weights. On a 16 GiB
+     * M2 Pro the 47 x 8 MXFP4 slots alone occupied 4.7 GiB. Keep the
+     * ordinary cache when the minimum fits in a quarter of RAM, or the
+     * whole expert set fits in RAM. */
+    double gb;
+    compat_meminfo_gb(&gb, NULL);
+    const double ram = gb * 1e9;
+    if (ram <= 0 || (double)T.c.ram_floor <= ram * 0.25 ||
+        (double)T.c.ram_floor * T.c.experts / T.c.topk <= ram) return 0;
+    return T.c.topk;
+}
+#endif
 int vkt_lost(void) { return T.lost; }
 
 /* ---- budget ---------------------------------------------------------------------- */

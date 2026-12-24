@@ -59,6 +59,13 @@ static void mc_read_into_slot(void *ctx, int job, int part) {
     r->ready[job % r->width][part] = job + 1;
 }
 static void mc_expert_reads(void) {
+    ColiExpertBuffers work = {.width = 2};
+    uint8_t bytes[3];
+    CHECK(!coli_buffer_take(&work) && !coli_buffer_park(&work, NULL), "empty work buffers");
+    CHECK(coli_buffer_park(&work, bytes) && coli_buffer_park(&work, bytes + 1) &&
+          !coli_buffer_park(&work, bytes + 2), "bounded work buffers");
+    CHECK(coli_buffer_take(&work) == bytes + 1 && coli_buffer_take(&work) == bytes &&
+          !coli_buffer_take(&work), "each work buffer returned once");
     if (omp_get_max_threads() < 2) return;
     const int widths[] = {1, 4, COLI_IO_WINDOW};
     for (unsigned w = 0; w < sizeof widths / sizeof *widths; w++) for (int parts = 1; parts <= 3; parts += 2) {
