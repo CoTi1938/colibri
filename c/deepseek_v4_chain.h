@@ -89,6 +89,7 @@
  * there (the host's state is current: nothing to rebuild); lost, both chains go off. */
 #include "coli_kv_plan.h"   /* COLI_KV_PLAN: the KV for the whole context at once */
 #include "vk_chain.h"
+#include "vk_gguf.h"
 #include "vk_kvsplit.h"
 
 typedef struct {
@@ -279,7 +280,8 @@ static ColiVkTensor *v4c_gq_tensor(int fmt, int dtype, const unsigned char *data
         if (e && e->tensor) return e->tensor;
         if (e && e->refused) return NULL;
     }
-    if (!v4_vk_resident(data, (size_t)held * rows)) return NULL;
+    int owned;
+    if (!v4_vk_resident_info(data, (size_t)held * rows, &owned)) return NULL;
     coli_v4_vk_host_ensure(data);
     if (!d2 && !e && !(e = v4_vk_insert(data, fmt, rows, columns))) return NULL;
     const unsigned char *src = data;
@@ -321,6 +323,14 @@ static ColiVkTensor *v4c_gq_tensor(int fmt, int dtype, const unsigned char *data
             weights = conv = f;
         }
     }
+#ifdef COLI_METAL
+    /* Temporary unpacked rows and layers whose host pages may be dropped
+     * must still be copied before their backing storage goes away. */
+    if (ok && !d2 && weights == data && !sc && (fmt >= 100 || fmt == 11) &&
+        !g_v4_vk_engine->dense_resident.device_only)
+        ok = coli_vk_gguf_ensure(&e->tensor, data, (size_t)held * rows, owned, fmt, columns, rows, 0);
+    else
+#endif
     if (ok) ok = d2 ? coli_vk_tensor_ensure2(slot, weights, sc, fmt, columns, rows, gs)
                     : coli_vk_tensor_ensure(&e->tensor, weights, sc, fmt, columns, rows, gs);
     free(file); free(conv); free(sc);

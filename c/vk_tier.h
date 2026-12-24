@@ -294,6 +294,9 @@ int  vkt_ready(void);
  * across layers. An engine using these slots must retain any CPU copy
  * on which the adaptive split may rely, including pending promotions. */
 int vkt_metal_work_slots(void);
+/* For a cache filled by independent readers. Call once at startup on
+ * the engine thread. Returns zero when routing depends on CPU hits. */
+int vkt_metal_worker_slots(size_t retained_bytes);
 int vkt_metal_can_lend(int layer, int eid);
 #endif
 int  vkt_lost(void);   /* the device stopped answering under the tier (issue): it is off for the process */

@@ -783,6 +783,10 @@ void coli_v4_expert_store_note_union(ColiExpertStore *store, int layer,
  * store's eviction reads them in every build; only a Vulkan one sets them. */
 extern int (*coli_v4_expert_store_ram_first)(int layer, int expert);
 extern void (*coli_v4_expert_store_ram_gave)(void);
+#if defined(COLI_METAL) || defined(COLI_V4_TEST_HOOKS)
+/* Before the first request, on a fixed split with no extra cache slots. */
+void coli_v4_expert_store_share_work(ColiExpertStore *store, int topk);
+#endif
 
 /* VRAM-first decode (V4_GPU_RESIDENT_FIRST, the CUDA tier). An expert mirrored
  * in VRAM is computed without a store lookup, so:

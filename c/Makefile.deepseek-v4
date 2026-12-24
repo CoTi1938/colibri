@@ -324,7 +324,7 @@ endif
 # qwen36_metal.o: CHAIN_METAL_OBJ), passed by its deepseek-v4 target as V4_METAL_OBJS; COLI_VULKAN=1 turns it on.
 V4_METAL_OBJS ?=
 ifneq ($(strip $(V4_METAL_OBJS)),)
-CFLAGS += -DCOLI_VULKAN
+CFLAGS += -DCOLI_VULKAN -DCOLI_METAL
 LDFLAGS += -framework Metal -framework Foundation -framework Accelerate -lc++
 V4_VK_OBJ += $(V4_METAL_OBJS)
 endif

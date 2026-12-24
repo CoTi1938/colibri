@@ -10427,6 +10427,9 @@ fail:
 typedef struct V4HotPolicy {
     ColiExpertStore *store;
     int pin_count;
+#if defined(COLI_METAL) || defined(COLI_V4_TEST_HOOKS)
+    int share_after, next_donor;
+#endif
     uint64_t repin_interval;
     uint64_t *usage;
     uint64_t *layer_requests;
@@ -10706,11 +10709,22 @@ static void v4_mxfp4_to_fp4(unsigned char *scales, unsigned char *codes,
 static int v4_mxfp4_layout(const V4ExpertRecord *record, unsigned char *slab) {
     static __thread unsigned char *copy;
     static __thread uint64_t copy_bytes;
-    if (copy_bytes < record->record_bytes) {
+    uint64_t scratch = record->record_bytes;
+#if defined(COLI_METAL) && defined(__aarch64__)
+    /* A complete record is already contiguous. Only its scale bytes
+     * need to live outside the slab while the codes move into place. */
+    if (record->file_bytes != scratch || !scratch || scratch % 17) return -1;
+    scratch /= 17;
+#endif
+    if (copy_bytes < scratch) {
         free(copy);
-        copy = malloc((size_t)record->record_bytes);
-        copy_bytes = copy ? record->record_bytes : 0;
+        copy = malloc((size_t)scratch);
+        copy_bytes = copy ? scratch : 0;
         if (!copy) return -1;
+    }
+    if (scratch != record->record_bytes) {
+        coli_mxfp4_slab(slab, copy, (size_t)scratch);
+        return 0;
     }
     memcpy(copy, slab, (size_t)record->record_bytes);
     uint64_t src = 0, scale_at = 0, code_at = 0;
@@ -11185,6 +11199,40 @@ static void hot_count_locked(V4HotPolicy *policy, V4ExpertStoreState *state,
         hot_repin_locked(policy, state, key.layer);
 }
 
+#if defined(COLI_METAL) || defined(COLI_V4_TEST_HOOKS)
+void coli_v4_expert_store_share_work(ColiExpertStore *store, int topk) {
+    V4HotPolicy *policy = store && store->state ? hot_find(store) : NULL;
+    if (!policy || topk < 1 || policy->pin_count || store->gpu) return;
+    V4ExpertStoreState *state = store->state;
+    if (state->slots_per_layer != topk || state->layers <= 4) return;
+    /* Four layers of headroom for concurrent reads and computation.
+     * More leases are always allowed, up to the original capacity. */
+    policy->share_after = 4 * topk;
+}
+
+/* Under the store mutex. Keep the donor's key and LRU position: the
+ * next lookup of that key will refill its own slot. Every active lease
+ * pins its backing store, including the loader until it publishes. */
+static unsigned char *hot_take_storage(V4ExpertStoreState *state,
+                                       V4HotPolicy *policy, int layer) {
+    if (!policy->share_after || policy->warming ||
+        state->stats.resident_bytes < state->record_bytes * policy->share_after)
+        return NULL;
+    const int count = state->layers * state->slots_per_layer;
+    for (int i = 0; i < count; i++) {
+        V4ExpertSlot *donor = state->slots + policy->next_donor;
+        if (++policy->next_donor == count) policy->next_donor = 0;
+        if (donor->references || donor->loading_expert >= 0 || donor->owner_layer == layer ||
+            !donor->slab || !donor->aligned_slab) continue;
+        unsigned char *storage = donor->slab;
+        donor->slab = NULL;
+        donor->aligned_slab = 0;
+        return storage;
+    }
+    return NULL;
+}
+#endif
+
 /* policy: hot_find(store). counted = 0: a read whose routing the caller
  * counts itself (coli_v4_expert_store_lookup_uncounted); the lookup is
  * otherwise the same, its request, hit and miss counters included. */
@@ -11248,28 +11296,36 @@ retry_lookup:
         }
         goto retry_lookup;
     }
-    int pooled = state->pool_layer == key.layer;
-    slot = pooled ? next_pooled_empty_slot(state, key.layer)
-                  : next_empty_slot(state, key.layer);
-    if (!slot)
-        slot = pooled ? hot_oldest_pool_victim(state, policy)
-                      : hot_oldest_victim(state, policy, key.layer);
+    /* A matching slot that lent its storage is still indexed. */
+    if (!slot) {
+        int pooled = state->pool_layer == key.layer;
+        slot = pooled ? next_pooled_empty_slot(state, key.layer)
+                      : next_empty_slot(state, key.layer);
+        if (!slot)
+            slot = pooled ? hot_oldest_pool_victim(state, policy)
+                          : hot_oldest_victim(state, policy, key.layer);
+    }
     if (!slot) {
         pthread_mutex_unlock(&state->mutex);
         memset(view, 0, sizeof(*view));
         return -1;
     }
     if (!slot->slab) {
-        size_t capacity = (size_t)state->record_bytes + COLI_V4_EXPERT_SLAB_SLACK;
-        if (posix_memalign((void **)&slot->slab, 4096, capacity)) {
-            slot->slab = NULL;
-            pthread_mutex_unlock(&state->mutex);
-            memset(view, 0, sizeof(*view));
-            return -1;
+#if defined(COLI_METAL) || defined(COLI_V4_TEST_HOOKS)
+        slot->slab = hot_take_storage(state, policy, key.layer);
+#endif
+        if (!slot->slab) {
+            size_t capacity = (size_t)state->record_bytes + COLI_V4_EXPERT_SLAB_SLACK;
+            if (posix_memalign((void **)&slot->slab, 4096, capacity)) {
+                slot->slab = NULL;
+                pthread_mutex_unlock(&state->mutex);
+                memset(view, 0, sizeof(*view));
+                return -1;
+            }
+            state->stats.resident_bytes += state->record_bytes;
         }
         slot->aligned_slab = 1;
-        mark_slot_allocated(state, slot_partition(state, slot), slot);
-        state->stats.resident_bytes += state->record_bytes;
+        if (!slot->in_lru) mark_slot_allocated(state, slot_partition(state, slot), slot);
     }
     policy->packed[hot_slot_index(state, slot)] = 0;
     unindex_expert_slot(state, slot);
@@ -16963,21 +17019,29 @@ static int v4_vk_within(const void *data, size_t bytes, const void *base, size_t
     return base && p >= b && bytes <= size && p - b <= size - bytes;
 }
 
-/* 1 when [data, data + bytes) lies in memory the engine keeps until it closes. */
-static int v4_vk_resident(const void *data, size_t bytes) {
+/* 1 when [data, data + bytes) lies in memory the engine keeps until it closes.
+ * Only a whole, heap-backed layer matrix may use the allocator's final page. */
+static int v4_vk_resident_info(const void *data, size_t bytes, int *owned) {
     const ColiV4Engine *e = g_v4_vk_engine;
+    if (owned) *owned = 0;
     if (!e) return 0;
     if (v4_vk_within(data, bytes, e->head_cache.data, (size_t)e->head_cache.bytes))
         return 1;
     for (int layer = 0; layer < COLI_V4_RESIDENT_MAX_LAYERS; layer++) {
         if (!e->dense_resident.ready[layer]) continue;
         const ColiDeepSeekV4LayerWeights *w = &e->dense_resident.layers[layer];
-        for (size_t i = 0; i < w->plan.tensor_count; i++)
-            if (v4_vk_within(data, bytes, w->data[i],
-                             v4_vk_spec_bytes(&w->plan.tensors[i])))
-                return 1;
+        for (size_t i = 0; i < w->plan.tensor_count; i++) {
+            size_t span = v4_vk_spec_bytes(&w->plan.tensors[i]);
+            if (!v4_vk_within(data, bytes, w->data[i], span)) continue;
+            if (owned) *owned = !w->mapped[i] && data == w->data[i] && bytes == span;
+            return 1;
+        }
     }
     return 0;
+}
+
+static int v4_vk_resident(const void *data, size_t bytes) {
+    return v4_vk_resident_info(data, bytes, NULL);
 }
 
 #endif
@@ -17461,6 +17525,9 @@ static void v4_vk_tier_start(const ColiV4Engine *engine) {
                     .gate_up = gu, .down = dn, .layer_gate_up = lgu, .layer_down = ldn,
                     .act = VKT_ACT_SWIGLU_V4,
                     .act_limit = c->swiglu_limit, .max_rows = 128 * c->num_experts_per_tok,
+#ifdef COLI_METAL
+                    .ram_floor = (size_t)record * c->num_experts_per_tok * c->num_hidden_layers,
+#endif
                     .ram_reserve = st.capacity_bytes > st.resident_bytes
                         ? (size_t)(st.capacity_bytes - st.resident_bytes) : 0,
                     .ram_later = v4_state_later(engine),
@@ -17477,6 +17544,13 @@ static void v4_vk_tier_start(const ColiV4Engine *engine) {
     const int tier_on = XT(init)(&vc, coli_v4_expert_store_history(store));
     free(lgu); free(ldn);   /* read during XT(init) only */
     if (!tier_on) return;
+#ifdef COLI_METAL
+    if (!xt_cuda() && (v4c_partial() || v4c_whole()) && gu.kind == VKT_SRC_MXFP4_E8M0 &&
+        coli_v4_expert_store_gguf_form(store, 0, types, &mx) == 1 && mx) {
+        size_t retained = engine->dense_resident.total_bytes - engine->dense_resident.dropped_bytes;
+        coli_v4_expert_store_share_work(store, vkt_metal_worker_slots(retained));
+    }
+#endif
     atexit(XT(shutdown));
     g_v4_vkt = (ColiV4VkTier){store, v4_vkt_issue, v4_vkt_join, v4_vkt_note, v4_vkt_routed};
     int all = c->num_hidden_layers * c->n_routed_experts;

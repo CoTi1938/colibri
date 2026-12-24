@@ -67,6 +67,15 @@ static inline void coli_mxfp4_unblock(uint8_t *scales, uint8_t *codes, const uin
     }
 }
 
+/* A whole MXFP4 expert in one allocation. Block i's codes start n-i
+ * bytes after its input. Walk backwards so each store overwrites only
+ * bytes already consumed. The caller provides n scratch bytes. */
+static inline void coli_mxfp4_slab(uint8_t *slab, uint8_t *scales, size_t n) {
+    for (size_t i = n; i-- > 0;)
+        coli_mxfp4_unblock(scales + i, slab + n + 16 * i, slab + 17 * i, 1);
+    memcpy(slab, scales, n);
+}
+
 /* The activations quantized once per call into a buffer each thread keeps (gq_matmul
  * would allocate and free one per matrix: thousands a token). */
 static inline gq_act *coli_ggml_act(const float *x, int S, int I) {

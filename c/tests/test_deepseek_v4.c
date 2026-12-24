@@ -816,6 +816,65 @@ static int lookup_fixture_at(ColiExpertStore *store, int layer, int expert,
     return 0;
 }
 
+/* A reader may take storage from an idle slot without changing the
+ * index used by the hot cache. Two readers of that slot must still
+ * share one refill. Keep another lease live across several sweeps. */
+static int test_expert_store_shared_storage(void) {
+    enum { LAYERS = 6, EXPERTS = 8, K = 6 };
+    char directory[] = "colibri-v4-shared-XXXXXX", path[256], error[256];
+    if (!mkdtemp(directory)) return 1;
+    snprintf(path, sizeof(path), "%s/model.safetensors", directory);
+    ColiDeepSeekV4ExpertStoreOptions options = {
+        directory, LAYERS, EXPERTS, (uint64_t)LAYERS * K * 51, -1, UINT64_MAX, 0, 0
+    };
+    ColiExpertStore *store = NULL;
+    ColiExpertKey held = {0, 0}, moved = {0, 1};
+    ColiExpertView lease = {0};
+    ColiExpertStoreStats stats;
+    ExpertLookupJob pair[2];
+    int failed = 1;
+    if (write_fixture_layers(path, LAYERS, EXPERTS) ||
+        coli_deepseek_v4_expert_store_open(&options, &store, error, sizeof(error)))
+        goto done;
+    coli_v4_expert_store_share_work(store, K);
+    if (coli_expert_lookup(store, held, &lease)) goto done;
+    for (int l = 0; l < 4; l++)
+        for (int e = !l; e < K; e++)
+            if (lookup_fixture_at(store, l, e, EXPERTS)) goto done;
+    int original = coli_v4_test_expert_slot_index(store, moved);
+    if (original < 0) goto done;
+    for (int l = 4; l < LAYERS; l++)
+        for (int e = 0; e < K; e++)
+            if (lookup_fixture_at(store, l, e, EXPERTS)) goto done;
+    store->ops->stats(store, &stats);
+    if (stats.resident_bytes != 4 * K * 51 || stats.capacity_bytes != LAYERS * K * 51 ||
+        stats.misses != LAYERS * K || !expect_fixture_expert_at(&lease, 0, 0, EXPERTS) ||
+        coli_v4_test_expert_slot_index(store, moved) != original) goto done;
+    reset_expert_hooks(TEST_READ_SAME_EXPERT);
+    if (run_parallel_lookups(store, moved, moved, pair)) goto done;
+    failed = expert_hook_reads != 1 || expert_hook_waits < 1 ||
+             coli_v4_test_expert_slot_index(store, moved) != original;
+    for (int i = 0; i < 2; i++) {
+        failed |= !expect_fixture_expert_at(&pair[i].view, 0, 1, EXPERTS);
+        coli_expert_release(store, &pair[i].view);
+    }
+    for (int l = 1; l < LAYERS; l++) {
+        coli_v4_expert_store_prefill_pool(store, l);
+        for (int e = 0; e < EXPERTS; e++)
+            failed |= lookup_fixture_at(store, l, e, EXPERTS);
+    }
+    coli_v4_expert_store_prefill_pool(store, -1);
+    failed |= !expect_fixture_expert_at(&lease, 0, 0, EXPERTS);
+    store->ops->stats(store, &stats);
+    failed |= stats.resident_bytes != 4 * K * 51;
+done:
+    if (lease.lease) coli_expert_release(store, &lease);
+    if (store) store->ops->destroy(store);
+    failed |= scratch_remove(directory, path);
+    if (!failed) puts("DeepSeek-V4 ExpertStore shared storage: ok");
+    return failed;
+}
+
 /* Six slots per physical layer cannot retain an eight-expert union.  Pooling
  * two layers provides twelve slots: the first sweep reads each layer-0 expert
  * once, the second sweep must read zero bytes.  The test also proves that a
@@ -2938,6 +2997,10 @@ int main(int argc, char **argv) {
     }
     if (test_expert_store_prefill_pool() != 0) {
         fprintf(stderr, "FAIL: test_expert_store_prefill_pool\n");
+        return 1;
+    }
+    if (test_expert_store_shared_storage() != 0) {
+        fprintf(stderr, "FAIL: test_expert_store_shared_storage\n");
         return 1;
     }
     if (test_expert_store_lease_capacity() != 0) {

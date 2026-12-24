@@ -40,6 +40,13 @@ static void mc_mxfp4_layout(void) {
     CHECK(!memcmp(scales, expected_scales, N) && !memcmp(copy + 1, expect, sizeof codes) &&
           copy[0] == raw[0] && !memcmp(copy + 1 + sizeof codes, raw + 1 + sizeof codes, N + 1),
           "MXFP4 in place");
+    for (int n = 1; n <= N; n++) {
+        memcpy(copy, raw, sizeof raw);
+        coli_mxfp4_slab(copy + 1, scales, n);
+        CHECK(!memcmp(copy + 1, expected_scales, n) && !memcmp(copy + 1 + n, expect, 16 * n) &&
+              copy[0] == raw[0] && !memcmp(copy + 1 + 17 * n, raw + 1 + 17 * n, 17 * (N - n) + 1),
+              "MXFP4 expert record with %d blocks", n);
+    }
 }
 
 /* Compare the codes, scales and per-half sums consumed by the cold CPU

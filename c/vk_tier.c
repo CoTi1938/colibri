@@ -3572,20 +3572,26 @@ int vkt_resident(int layer, int eid) {
 }
 int vkt_ready(void) { return T.on; }
 #ifdef COLI_METAL
-int vkt_metal_work_slots(void) {
+static int metal_work_slots(size_t retained_bytes) {
     if (!T.on || !T.uma || !coli_vk_device_metal() || T.ats || T.c.file_ranges) return 0;
     if (!T.c.ram_floor || T.c.topk < 1 || T.c.experts <= T.c.topk || T.main_layers < 2) return 0;
     /* A layer needs its top-k simultaneously. Holding this workspace
      * in every layer can displace the dense Metal weights. On a 16 GiB
      * M2 Pro the 47 x 8 MXFP4 slots alone occupied 4.7 GiB. Keep the
-     * ordinary cache when the minimum fits in a quarter of RAM, or the
-     * whole expert set fits in RAM. */
+     * ordinary cache when the minimum fits in a quarter of the RAM left
+     * after the retained dense weights, or the whole expert set fits. */
     double gb;
     compat_meminfo_gb(&gb, NULL);
     const double ram = gb * 1e9;
-    if (ram <= 0 || (double)T.c.ram_floor <= ram * 0.25 ||
+    if (ram <= 0 || (double)T.c.ram_floor <= (ram - (double)retained_bytes) * 0.25 ||
         (double)T.c.ram_floor * T.c.experts / T.c.topk <= ram) return 0;
     return T.c.topk;
+}
+int vkt_metal_work_slots(void) { return metal_work_slots(0); }
+int vkt_metal_worker_slots(size_t retained_bytes) {
+    /* A reader off the engine thread cannot inspect the promotion queue
+     * to decide which CPU copies the balancer still needs. */
+    return T.balance ? 0 : metal_work_slots(retained_bytes);
 }
 /* Called on the engine thread after all notes for this layer. Only
  * queued or resident experts can be placed on the device before this
