@@ -883,10 +883,28 @@ static void cache_init(Model *m, int cap) {
     }
 }
 
-static void expert_read(Model *m, int li, int eid, Slot *s) {
+#ifdef COLI_MAC_EXPERT_READS
+/* The GGUF's three matrices all have H*I values. The slot is large
+ * enough for the file bytes. Move the codes towards the start, using
+ * only one byte of scratch per 17-byte block for the scales. */
+static void mimo_read_mx_part(Model *m, int li, int eid, Slot *s, int k) {
+    const ERef *er = &m->eref[(int64_t)li * m->c.n_experts + eid];
+    const size_t blocks = (size_t)m->part[2 * k] / 16;
+    uint8_t *dst = s->base + k * (17 * blocks);
+    uint8_t *scales = xmalloc(blocks, "MXFP4 scales");
+    st_pread_full(er->fd[k], dst, 17 * blocks, er->off[k], "pread expert");
+    coli_mxfp4_unblock(scales, dst, dst, blocks);
+    memcpy(dst + 16 * blocks, scales, blocks);
+    free(scales);
+}
+#endif
+static void mimo_slot_alloc(const Model *m, Slot *s) {
     if (!s->base && posix_memalign((void **)&s->base, 4096, (size_t)m->e_bytes + 8192)) {
         fprintf(stderr, "[mimo] out of memory for an expert slot\n"); exit(1);
     }
+}
+static void expert_read(Model *m, int li, int eid, Slot *s) {
+    mimo_slot_alloc(m, s);
     ERef *er = &m->eref[(int64_t)li * m->c.n_experts + eid];
     if (m->gxq) {   /* a GGUF's three matrices as the file has them: [down | gate | up] */
         uint8_t *dst = s->base;
@@ -899,6 +917,13 @@ static void expert_read(Model *m, int li, int eid, Slot *s) {
         return;
     }
     if (m->gx) {   /* a GGUF's three MXFP4 matrices, each into its codes and scales */
+#ifdef COLI_MAC_EXPERT_READS
+        if (g_vk_ready && m->work.width) {
+            for (int k = 0; k < 3; k++) mimo_read_mx_part(m, li, eid, s, k);
+            s->buf = s->base;
+            return;
+        }
+#endif
         static __thread uint8_t *raw; static __thread int64_t raw_n;
         const int64_t need = m->part[0] / 16 * 17;   /* the biggest matrix: all three have H x MI values */
         if (raw_n < need) {
@@ -941,12 +966,31 @@ static void expert_read(Model *m, int li, int eid, Slot *s) {
     }
 }
 
+typedef struct {
+    int miss[4096];
+#ifdef COLI_MAC_EXPERT_READS
+    ColiExpertReads reads;
+    Model *m;
+    int layer;
+    Slot **slots;
+#endif
+} MimoReads;
+#ifdef COLI_MAC_EXPERT_READS
+static void mimo_read_matrix(void *ctx, int job, int part) {
+    MimoReads *p = ctx;
+    Slot *s = p->slots[p->miss[job]];
+    mimo_read_mx_part(p->m, p->layer, s->eid, s, part);
+}
+#endif
+
 /* Make the experts `want[0..n)` of layer li resident, n <= cap, and return their
  * slots in `out`. Hits keep their slot; misses take the least recently used
- * slots not in `want`, and are read in parallel. */
-static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out) {
+ * slots outside the request. Return 1 only when the caller must wait
+ * for each missing expert in order before using it. */
+static int experts_start(Model *m, int li, const int *want, int n, Slot **out, MimoReads *p, int overlap) {
     LCache *lc = &m->cache[li];
-    int miss_idx[4096], nmiss = 0;
+    int *miss_idx = p->miss;
+    int nmiss = 0;
     uint64_t stamp = ++m->clock;
     for (int j = 0; j < n; j++) {
         int si = lc->by_expert[want[j]];
@@ -980,7 +1024,7 @@ static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out)
         lc->by_expert[s->eid] = best;
         out[miss_idx[k]] = s;
     }
-    if (!nmiss) return;
+    if (!nmiss) return 0;
 #ifdef COLI_MAC_EXPERT_READS
     for (int k = 0; k < nmiss && m->work.count; k++) {
         Slot *s = out[miss_idx[k]];
@@ -989,14 +1033,36 @@ static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out)
 #endif
     double t0 = now_s();
     int threads = env_int("MIMO_READ_THREADS", 8);
-    #pragma omp parallel for num_threads(threads) schedule(dynamic, 1)
-    for (int k = 0; k < nmiss; k++) {
-        Slot *s = out[miss_idx[k]];
-        expert_read(m, li, s->eid, s);
+    int queued = 0;
+#ifdef COLI_MAC_EXPERT_READS
+    if (overlap && g_vk_ready && m->work.width && nmiss > 1 && threads >= 6) {
+        const int depth = threads / 3 < COLI_IO_AHEAD ? threads / 3 : COLI_IO_AHEAD;
+        p->m = m; p->layer = li; p->slots = out;
+        for (int k = 0; k < nmiss; k++) {
+            Slot *s = out[miss_idx[k]];
+            mimo_slot_alloc(m, s);
+            s->buf = s->base;
+        }
+        queued = coli_reads_start(&p->reads, p, mimo_read_matrix, nmiss, depth, 3);
+    }
+#else
+    (void)overlap;
+#endif
+    if (!queued) {
+        #pragma omp parallel for num_threads(threads) schedule(dynamic, 1)
+        for (int k = 0; k < nmiss; k++) {
+            Slot *s = out[miss_idx[k]];
+            expert_read(m, li, s->eid, s);
+        }
     }
     m->miss += (uint64_t)nmiss;
     m->bytes_read += (uint64_t)nmiss * (uint64_t)m->e_bytes;
     m->t_disk += now_s() - t0;
+    return queued;
+}
+static void experts_ensure(Model *m, int li, const int *want, int n, Slot **out) {
+    MimoReads p;
+    experts_start(m, li, want, n, out, &p, 0);
 }
 
 static void kv_alloc(Model *m, int ctx) {
@@ -1523,7 +1589,9 @@ static int moe_cpu(Model *m, int li, const float *xn, int n, const int *sel,
     int base = total;                /* y rows before this call are someone else's */
     for (int b = 0; b < nu; b += cap) {
         int nb = nu - b < cap ? nu - b : cap;
-        experts_ensure(m, li, uni + b, nb, slots);
+        MimoReads pending;
+        const int queued = experts_start(m, li, uni + b, nb, slots, &pending, 1);
+        double waiting = 0;
         double t0 = now_s();
         int from = total;
         for (int j = 0; j < nb; j++) {
@@ -1541,53 +1609,68 @@ static int moe_cpu(Model *m, int li, const float *xn, int n, const int *sel,
         for (int i = from; i < total; i++) memcpy(xg + (size_t)(i - base) * H, xn + (size_t)row[i - base] * H, (size_t)H * sizeof(float));
         int up_blocks = (MI + BLOCK_ROWS - 1) / BLOCK_ROWS, down_blocks = (H + BLOCK_ROWS - 1) / BLOCK_ROWS;
         int rb_mi = MI / 2, gb_mi = MI / 32, rb_h = H / 2, gb_h = H / 32;
-        #pragma omp parallel for schedule(dynamic, 1)
-        for (int task = 0; task < nb * 2 * up_blocks; task++) {
-            int j = task / (2 * up_blocks), which = (task / up_blocks) % 2, blk = task % up_blocks;
-            int r = first[j + 1] - first[j];
-            if (!r) continue;
-            int o0 = blk * BLOCK_ROWS, rows = MI - o0 < BLOCK_ROWS ? MI - o0 : BLOCK_ROWS;
-            const uint8_t *buf = slots[j]->buf;
-            float *dst = (which ? u : g) + (size_t)first[j] * MI;
-            /* rows [o0, o0+rows) of this expert's gate or up, for its r inputs; the
-             * kernel writes [r, rows] contiguously, so it goes through a scratch */
-            float tmp[4 * 256];
-            float *scratch = r * rows <= (int)(sizeof(tmp) / sizeof(tmp[0])) ? tmp
-                           : xmalloc((size_t)r * rows * sizeof(float), "expert scratch");
-            if (gxq) {   /* a GGUF's blocks: rows [o0, o0+rows) of its gate or up */
-                const int t = gxt[which ? 2 : 1];
-                gq_matmul(scratch, xg + (size_t)first[j] * H, buf + gxn[0] + (which ? gxn[1] : 0) + (size_t)o0 * gq_row_bytes(t, H),
-                          t, r, H, rows);
-            } else {
-                const uint8_t *q = buf + m->part[0] + m->part[1] + (which ? m->part[2] + m->part[3] : 0);
-                mm(scratch, xg + (size_t)first[j] * H, q + (size_t)o0 * rb_h, q + m->part[2] + (size_t)o0 * gb_h, r, H, rows);
+        /* A pending read publishes its three matrices together. Keep the
+         * full batch when the ordinary loader has already filled it. */
+        for (int lo = 0; lo < nb; ) {
+            const int hi = queued ? lo + 1 : nb;
+#ifdef COLI_MAC_EXPERT_READS
+            if (queued && pending.reads.current < pending.reads.total && pending.miss[pending.reads.current] == lo) {
+                double started = now_s();
+                coli_read_wait(&pending.reads);
+                coli_read_advance(&pending.reads);
+                waiting += now_s() - started;
             }
-            for (int i = 0; i < r; i++)
-                memcpy(dst + (size_t)i * MI + o0, scratch + (size_t)i * rows, (size_t)rows * sizeof(float));
-            if (scratch != tmp) free(scratch);
+#endif
+            #pragma omp parallel for schedule(dynamic, 1)
+            for (int task = lo * 2 * up_blocks; task < hi * 2 * up_blocks; task++) {
+                int j = task / (2 * up_blocks), which = (task / up_blocks) % 2, blk = task % up_blocks;
+                int r = first[j + 1] - first[j];
+                if (!r) continue;
+                int o0 = blk * BLOCK_ROWS, rows = MI - o0 < BLOCK_ROWS ? MI - o0 : BLOCK_ROWS;
+                const uint8_t *buf = slots[j]->buf;
+                float *dst = (which ? u : g) + (size_t)first[j] * MI;
+                /* rows [o0, o0+rows) of this expert's gate or up, for its r inputs; the
+                 * kernel writes [r, rows] contiguously, so it goes through a scratch */
+                float tmp[4 * 256];
+                float *scratch = r * rows <= (int)(sizeof(tmp) / sizeof(tmp[0])) ? tmp
+                               : xmalloc((size_t)r * rows * sizeof(float), "expert scratch");
+                if (gxq) {   /* a GGUF's blocks: rows [o0, o0+rows) of its gate or up */
+                    const int t = gxt[which ? 2 : 1];
+                    gq_matmul(scratch, xg + (size_t)first[j] * H, buf + gxn[0] + (which ? gxn[1] : 0) + (size_t)o0 * gq_row_bytes(t, H),
+                              t, r, H, rows);
+                } else {
+                    const uint8_t *q = buf + m->part[0] + m->part[1] + (which ? m->part[2] + m->part[3] : 0);
+                    mm(scratch, xg + (size_t)first[j] * H, q + (size_t)o0 * rb_h, q + m->part[2] + (size_t)o0 * gb_h, r, H, rows);
+                }
+                for (int i = 0; i < r; i++)
+                    memcpy(dst + (size_t)i * MI + o0, scratch + (size_t)i * rows, (size_t)rows * sizeof(float));
+                if (scratch != tmp) free(scratch);
+            }
+            for (size_t i = (size_t)first[lo] * MI; i < (size_t)first[hi] * MI; i++) g[i] = silu(g[i]) * u[i];
+            #pragma omp parallel for schedule(dynamic, 1)
+            for (int task = lo * down_blocks; task < hi * down_blocks; task++) {
+                int j = task / down_blocks, blk = task % down_blocks;
+                int r = first[j + 1] - first[j];
+                if (!r) continue;
+                int o0 = blk * BLOCK_ROWS, rows = H - o0 < BLOCK_ROWS ? H - o0 : BLOCK_ROWS;
+                const uint8_t *dq = slots[j]->buf, *ds = dq + m->part[0];
+                float tmp[4 * 256];
+                float *scratch = r * rows <= (int)(sizeof(tmp) / sizeof(tmp[0])) ? tmp
+                               : xmalloc((size_t)r * rows * sizeof(float), "expert scratch");
+                if (gxq) gq_matmul(scratch, g + (size_t)first[j] * MI, dq + (size_t)o0 * gq_row_bytes(gxt[0], MI), gxt[0], r, MI, rows);
+                else mm(scratch, g + (size_t)first[j] * MI, dq + (size_t)o0 * rb_mi, ds + (size_t)o0 * gb_mi, r, MI, rows);
+                float *dst = y + (size_t)(base + first[j]) * H;
+                for (int i = 0; i < r; i++)
+                    memcpy(dst + (size_t)i * H + o0, scratch + (size_t)i * rows, (size_t)rows * sizeof(float));
+                if (scratch != tmp) free(scratch);
+            }
+            lo = hi;
         }
-        for (size_t i = (size_t)(from - base) * MI; i < (size_t)(total - base) * MI; i++) g[i] = silu(g[i]) * u[i];
-        #pragma omp parallel for schedule(dynamic, 1)
-        for (int task = 0; task < nb * down_blocks; task++) {
-            int j = task / down_blocks, blk = task % down_blocks;
-            int r = first[j + 1] - first[j];
-            if (!r) continue;
-            int o0 = blk * BLOCK_ROWS, rows = H - o0 < BLOCK_ROWS ? H - o0 : BLOCK_ROWS;
-            const uint8_t *dq = slots[j]->buf, *ds = dq + m->part[0];
-            float tmp[4 * 256];
-            float *scratch = r * rows <= (int)(sizeof(tmp) / sizeof(tmp[0])) ? tmp
-                           : xmalloc((size_t)r * rows * sizeof(float), "expert scratch");
-            if (gxq) gq_matmul(scratch, g + (size_t)first[j] * MI, dq + (size_t)o0 * gq_row_bytes(gxt[0], MI), gxt[0], r, MI, rows);
-            else mm(scratch, g + (size_t)first[j] * MI, dq + (size_t)o0 * rb_mi, ds + (size_t)o0 * gb_mi, r, MI, rows);
-            float *dst = y + (size_t)(base + first[j]) * H;
-            for (int i = 0; i < r; i++)
-                memcpy(dst + (size_t)i * H + o0, scratch + (size_t)i * rows, (size_t)rows * sizeof(float));
-            if (scratch != tmp) free(scratch);
-        }
+        m->t_disk += waiting;
         /* the group's bytes are still in RAM: the tier may promote them */
         if (note && XT(ready)())
             for (int j = 0; j < nb; j++) { VktExpertSrc vs = mimo_vk_src(m, li, slots[j]->buf); XT(note)(li, uni[b + j], &vs); }
-        m->t_expert += now_s() - t0;
+        m->t_expert += now_s() - t0 - waiting;
     }
 #undef MIMO_WANT
     free(first); free(xg); free(g); free(u); free(row); free(uni);

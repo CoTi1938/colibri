@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include "tensor.h"
 #include "ggml_quants.h"
 
@@ -39,18 +40,30 @@ static inline int coli_ggml_held_type(int type, int64_t rows, int64_t cols, cons
 /* MXFP4 blocks as a GGUF holds them (one e8m0 byte, then 16 bytes of codes: value j in the low
  * nibble of byte j and j+16 in its high one) into the layout of the checkpoints that ship MXFP4
  * (one e8m0 byte per 32 values in `scales`, values 2i and 2i+1 in the low and high nibble of
- * byte i of `codes`): the same codes and the same scale bytes, block after block. */
+ * byte i of codes). The codes can overwrite the input from its start. The
+ * scales must be separate until all 17-byte blocks have been consumed. */
 static inline void coli_mxfp4_unblock(uint8_t *scales, uint8_t *codes, const uint8_t *blocks, int64_t nblocks) {
     for (int64_t b = 0; b < nblocks; b++) {
         const uint8_t *src = blocks + b * 17;
         uint8_t *dst = codes + b * 16;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+        /* Both nibbles of the same input byte belong 16 columns apart.
+         * Load the whole block first, so codes can start at blocks. */
+        const uint8_t scale = src[0];
+        const uint8x16_t both = vld1q_u8(src + 1), high = vshrq_n_u8(both, 4);
+        const uint8x16_t even = vuzp1q_u8(both, high), odd = vuzp2q_u8(both, high);
+        scales[b] = scale;
+        vst1q_u8(dst, vorrq_u8(vandq_u8(even, vdupq_n_u8(15)), vshlq_n_u8(odd, 4)));
+#else
+        uint8_t pairs[16];
+        memcpy(pairs, src + 1, sizeof pairs);
         scales[b] = src[0];
-        for (int i = 0; i < 16; i++) {
-            const int e0 = 2 * i, e1 = 2 * i + 1;   /* source byte e % 16, nibble e / 16 */
-            const unsigned lo = e0 < 16 ? src[1 + e0] & 15u : src[1 + e0 - 16] >> 4;
-            const unsigned hi = e1 < 16 ? src[1 + e1] & 15u : src[1 + e1 - 16] >> 4;
-            dst[i] = (uint8_t)(lo | hi << 4);
+        for (int i = 0; i < 8; i++) {
+            const unsigned lo = pairs[2*i], hi = pairs[2*i+1];
+            dst[i] = (uint8_t)((lo & 15u) | (hi << 4));
+            dst[i + 8] = (uint8_t)((lo >> 4) | (hi & 0xf0u));
         }
+#endif
     }
 }
 

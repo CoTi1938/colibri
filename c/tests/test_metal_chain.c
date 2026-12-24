@@ -7,12 +7,39 @@
 #define main vk_chain_main
 #include "test_vk_chain.c"
 #undef main
+#include "../ggml_view.h"
 #include "../vk_gguf.h"
 #include "../vk_metal_read.h"
 #include "../mac_expert_io.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
 #include <fenv.h>
+
+/* Rebuild each nibble independently, including the first 16 blocks
+ * whose packed output overlaps their own input in an in-place pass. */
+static void mc_mxfp4_layout(void) {
+    enum { N = 257 };
+    uint8_t raw[17 * N + 2], copy[sizeof raw], expect[16 * N] = {0};
+    uint8_t codes[16 * N], scales[N], expected_scales[N];
+    for (unsigned j = 0; j < sizeof raw; j++) raw[j] = (uint8_t)(j * 179u);
+    for (int i = 0; i < N; i++) {
+        const uint8_t *block = raw + 1 + 17 * i;
+        expected_scales[i] = block[0];
+        for (int k = 0; k < 32; k++) {
+            unsigned nibble = (block[1 + k % 16] >> (4 * (k / 16))) & 15u;
+            expect[16 * i + k / 2] |= (uint8_t)(nibble << (4 * (k % 2)));
+        }
+    }
+    memcpy(copy, raw, sizeof raw);
+    coli_mxfp4_unblock(scales, codes, raw + 1, N);
+    CHECK(!memcmp(scales, expected_scales, N) && !memcmp(codes, expect, sizeof codes) &&
+          !memcmp(copy, raw, sizeof raw), "MXFP4 out of place");
+    memset(scales, 0, N);
+    coli_mxfp4_unblock(scales, copy + 1, copy + 1, N);
+    CHECK(!memcmp(scales, expected_scales, N) && !memcmp(copy + 1, expect, sizeof codes) &&
+          copy[0] == raw[0] && !memcmp(copy + 1 + sizeof codes, raw + 1 + sizeof codes, N + 1),
+          "MXFP4 in place");
+}
 
 /* Compare the codes, scales and per-half sums consumed by the cold CPU
  * experts, plus the actual int8 representation sent to a Metal tier. */
@@ -458,6 +485,7 @@ int main(void) {
     if (!*device) { puts("SKIPPED: no Metal device"); return 0; }
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
+    mc_mxfp4_layout();
     mc_i8_blocks();
     mc_neon32_rows();
     mc_file_ranges();
