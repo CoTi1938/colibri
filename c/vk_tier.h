@@ -290,8 +290,10 @@ int  vkt_init(const VktConfig *cfg, uint32_t *const *heat);
 int  vkt_ready(void);
 #ifdef COLI_METAL
 /* Number of per-layer host work slots eligible to share the same storage
- * across layers. Zero when the tier can use CPU residency for placement. */
+ * across layers. An engine using these slots must retain any CPU copy
+ * on which the adaptive split may rely, including pending promotions. */
 int vkt_metal_work_slots(void);
+int vkt_metal_can_lend(int layer, int eid);
 #endif
 int  vkt_lost(void);   /* the device stopped answering under the tier (issue): it is off for the process */
 void vkt_shutdown(void);

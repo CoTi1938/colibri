@@ -3547,7 +3547,7 @@ int vkt_resident(int layer, int eid) {
 int vkt_ready(void) { return T.on; }
 #ifdef COLI_METAL
 int vkt_metal_work_slots(void) {
-    if (!T.on || !T.uma || !coli_vk_device_metal() || T.balance || T.ats) return 0;
+    if (!T.on || !T.uma || !coli_vk_device_metal() || T.ats || T.c.file_ranges) return 0;
     if (!T.c.ram_floor || T.c.topk < 1 || T.c.experts <= T.c.topk || T.main_layers < 2) return 0;
     /* A layer needs its top-k simultaneously. Holding this workspace
      * in every layer can displace the dense Metal weights. On a 16 GiB
@@ -3560,6 +3560,13 @@ int vkt_metal_work_slots(void) {
     if (ram <= 0 || (double)T.c.ram_floor <= ram * 0.25 ||
         (double)T.c.ram_floor * T.c.experts / T.c.topk <= ram) return 0;
     return T.c.topk;
+}
+/* Called on the engine thread after all notes for this layer. Only
+ * queued or resident experts can be placed on the device before this
+ * layer runs again. Keep their CPU weights available to the balancer. */
+int vkt_metal_can_lend(int layer, int eid) {
+    if (!T.on || layer < 0 || layer >= T.c.layers || eid < 0 || eid >= T.c.experts) return 0;
+    return !T.balance || slot(layer, eid)->state == VS_NONE;
 }
 #endif
 int vkt_lost(void) { return T.lost; }

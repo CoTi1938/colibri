@@ -1777,7 +1777,8 @@ static void moe(Model *m, int li, const float *xn, int n, float *out) {
         LCache *lc = &m->cache[li];
         for (int i = lc->cap - m->work.width; i < lc->n; i++) {   /* cap >= top-k */
             Slot *s = &lc->s[i];
-            if (!s->pin && coli_buffer_park(&m->work, s->base)) s->buf = s->base = NULL;
+            if (!s->pin && s->base && vkt_metal_can_lend(li, s->eid) &&
+                coli_buffer_park(&m->work, s->base)) s->buf = s->base = NULL;
         }
     }
 #endif
