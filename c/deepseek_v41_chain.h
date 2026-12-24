@@ -73,6 +73,7 @@
  * rebuild), and both chains go off. */
 #include "coli_kv_plan.h"   /* COLI_KV_PLAN: the KV for the whole context at once */
 #include "vk_chain.h"
+#include "vk_gguf.h"
 #include "vk_kvsplit.h"
 
 typedef struct {
@@ -190,7 +191,7 @@ static int v41c_gq_fmt(int gt, int I, int hgemv) {
     const int be = coli_vk_block_elems(100 + base);
     return be > 0 && I % be == 0 ? 100 + base : -1;
 }
-static ColiVkTensor *v41c_gq(const uint8_t *data, int gt, int O, int I, int hgemv) {
+static ColiVkTensor *v41c_gq(const uint8_t *data, int gt, int O, int I, int hgemv, int whole) {
     const int fmt = v41c_gq_fmt(gt, I, hgemv);
     if (!data || fmt < 0 || O < 1 || I < 1) return NULL;
     const int b = gq_r16_base(gt), base = b >= 0 ? b : gt;
@@ -244,8 +245,13 @@ static ColiVkTensor *v41c_gq(const uint8_t *data, int gt, int O, int I, int hgem
             weights = conv = f;
         }
     }
-    if (ok) ok = slot ? coli_vk_tensor_ensure2(slot, weights, sc, fmt, I, O, gs)
-                      : coli_vk_tensor_ensure(&e->t, weights, sc, fmt, I, O, gs);
+    /* The layer owns v41_gx_read's rows throughout the chain. A wo_a
+     * group is a slice, so never query the allocator for its last page.
+     * Converted rows and the second device still need a private copy. */
+    if (ok && !slot && weights == data && !sc && !g_v41_dho && (fmt >= 100 || fmt == 11))
+        ok = coli_vk_gguf_ensure(&e->t, data, (size_t)rb * O, whole, fmt, I, O, 0);
+    else if (ok) ok = slot ? coli_vk_tensor_ensure2(slot, weights, sc, fmt, I, O, gs)
+                           : coli_vk_tensor_ensure(&e->t, weights, sc, fmt, I, O, gs);
     free(file); free(conv); free(sc);
     if (slot) return ok ? *slot : NULL;
     if (!ok && !e->t) e->refused = 1;
@@ -255,7 +261,7 @@ static ColiVkTensor *v41c_gq(const uint8_t *data, int gt, int O, int I, int hgem
  * fp8 as fmt 12 with each 32x32 tile's scale written out for its rows, bf16 as fmt 11.
  * With the second device current, its own copies there. A GGUF's: v41c_gq. */
 static ColiVkTensor *v41c_w8(const W8 *w) {
-    if (w->gx) return v41c_gq(w->q, w->gt, w->O, w->I, 0);
+    if (w->gx) return v41c_gq(w->q, w->gt, w->O, w->I, 0, 1);
     if (!w->q || w->O < 1 || w->I < 1) return NULL;
     if (vkc_device_now()) {
         ColiVkTensor **t = v41c_d2_slot(w->q);
@@ -276,7 +282,7 @@ static ColiVkTensor *v41c_w8(const W8 *w) {
     return ok ? e->t : NULL;
 }
 static ColiVkTensor *v41c_wb(const WB *w) {
-    if (w->gx) return v41c_gq(w->g, w->gt, w->O, w->I, 0);
+    if (w->gx) return v41c_gq(w->g, w->gt, w->O, w->I, 0, 1);
     if (!w->w || w->O < 1 || w->I < 1) return NULL;
     if (vkc_device_now()) {
         ColiVkTensor **t = v41c_d2_slot(w->w);
@@ -291,7 +297,7 @@ static ColiVkTensor *v41c_wb(const WB *w) {
 }
 
 /* wo_a for the per-head reader (vkc_mla_hgemv): a GGUF's in the reader's form */
-static ColiVkTensor *v41c_w8h(const W8 *w) { return w->gx ? v41c_gq(w->q, w->gt, w->O, w->I, 1) : v41c_w8(w); }
+static ColiVkTensor *v41c_w8h(const W8 *w) { return w->gx ? v41c_gq(w->q, w->gt, w->O, w->I, 1, 1) : v41c_w8(w); }
 /* A GGUF's wo_a as its output groups' GEMMs, each group's rows in the file's blocks (as wo_b
  * goes up), not the per-head reader's floats: the reader takes every row of a prompt chunk
  * through the whole matrix again (8192 x 4096 floats a layer of V4.1-Flash, 128 MiB, 40
@@ -310,7 +316,7 @@ static const uint8_t *v41c_woa_rows(const W8 *w, int g, int ol) {   /* group g's
 }
 static ColiVkTensor *v41c_woa_group(const W8 *w, int g, int ol) {
     const uint8_t *q = v41c_woa_rows(w, g, ol);
-    return q ? v41c_gq(q, w->gt, ol, w->I, 0) : NULL;
+    return q ? v41c_gq(q, w->gt, ol, w->I, 0, 0) : NULL;
 }
 static int v41c_woa_up(const W8 *w, int og, int ol) {
     if (!v41c_woa_groups(w, og, ol)) return v41c_w8h(w) != NULL;
