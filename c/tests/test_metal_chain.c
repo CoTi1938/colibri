@@ -10,6 +10,46 @@
 #include "../vk_gguf.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
+#include <fenv.h>
+
+/* Compare the codes, scales and per-half sums consumed by the cold CPU
+ * experts, plus the actual int8 representation sent to a Metal tier. */
+static void mc_i8_blocks(void) {
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    enum { I = 2560 };
+    int8_t a[I], b[I];
+    float da[I / 32], db[I / 32], x[I];
+    int32_t sa[I / 16], sb[I / 16];
+    const unsigned saved = rng;
+    const int modes[] = { FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO };
+    const int original = fegetround();
+    for (unsigned m = 0; m < sizeof modes / sizeof *modes; m++) {
+        CHECK(!fesetround(modes[m]), "set rounding mode %d", modes[m]);
+        for (int i = 0; i < I; i++)
+            x[i] = i < 32 ? 0.f : i < 64 ? (i == 32 ? 127.f : i - 48.5f) : frnd() * (1 + i % 17);
+        gq_quant_act_ref(x, I, a, da, sa);
+        gq_quant_act(x, I, b, db, sb);
+        CHECK(!memcmp(a, b, sizeof a) && !memcmp(da, db, sizeof da) && !memcmp(sa, sb, sizeof sa),
+              "int8 activations with rounding mode %d", modes[m]);
+    }
+    CHECK(!fesetround(original), "restore rounding mode %d", original);
+    const int types[] = {GQ_Q2_0, GQ_IQ2_S, GQ_IQ2_XXS, GQ_IQ4_NL, GQ_Q5_0};
+    uint8_t bytes[I];
+    for (unsigned i = 0; i < sizeof types / sizeof *types; i++) {
+        const int t = types[i], by = GQ_TYPES[t].bytes;
+        const int64_t n = gq_row_bytes(t, I);
+        for (int j = 0; j < n; j++) bytes[j] = (uint8_t)rnd();
+        for (int j = 1; j < n; j += by) bytes[j] &= 0xfb;  /* finite half scales */
+        CHECK(!gq_dequant_row(t, bytes, x, I), "decoding type %d", t);
+        gq_quant_act_ref(x, I, a, da, sa);
+        for (int j = 0; j < I / 32; j++) da[j] *= 0.125f;
+        gq_rows_i8(t, bytes, 1, I, 0.125f, b, db);
+        CHECK(!memcmp(a, b, sizeof a) && !memcmp(da, db, sizeof da), "int8 Metal weights, type %d", t);
+    }
+    rng = saved;
+#endif
+}
+
 /* CPU part of a mixed Metal step. Exercise every scale code, unaligned
  * GGUF rows and the dimensions of Inkling's NVFP4 experts. */
 static void mc_nvfp4_host(void) {
@@ -265,6 +305,7 @@ int main(void) {
     if (!*device) { puts("SKIPPED: no Metal device"); return 0; }
     if (!q36_gpu_completes(5.0)) { printf("SKIPPED: %s: the chain builds, but the device does not finish work, so none runs here\n", device); return 0; }
     if (!coli_vk_init(NULL) || !vkc_init()) { printf("FAIL: no Metal device for the chain\n"); return 1; }
+    mc_i8_blocks();
     mc_nvfp4_host();
     mc_transfers();
     mc_uploads();

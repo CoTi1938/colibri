@@ -588,6 +588,36 @@ static inline gq_blk_fn gq_blk_decoder(int t) {
  * Returns 0, or -1 for an unsupported type or a partial block. */
 static int gq_dequant_row(int t, const uint8_t *src, float *dst, int64_t n);
 static int gq_r16_dequant_row(int t, const uint8_t *W, int64_t row, float *out, int I);
+#if defined(__aarch64__) && defined(__ARM_NEON)
+/* The tier's int8 weights and the CPU's activations use the same groups of
+ * 32. Keep the two scalar divisions, and round each code with lrintf's
+ * current rounding mode. The CPU also wants an exact sum per half. */
+static inline int gq_quant_block_neon(const float *v, int8_t *q, float *d, int32_t *s16) {
+    float32x4_t x[8], peak = vdupq_n_f32(0.f);
+    for (int j = 0; j < 8; j++) {
+        x[j] = vld1q_f32(v + 4*j);
+        peak = vmaxq_f32(peak, vabsq_f32(x[j]));
+    }
+    const float a = vmaxvq_f32(peak);
+    const float inv = a > 0.f ? 127.f / a : 0.f;
+    if (!isfinite(a) || !isfinite(inv)) return 0;
+    *d = a / 127.f;
+    for (int h = 0; h < 2; h++) {
+        int16x4_t w[4];
+        for (int j = 0; j < 4; j++) {
+            const float32x4_t r = vrndiq_f32(vmulq_n_f32(x[4*h+j], inv));
+            w[j] = vqmovn_s32(vcvtq_s32_f32(r));
+        }
+        const int8x8_t lo = vqmovn_s16(vcombine_s16(w[0], w[1]));
+        const int8x8_t hi = vqmovn_s16(vcombine_s16(w[2], w[3]));
+        const int8x16_t codes = vmaxq_s8(vcombine_s8(lo, hi), vdupq_n_s8(-127));
+        vst1q_s8(q + 16*h, codes);
+        if (s16) s16[h] = vaddlvq_s8(codes);
+    }
+    return 1;
+}
+#endif
+
 /* One matrix of ggml rows (or of a GQ_*_R16 form) as int8 with one f32 scale per 32 weights (the Vulkan tier's
  * VKT_SRC_I8_GS, fmt 13), times mul (an expert's ".scale" factor, else 1). Measured on
  * Qwen3.6's unsloth levels (IQ1_M to Q8_0): +0.4-0.55% relative error on top of each
@@ -604,6 +634,13 @@ static void gq_rows_i8(int t, const uint8_t *src, int rows, int cols, float mul,
             else gq_dequant_row(t, src + (int64_t)o * rb, row, cols);
             for (int g = 0; g < ng; g++) {
                 const float *v = row + g * 32; float a = 0.f;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+                float d;
+                if (gq_quant_block_neon(v, dst + (int64_t)o * cols + g * 32, &d, NULL)) {
+                    sc[(int64_t)o * ng + g] = d * mul;
+                    continue;
+                }
+#endif
                 for (int i = 0; i < 32; i++) { float f = fabsf(v[i]); if (f > a) a = f; }
                 float scale = a / 127.f, inv = a > 0.f ? 127.f / a : 0.f;
                 int8_t *q = dst + (int64_t)o * cols + g * 32;
@@ -1567,6 +1604,10 @@ static inline void gq_quant_block_avx2(const float *v, int8_t *q, float *d, int3
 static void gq_quant_act(const float *x, int64_t n, int8_t *xq, float *dx, int32_t *xs) {
 #if defined(__AVX2__)
     for (int64_t b = 0; b < n / 32; b++) gq_quant_block_avx2(x + b * 32, xq + b * 32, dx + b, xs + 2 * b);
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+    for (int64_t b = 0; b < n / 32; b++)
+        if (!gq_quant_block_neon(x + b * 32, xq + b * 32, dx + b, xs + 2 * b))
+            gq_quant_act_ref(x + b * 32, 32, xq + b * 32, dx + b, xs + 2 * b);
 #else
     gq_quant_act_ref(x, n, xq, dx, xs);
 #endif
