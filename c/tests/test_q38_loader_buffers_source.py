@@ -1,6 +1,6 @@
 """Qwen3.8's expert loader keeps no buffer past its thread (#2592).
 
-q38_expert_get_batch reads a batch of missing experts in parallel. It ran the batch on a
+q38_expert_get_batch calls q38_batch_start to read missing experts. It ran the batch on a
 team as large as the batch (`num_threads(workers)`), and libgomp ends the threads a smaller
 team leaves out and starts new ones for a larger, so the team's threads changed from batch
 to batch. The read buffers were `static __thread` pointers, an expert record each, and a
@@ -32,10 +32,12 @@ def body(name):
 
 class LoaderBuffers(unittest.TestCase):
     def test_the_batch_runs_on_the_default_team(self):
-        b = body("q38_expert_get_batch")
-        pragmas = re.findall(r"#pragma omp parallel[^\n]*", b)
+        wrapper = body("q38_expert_get_batch")
+        self.assertRegex(wrapper, r"\bq38_batch_start\(")
+        # Both the synchronous loader and the fallback from queued reads use this team.
+        pragmas = re.findall(r"#pragma omp parallel[^\n]*", body("q38_batch_start"))
         self.assertTrue(pragmas, "the batch has no parallel region left to check")
-        for p in pragmas:
+        for p in pragmas + re.findall(r"#pragma omp parallel[^\n]*", wrapper):
             self.assertNotIn("num_threads", p, "a team sized by the batch ends and starts threads at each change")
 
     def test_the_read_buffers_go_with_their_thread(self):
