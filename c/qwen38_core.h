@@ -3437,8 +3437,44 @@ static int q38_expert_batch_fallback(Model *m,Q38ExpertBatchFallback reason,
     return 0;
 }
 
-static int q38_expert_get_batch(Model *m,int layer,const int *experts,int count,
-                                Slot **selected) {
+#include "mac_expert_io.h"
+typedef struct {
+    Q38ExpertLoadJob *jobs;
+#ifdef COLI_MAC_EXPERT_READS
+    ColiExpertReads reads;
+    Model *m;
+    const gguf_tensor *t[3];
+    int layer;
+#endif
+} Q38Pending;
+#ifdef COLI_MAC_EXPERT_READS
+static void q38_read_matrix(void *ctx,int i,int k) {
+    Q38Pending *p=ctx;
+    Q38ExpertLoadJob *job=&p->jobs[i];
+    q38_gg_read_expert_k(p->m,p->t,job->expert,job->slot,k);
+}
+#endif
+static inline void q38_wait_slot(Q38Pending *p,Slot *slot) {
+#ifdef COLI_MAC_EXPERT_READS
+    /* Hits are ready. Publish each miss only after all three matrices,
+     * in the same order used to reserve the slots. */
+    while(p->jobs&&slot->eid<0){
+        Q38ExpertLoadJob *job=&p->jobs[p->reads.current];
+        double start=now_s();
+        coli_read_wait(&p->reads);
+        q38_tm_add(p->m,Q38_TM_EXPERT_READ,start);
+        LCache *cache=p->m->cache+p->layer;
+        job->slot->eid=job->expert;
+        cache->by_expert[job->expert]=(int)(job->slot-cache->slots);
+        coli_read_advance(&p->reads);
+        if(p->reads.current==p->reads.total){free(p->jobs);p->jobs=NULL;}
+    }
+#else
+    (void)p;(void)slot;
+#endif
+}
+static int q38_batch_start(Model *m,int layer,const int *experts,int count,
+                                Slot **selected,Q38Pending *pending) {
     if(!experts||!selected||count<2)return 0;
     if(!m->expert_parallel_reads)
         return q38_expert_batch_fallback(m,Q38_EXPERT_BATCH_FALLBACK_DISABLED,layer,0,0);
@@ -3517,6 +3553,18 @@ static int q38_expert_get_batch(Model *m,int layer,const int *experts,int count,
     }
     free(protected_slots);
     if(job_count){
+#ifdef COLI_MAC_EXPERT_READS
+        if(gg&&pending&&job_count>1&&q38_read_split()){
+            pending->m=m;pending->layer=layer;pending->jobs=jobs;
+            memcpy(pending->t,ggt,sizeof ggt);
+            if(coli_reads_start(&pending->reads,pending,q38_read_matrix,job_count,COLI_IO_AHEAD,3)){
+                m->expert_weight_reads+=(uint64_t)job_count*3;
+                m->expert_parallel_batches++;
+                return 1;
+            }
+            pending->jobs=NULL;
+        }
+#endif
         double started=now_s();
         /* the default team, whatever the jobs: one as large as the jobs changed size from
          * batch to batch, and libgomp ended and started threads at each change (#2592) */
@@ -3543,6 +3591,11 @@ static int q38_expert_get_batch(Model *m,int layer,const int *experts,int count,
     }
     free(jobs);
     return 1;
+}
+
+static int q38_expert_get_batch(Model *m,int layer,const int *experts,int count,
+                                Slot **selected) {
+    return q38_batch_start(m,layer,experts,count,selected,NULL);
 }
 
 /* PLE row `row`: its part and the row within it */
@@ -6190,10 +6243,12 @@ static void q38_moe_decode_ex(Model *m,Layer *l,int layer,const float *x,int S,f
         q38_tm_add(m,Q38_TM_SHARED_EXPERT,phase_started);
         }
         Slot *selected[Q38_MAX_TOPK];
-        int loaded_batch=q38_expert_get_batch(m,layer,cpu_idx,cpu_n,selected);
+        Q38Pending pending;pending.jobs=NULL;
+        int loaded_batch=q38_batch_start(m,layer,cpu_idx,cpu_n,selected,vk?&pending:NULL);
         for(int i=0;i<cpu_n;i++){
             int z=cpu_rank[i];
-            Slot *ex=loaded_batch?selected[i]:q38_expert_get(m,layer,cpu_idx[i]);phase_started=now_s();
+            Slot *ex=loaded_batch?selected[i]:q38_expert_get(m,layer,cpu_idx[i]);
+            q38_wait_slot(&pending,ex);phase_started=now_s();
             q38_weight_matmul(eg,xs,&ex->gate,1,H,I);q38_weight_matmul(eu,xs,&ex->up,1,H,I);
             for(int j=0;j<I;j++)eh[j]=q38_silu(eg[j])*eu[j];
             if(g_q38_act)q38_act_add(layer,cpu_idx[i],xs,eh,1);
@@ -6757,8 +6812,9 @@ static void q38_moe_prefill(Model *m,Layer *l,int layer,const float *x,
         for(int unique_base=mapped_done?cpu_count:0;unique_base<cpu_count;) {
             int load_count=cpu_count-unique_base;
             if(load_count>load_limit)load_count=load_limit;
-            int loaded_batch=load_count>=2&&q38_expert_get_batch(
-                m,layer,cpu_unique+unique_base,load_count,batch_slots);
+            Q38Pending pending;pending.jobs=NULL;
+            int loaded_batch=load_count>=2&&q38_batch_start(
+                m,layer,cpu_unique+unique_base,load_count,batch_slots,vk?&pending:NULL);
 #ifdef Q38_METAL
             if(!vk&&!g_q38_act&&rows>=q38m_min_rows()&&q38m_ready()){
                 double gpu_started=now_s();
@@ -6774,6 +6830,7 @@ static void q38_moe_prefill(Model *m,Layer *l,int layer,const float *x,
                 int count=group_counts[e];
                 Slot *expert=loaded_batch?batch_slots[offset]:
                                           q38_expert_get(m,layer,e);
+                q38_wait_slot(&pending,expert);
                 int first=group_offsets[e];
                 if(vk){
                     /* the assignments the device left (all of them, unless its

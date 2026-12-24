@@ -9,6 +9,7 @@
 #undef main
 #include "../vk_gguf.h"
 #include "../vk_metal_read.h"
+#include "../mac_expert_io.h"
 #include "../qwen36_gpu.h"   /* q36_gpu_completes: a device that never finishes its work */
 
 #include <fenv.h>
@@ -50,6 +51,33 @@ static void mc_i8_blocks(void) {
     rng = saved;
 #endif
 }
+
+#ifdef COLI_MAC_EXPERT_READS
+typedef struct { int width, ready[COLI_IO_WINDOW][COLI_IO_PARTS]; } McReads;
+static void mc_read_into_slot(void *ctx, int job, int part) {
+    McReads *r = ctx;
+    r->ready[job % r->width][part] = job + 1;
+}
+static void mc_expert_reads(void) {
+    if (omp_get_max_threads() < 2) return;
+    const int widths[] = {1, 4, COLI_IO_WINDOW};
+    for (unsigned w = 0; w < sizeof widths / sizeof *widths; w++) for (int parts = 1; parts <= 3; parts += 2) {
+        ColiExpertReads queue;
+        McReads ctx = {.width = widths[w]};
+        const int n = 3 * COLI_IO_WINDOW + 1;
+        int ok = coli_reads_start(&queue, &ctx, mc_read_into_slot, n, ctx.width, parts);
+        CHECK(ok, "starting %d reads", n);
+        if (!ok) continue;
+        for (int i = 0; i < n; i++) {
+            coli_read_wait(&queue);
+            for (int k = 0; k < parts; k++)
+                CHECK(ctx.ready[i % ctx.width][k] == i + 1, "read %d part %d width %d", i, k, ctx.width);
+            coli_read_advance(&queue);
+        }
+        CHECK(queue.current == n, "draining the expert reads");
+    }
+}
+#endif
 
 /* A read into the last bytes of a slot must give exactly the same weights
  * as a separate read and conversion. Include the last, overlapping block. */
@@ -426,6 +454,9 @@ int main(void) {
     mc_i8_blocks();
     mc_neon32_rows();
     mc_file_ranges();
+#ifdef COLI_MAC_EXPERT_READS
+    mc_expert_reads();
+#endif
     mc_group32(7);
     mc_group32(13);
     mc_nvfp4_host();

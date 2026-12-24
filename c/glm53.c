@@ -3920,6 +3920,21 @@ static int glm53_expert_worker(const char *dir, int port) {
 }
 #endif
 
+#include "mac_expert_io.h"
+#ifdef COLI_MAC_EXPERT_READS
+typedef struct {
+    GModel *m;
+    int layer;
+    const int *ids, *slot_of;
+    int width;
+} G53FileReads;
+static void g53_read_reserved(void *ctx, int j, int part) {
+    G53FileReads *r = ctx;
+    Slot *s = &r->m->ecache[r->layer].s[r->slot_of[j % r->width]];
+    if (s->eid < 0) expert_read(r->m, r->layer, r->ids[j], s);
+}
+#endif
+
 /* Il MoE, in due tempi.
  *
  * Prima si decide: per ogni token del blocco quali esperti servono e con che
@@ -4071,9 +4086,30 @@ static void ffn_layer_ex(GModel *m, const GLayer *l, int index, const float *x,
     int *to_read = malloc((size_t)block * sizeof(int));
     if (!slot_of || !to_read) { fprintf(stderr, "OOM allocating slots\n"); exit(1); }
 
+#ifdef COLI_MAC_EXPERT_READS
+    /* No tier holds here. After the first full block every destination
+     * has just been used, in order, and union_ids has no duplicates.
+     * The next block therefore replaces these same slots in that order. */
+    int rolling = g_vk_ready && m->gx && !XT(ready)() && !g53_gx_ilv(m, index) && !g_metal_ready &&
+                  block > 1 && block <= COLI_IO_WINDOW && block == cache->cap && n_union > 1;
+    ColiExpertReads queue;
+    G53FileReads reads = {m, index, union_ids, slot_of, block};
+#endif
     for (int base = 0; base < n_union; base += block) {
         const int here = base + block <= n_union ? block : n_union - base;
-        expert_block_read(m, index, union_ids + base, here, slot_of, to_read);
+#ifdef COLI_MAC_EXPERT_READS
+        if (rolling) {
+            if (!base) {
+                int need = expert_block_reserve(m, index, union_ids, here, slot_of, to_read);
+                rolling = coli_reads_start(&queue, &reads, g53_read_reserved, n_union, block, 1);
+                if (!rolling) for (int j = 0; j < need; j++) {
+                    int i = to_read[j];
+                    expert_read(m, index, union_ids[i], &cache->s[slot_of[i]]);
+                }
+            }
+        } else
+#endif
+            expert_block_read(m, index, union_ids + base, here, slot_of, to_read);
 
         /* Try all experts in this cache-sized block as one Metal command buffer.
          * xg is grouped by expert; rows/rw preserve the exact CPU scatter weights.
@@ -4139,6 +4175,13 @@ static void ffn_layer_ex(GModel *m, const GLayer *l, int index, const float *x,
             for (int i = 0; i < here; i++) {
                 const int eid = union_ids[base + i];
                 Slot *slot = &cache->s[slot_of[i]];
+#ifdef COLI_MAC_EXPERT_READS
+                if (rolling) {
+                    const double start = now_s();
+                    coli_read_wait(&queue);
+                    m->t_disk += now_s() - start;
+                }
+#endif
                 slot->used = ++m->clock;
                 Mat gate, up, down;
                 expert_mats(m, index, slot, &gate, &up, &down);
@@ -4155,14 +4198,22 @@ static void ffn_layer_ex(GModel *m, const GLayer *l, int index, const float *x,
                            (size_t)c->hidden * sizeof(float));
                     row_t[R] = t; row_w[R] = scale; R++;
                 }
-                if (!R) continue;
-                mlp3_rows(tmp, xg, R, &gate, &up, &down, c->swiglu_limit, sg, su);
+                if (R) mlp3_rows(tmp, xg, R, &gate, &up, &down, c->swiglu_limit, sg, su);
                 for (int r = 0; r < R; r++) {
                     const float *src = tmp + (size_t)r * c->hidden;
                     float *dst = out + (size_t)row_t[r] * c->hidden;
                     const float scale = row_w[r];
                     for (int d = 0; d < c->hidden; d++) dst[d] += scale * src[d];
                 }
+#ifdef COLI_MAC_EXPERT_READS
+                if (rolling) {
+                    if (base + i + block < n_union) {
+                        ehit_mark(m, index, union_ids[base + i + block]);
+                        slot->eid = -1;
+                    }
+                    coli_read_advance(&queue);
+                }
+#endif
             }
         }
     }

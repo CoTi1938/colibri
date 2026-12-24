@@ -3488,6 +3488,14 @@ static void ink_vk_tier_report(const Model *m, const char *scope) {
 }
 #endif
 #if defined(COLI_VULKAN) || defined(COLI_CUDA) || defined(COLI_CACHE_INDEX_TEST)
+#include "mac_expert_io.h"
+#ifdef COLI_MAC_EXPERT_READS
+typedef struct { Model *m; int layer; Slot **fill; } InkFileReads;
+static void ink_read_matrix(void *ctx, int i, int k) {
+    InkFileReads *r = ctx;
+    ink_read_gguf_part(r->m, r->layer, r->fill[i], k);
+}
+#endif
 /* The CPU's pairs of a block (want[i] set) into ctb[i]: moe()'s rounds of at most
  * `cap - npin` pairs -- acquire, fill in parallel, check, compute -- with its kernels. The
  * pairs' history and HITS were counted by the caller. */
@@ -3519,7 +3527,14 @@ static void ink_vk_cpu_pairs(Model *m, int layer, const float *x, int n, const i
         int nready = 0;
         for (int r = 0; r < nr; r++) nready += !fresh[r];
         InkFillJob fj;
-        const int async = ink_fill_begin(&fj, m, layer, fill, nfill, nready);
+        int queued = 0;
+#ifdef COLI_MAC_EXPERT_READS
+        InkFileReads reads = {m, layer, fill};
+        ColiExpertReads queue;
+        if (m->gx && g_vk_ready && !ink_gx_ilv(m, layer) && ink_fill_async())
+            queued = coli_reads_start(&queue, &reads, ink_read_matrix, nfill, COLI_IO_AHEAD, 3);
+#endif
+        const int async = !queued && ink_fill_begin(&fj, m, layer, fill, nfill, nready);
         for (int r = 0; r < nr; r++) {
             if (use[r]->eid != ib[pi[r]]) {
                 fprintf(stderr, "layer %d: cache served expert %d for requested expert %d\n",
@@ -3537,6 +3552,16 @@ static void ink_vk_cpu_pairs(Model *m, int layer, const float *x, int n, const i
         }
         for (int r = 0; r < nr; r++) {
             Slot *e = use[r];
+#ifdef COLI_MAC_EXPERT_READS
+            /* The first use waits. Later rows of this round reuse the slot. */
+            while (queued && !e->filled && queue.current < queue.total) {
+                double t = now_s();
+                coli_read_wait(&queue);
+                fill[queue.current]->filled = 1;
+                coli_read_advance(&queue);
+                m->t_fill += now_s() - t;
+            }
+#endif
             const float *xs = x + (int64_t)(pi[r] / K) * D;
             float *hh = ctb + (int64_t)pi[r] * D;
             if (async) { /* computed above */ }
