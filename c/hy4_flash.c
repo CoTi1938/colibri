@@ -49,6 +49,7 @@
 #define ST_GGUF
 #include "st.h"
 #include "vk_gguf.h"
+#include "mac_expert_io.h"
 #include "ggml_view.h"
 #include "coli_env.h"
 #include "quant.h"
@@ -581,6 +582,9 @@ typedef struct {
     uint64_t hits, misses, bytes_read;
     int *where;          /* the slot of (layer, expert) at layer * n_routed + expert, -1 when none */
     int n_layers, n_routed;
+#ifdef COLI_MAC_EXPERT_READS
+    int gguf;
+#endif
 } ExpCache;
 
 static void ecache_init(ExpCache *ec, int cap, int n_layers, int n_routed) {
@@ -610,16 +614,55 @@ static void ecache_free(ExpCache *ec) {
     memset(ec, 0, sizeof(*ec));
 }
 
-/* A slot's three matrices from the file: the slot is the caller's alone (a parallel fill). */
-static void ecache_fill(ExpSlot *sl, shards *S, int layer, int expert) {
-    char nm[256];
+static Mat *ecache_matrix(ExpSlot *sl, int k) {
+    return k == 0 ? &sl->gate : k == 1 ? &sl->up : &sl->down;
+}
+static void ecache_name(char nm[256], int layer, int expert, int k) {
+    const char *proj[3] = {"gate_proj", "up_proj", "down_proj"};
+    snprintf(nm, 256, "model.layers.%d.mlp.experts.%d.%s.weight", layer, expert, proj[k]);
+}
+
+/* The slot belongs to one fill. Either reuse all three GGUF buffers
+ * with their original shapes and strides or release them all before
+ * allocating any new one. */
+static void ecache_prepare(ExpSlot *sl, shards *S) {
+#ifdef COLI_MAC_EXPERT_READS
+    if (g_hy4_vkc && !sl->pin && sl->gate.kind == MAT_GGML) {
+        int k = 0;
+        for (; k < 3; k++) {
+            Mat *w = ecache_matrix(sl, k);
+            char nm[256];
+            ecache_name(nm, sl->layer, sl->expert, k);
+            st_tensor *t = st_find(S, nm);
+            if (w->kind != MAT_GGML || !w->gg_buf || w->gg_buf != w->gg.data || w->vk || w->vk_try ||
+                !t || !st_is_ggml(t->dtype) || st_ggml_type(t->dtype) != coli_ggml_view_type(&w->gg) ||
+                t->rank != 2 || t->shape[0] != w->rows || t->shape[1] != w->cols ||
+                t->nbytes <= 0 || (size_t)t->nbytes != w->nbytes) break;
+        }
+        if (k == 3) return;
+    }
+#else
+    (void)S;
+#endif
     mat_free(&sl->gate); mat_free(&sl->up); mat_free(&sl->down);
-    snprintf(nm, sizeof(nm), "model.layers.%d.mlp.experts.%d.gate_proj.weight", layer, expert);
-    mat_load(S, nm, &sl->gate, 1);
-    snprintf(nm, sizeof(nm), "model.layers.%d.mlp.experts.%d.up_proj.weight", layer, expert);
-    mat_load(S, nm, &sl->up, 1);
-    snprintf(nm, sizeof(nm), "model.layers.%d.mlp.experts.%d.down_proj.weight", layer, expert);
-    mat_load(S, nm, &sl->down, 1);
+}
+static void ecache_read_part(ExpSlot *sl, shards *S, int k) {
+    char nm[256];
+    ecache_name(nm, sl->layer, sl->expert, k);
+    Mat *w = ecache_matrix(sl, k);
+#ifdef COLI_MAC_EXPERT_READS
+    if (w->gg_buf) {
+        st_tensor *t = st_find(S, nm);   /* validated by ecache_prepare */
+        st_read_range_rep(S, t->fd, 0, t->off, t->nbytes, w->gg_buf,
+                          (int64_t)w->nbytes, 0, 1, "pread expert");
+        return;
+    }
+#endif
+    mat_load(S, nm, w, 1);
+}
+static void ecache_fill(ExpSlot *sl, shards *S) {
+    ecache_prepare(sl, S);
+    for (int k = 0; k < 3; k++) ecache_read_part(sl, S, k);
 }
 
 /* The least recently used slot no lookup of this step has touched (tick < clock), -1 when
@@ -659,7 +702,7 @@ static ExpSlot *ecache_get(ExpCache *ec, shards *S, int layer, int expert) {
     int victim = ecache_victim(ec);
     if (victim < 0) victim = 0;
     ExpSlot *sl = ecache_claim(ec, victim, layer, expert);
-    ecache_fill(sl, S, layer, expert);
+    ecache_fill(sl, S);
     ec->bytes_read += sl->gate.nbytes + sl->up.nbytes + sl->down.nbytes;
     return sl;
 }
@@ -674,26 +717,33 @@ static ExpSlot *ecache_find(ExpCache *ec, int layer, int expert) {
  * one at a time (hits marked as this step's, a victim for each miss that no expert of this
  * step holds), then the misses' reads in parallel, each into its own slot. A miss read
  * alone waited for the drive once per expert; together they overlap. */
-static void ecache_prefetch(ExpCache *ec, shards *S, int layer, const int *experts, int n) {
+static int ecache_reserve(ExpCache *ec, int layer, const int *experts, int n, ExpSlot **miss) {
     ec->clock++;
-    int miss_slot[64], miss_exp[64], nm = 0;
+    int nm = 0;
     for (int i = 0; i < n; i++) {
-        int *key = ecache_key(ec, layer, experts[i]);
-        if (key && *key >= 0) { ec->slots[*key].tick = ec->clock; continue; }
+        ExpSlot *hit = ecache_find(ec, layer, experts[i]);
+        if (hit) { hit->tick = ec->clock; continue; }
         int dup = 0;
-        for (int j = 0; j < nm; j++) dup |= miss_exp[j] == experts[i];
+        for (int j = 0; j < nm; j++) dup |= miss[j]->expert == experts[i];
         if (dup || nm == 64) continue;
         int victim = ecache_victim(ec);
-        if (victim < 0) break;                      /* every slot is this step's: ecache_get reads it */
-        ecache_claim(ec, victim, layer, experts[i]);
-        miss_slot[nm] = victim; miss_exp[nm] = experts[i]; nm++;
+        if (victim < 0) break;
+        miss[nm++] = ecache_claim(ec, victim, layer, experts[i]);
     }
+    return nm;
+}
+static void ecache_filled(ExpCache *ec, const ExpSlot *sl) {
+    ec->bytes_read += sl->gate.nbytes + sl->up.nbytes + sl->down.nbytes;
+}
+static void ecache_read(ExpCache *ec, shards *S, ExpSlot **miss, int nm) {
     #pragma omp parallel for schedule(dynamic, 1) if (nm > 1)
-    for (int j = 0; j < nm; j++) ecache_fill(&ec->slots[miss_slot[j]], S, layer, miss_exp[j]);
-    for (int j = 0; j < nm; j++) {
-        const ExpSlot *sl = &ec->slots[miss_slot[j]];
-        ec->bytes_read += sl->gate.nbytes + sl->up.nbytes + sl->down.nbytes;
-    }
+    for (int j = 0; j < nm; j++) ecache_fill(miss[j], S);
+    for (int j = 0; j < nm; j++) ecache_filled(ec, miss[j]);
+}
+static void ecache_prefetch(ExpCache *ec, shards *S, int layer, const int *experts, int n) {
+    ExpSlot *miss[64];
+    int nm = ecache_reserve(ec, layer, experts, n, miss);
+    ecache_read(ec, S, miss, nm);
 }
 
 #ifdef HY4_XT
@@ -1102,7 +1152,7 @@ static void hy4_warm_ram(Model *m, int on_card) {
     }
     const double t0 = now_s();
     #pragma omp parallel for schedule(dynamic, 1)
-    for (int i = 0; i < nw; i++) ecache_fill(&m->ecache.slots[slot[i]], &m->S, items[i].layer, items[i].expert);
+    for (int i = 0; i < nw; i++) ecache_fill(&m->ecache.slots[slot[i]], &m->S);
     m->ecache.misses -= (uint64_t)nw;   /* reads before the first prompt are not its misses */
     if (nw) fprintf(stderr, "[hy4] RAM warm start: %d experts from the history in %.1fs\n", nw, now_s() - t0);
     free(slot); free(items); hy4_usage_free(&u);
@@ -1531,6 +1581,9 @@ static void model_load(Model *m, const char *snap, int ctx_override, double ram_
     if (slots < min_slots) slots = min_slots;
     if (slots > max_total_exps) slots = max_total_exps;
     ecache_init(&m->ecache, slots, c->n_layers, c->n_routed);
+#ifdef COLI_MAC_EXPERT_READS
+    m->ecache.gguf = 1;
+#endif
     /* an expert is three slices read apart (a GGUF's per-expert views of a layer's fused tensors): no
      * readahead past each, which reads megabytes no expert asked for (glm53.c, mimo.c) */
     for (int l = c->first_k_dense; l < c->n_layers; l++) {
@@ -1540,6 +1593,9 @@ static void model_load(Model *m, const char *snap, int ctx_override, double ram_
             snprintf(nm, sizeof(nm), "model.layers.%d.mlp.experts.0.%s.weight", l, proj[k]);
             st_tensor *t = st_find(&m->S, nm);
             if (t) st_no_readahead(&m->S, t->fd);
+#ifdef COLI_MAC_EXPERT_READS
+            if (!t || !st_is_ggml(t->dtype)) m->ecache.gguf = 0;
+#endif
         }
     }
     fprintf(stderr, "[hy4] RAM expert cache: %d experts of %.1f MiB (%.1f GB%s)\n", slots,
@@ -2334,6 +2390,62 @@ static int hy4_cpu_experts_row(Model *m, int layer_idx, const float *x, const in
 /* where a step's routed experts spend the host's time (the chains' report): the tier's issue, the RAM cache's misses
  * read, the CPU's experts, the wait for the tier's batch, the experts offered to the tier after */
 static double g_hy4_rt[5];
+#ifdef COLI_MAC_EXPERT_READS
+typedef struct {
+    ColiExpertReads queue;
+    ExpSlot *miss[64];
+    Model *m;
+    int active, end;
+} Hy4Reads;
+
+static void hy4_read_slot(void *ptr, int i, int part) {
+    Hy4Reads *r = ptr;
+    ecache_read_part(r->miss[i], &r->m->S, part);
+}
+
+/* No tier or other thread can evict a live entry. Reserve in the
+ * order the pairs first name each expert. The consumer walks the
+ * same order and finishes a window before reserving another. */
+static void hy4_window(Hy4Reads *r, int layer, int first, int np) {
+    Model *m = r->m;
+    int want[64], nw = 0;
+    for (r->end = first; r->end < np && nw < 64 && nw < m->ecache.cap; r->end++) {
+        if (m->pair_done[r->end]) continue;
+        int e = m->top_id[r->end], j = 0;
+        while (j < nw && want[j] != e) j++;
+        if (j == nw) want[nw++] = e;
+    }
+    const int nm = ecache_reserve(&m->ecache, layer, want, nw, r->miss);
+    for (int i = 0; i < nm; i++) ecache_prepare(r->miss[i], &m->S);
+    r->active = coli_reads_start(&r->queue, r, hy4_read_slot, nm, COLI_IO_AHEAD, 3);
+    if (!r->active) ecache_read(&m->ecache, &m->S, r->miss, nm);
+}
+
+static void hy4_wait(Hy4Reads *r) {
+    coli_read_wait(&r->queue);
+    ecache_filled(&r->m->ecache, r->miss[r->queue.current]);
+    coli_read_advance(&r->queue);
+    r->active = r->queue.current < r->queue.total;
+}
+static void hy4_ready(Hy4Reads *r, int e) {
+    if (r->active && r->miss[r->queue.current]->expert == e) hy4_wait(r);
+}
+
+/* One decode step fits in the cache and the existing output buffer.
+ * Each expert still uses the grouped row kernel. The groups overlap
+ * the following reads and leave the final rank-order sum untouched. */
+static int hy4_decode_groups(Hy4Reads *r, int layer, const float *x, const int *eids, int n, int width) {
+    int ok = 1;
+    for (int j = 0; j < n; j += COLI_IO_AHEAD) {
+        for (int k = 0; k < COLI_IO_AHEAD; k++) hy4_ready(r, eids[j + k]);
+        if (!hy4_cpu_experts_row(r->m, layer, x, eids + j, COLI_IO_AHEAD,
+                                 r->m->ex_y + (size_t)j * width)) ok = 0;
+    }
+    while (r->active) hy4_wait(r);
+    return ok;
+}
+#endif
+
 static void hy4_routed(Model *m, int layer_idx, const float *rin, int S, int k_act) {
     const Cfg *c = &m->c;
     double tr = now_s(), tn;
@@ -2350,6 +2462,15 @@ static void hy4_routed(Model *m, int layer_idx, const float *rin, int S, int k_a
 #endif
     tn = now_s(); g_hy4_rt[0] += tn - tr; tr = tn;
     for (int p = 0; p < np; p++) m->pair_done[p] = ndev ? m->taken[p] : 0;
+#ifdef COLI_MAC_EXPERT_READS
+    Hy4Reads reads = {.m = m};
+    const int groups = S == 1 && np <= 64 && np <= m->rows_cap && np <= m->ecache.cap &&
+                       np >= 2 * COLI_IO_AHEAD && np % COLI_IO_AHEAD == 0 && !gq_exact_mode();
+    const int overlap = (S > 1 || groups) && g_hy4_vkc && m->ecache.gguf && !m->xt_on &&
+                        !omp_in_parallel() && omp_get_max_threads() > 1;
+    if (overlap) hy4_window(&reads, layer_idx, 0, np);
+    else
+#endif
     {   /* the CPU's experts of this step, their misses read together */
         int want[64], nw = 0;
         for (int p = 0; p < np && nw < 64; p++) if (!m->pair_done[p]) want[nw++] = m->top_id[p];
@@ -2359,7 +2480,11 @@ static void hy4_routed(Model *m, int layer_idx, const float *rin, int S, int k_a
     if (S == 1) {   /* a decode step: its CPU experts at once (hy4_cpu_experts_row), when the forms allow */
         int eids[64], nu = 0;
         for (int p = 0; p < np && nu < 64; p++) if (!m->pair_done[p]) eids[nu++] = m->top_id[p];
-        if (nu > 1 && hy4_cpu_experts_row(m, layer_idx, rin, eids, nu, m->ex_y)) {
+        int grouped = 0;
+#ifdef COLI_MAC_EXPERT_READS
+        if (overlap) grouped = hy4_decode_groups(&reads, layer_idx, rin, eids, nu, lat_w);
+#endif
+        if (grouped || (nu > 1 && hy4_cpu_experts_row(m, layer_idx, rin, eids, nu, m->ex_y))) {
             for (int p = 0; p < np; p++) {
                 if (m->pair_done[p]) continue;
                 int u = 0;
@@ -2372,6 +2497,15 @@ static void hy4_routed(Model *m, int layer_idx, const float *rin, int S, int k_a
     for (int p = 0; p < np; p++) {
         if (m->pair_done[p]) continue;
         const int e = m->top_id[p];
+#ifdef COLI_MAC_EXPERT_READS
+        if (overlap && S > 1) {
+            if (p >= reads.end) {
+                while (reads.active) hy4_wait(&reads);
+                hy4_window(&reads, layer_idx, p, np);
+            }
+            hy4_ready(&reads, e);
+        }
+#endif
         int ne = 0;
         for (int q = p; q < np; q++) {
             if (m->pair_done[q] || m->top_id[q] != e) continue;
@@ -2384,6 +2518,9 @@ static void hy4_routed(Model *m, int layer_idx, const float *rin, int S, int k_a
         for (int j = 0; j < ne; j++)
             memcpy(m->pair_out + (size_t)m->pair_ix[j] * (size_t)lat_w, m->ex_y + (size_t)j * (size_t)lat_w, (size_t)lat_w * sizeof(float));
     }
+#ifdef COLI_MAC_EXPERT_READS
+    while (reads.active) hy4_wait(&reads);
+#endif
     tn = now_s(); g_hy4_rt[2] += tn - tr; tr = tn;
 #ifdef HY4_XT
     if (ndev && !XT(join)(m->dev_rows)) {   /* the batch failed (the tier stops): those pairs on the CPU */
