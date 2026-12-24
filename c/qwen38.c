@@ -5006,6 +5006,9 @@ static void q38_vk_tier_start(Model *m,int cap){
                   .load=q38_vk_load,.release=q38_vk_release,.load_ctx=m,.load_batch=q38_vk_load_batch,
 #ifdef COLI_METAL
                   .file_ranges=q38_vk_ranges,
+#ifdef COLI_MAC_EXPERT_READS
+                  .cpu_plan=q38_idle_plan,.cpu_idle=q38_idle_batch,
+#endif
 #endif
                   .cold_rows=q38_vk_cold_rows,
                   .layer_gate_up=lgu,.layer_down=ldn};

@@ -583,6 +583,9 @@ int coli_vk_xb_sub_join(int h, float *const *yout, double *device_ms) {
     }
     return ok;
 }
+int coli_vk_xb_sub_ready(int h) {
+    return !coli_vk_xb_sub_busy(h) || q36_gpu_mark_ready(XB.half[h].mark);
+}
 int coli_vk_xb_sub_busy(int h) { return h >= 0 && h < 2 && XB.half[h].busy; }
 int coli_vk_xb_sub_copy(int h, ColiVkTensor *const *dst, ColiVkTensor *const *src, int n) {
     (void)h; return coli_vk_tensor_copy(dst, src, n);   /* shared memory: the CPU copies now */

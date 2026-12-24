@@ -699,6 +699,11 @@ int q36_gpu_mark(void) {
     return (int)t + 1;
 }
 
+int q36_gpu_mark_ready(int mark) {
+    return mark < 1 || mark > 4 || !g_marks[mark - 1] ||
+           g_marks[mark - 1].status >= MTLCommandBufferStatusCompleted;
+}
+
 int q36_gpu_wait_mark(int mark) {
     if (mark < 1 || mark > 4) return 0;
     @autoreleasepool {

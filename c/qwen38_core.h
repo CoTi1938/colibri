@@ -2,6 +2,7 @@
 #ifdef COLI_CUDA
 #include "cuda_chain.h"     /* cc_moe_block_type: the GGUF types the tier's groups compute; the backend's block formats */
 #endif
+#include "mac_expert_io.h"
 #include "vk_tier.h"       /* Vulkan routed-expert tier (COLI_VULKAN=1); builds without VK=1 get inline no-op stubs */
 /* Native Qwen3.8-Flash-Next text core.
  *
@@ -383,6 +384,9 @@ typedef struct {
     void *cchain;                  /* the CUDA dense chain's device state (qwen38_cuda_chain.h), NULL until it runs */
 #endif
     struct Q38GroupedScratch *grp_scr;   /* reusable scratch for q38_moe_decode_grouped */
+#ifdef COLI_MAC_EXPERT_READS
+    struct Q38Idle *idle;  /* the current routed prompt, only inside vkt_issue */
+#endif
 } Model;
 
 /* Layer rows of storage: the c.layers decoder layers, plus the MTP head's at
@@ -3437,7 +3441,6 @@ static int q38_expert_batch_fallback(Model *m,Q38ExpertBatchFallback reason,
     return 0;
 }
 
-#include "mac_expert_io.h"
 typedef struct {
     Q38ExpertLoadJob *jobs;
 #ifdef COLI_MAC_EXPERT_READS
@@ -6613,6 +6616,55 @@ static int q38_metal_ffn(const Q38Weight *g,const Q38Weight *u,const Q38Weight *
 }
 #endif
 
+#ifdef COLI_MAC_EXPERT_READS
+/* Use the prompt's existing scratch and grouped output. At each join the
+ * engine thread may finish a small batch of CPU experts, including their
+ * reads. No slot can remain reserved when control returns to the tier. */
+typedef struct Q38Idle {
+    const float *x;
+    const int *counts, *offsets, *assign;
+    int *remaining, *cpu, *positions;
+    Slot **slots;
+    float *in, *gate, *up, *result;
+    int layer, next, count;
+} Q38Idle;
+static void q38_idle_plan(void *ctx,int layer,const int *eids,int n) {
+    Model *m=ctx;
+    Q38Idle *a=m->idle;
+    if(!a||layer!=a->layer)return;
+#ifdef Q38_METAL
+    /* Keep any standalone prompt GEMM outside this chain's submit. */
+    if((int64_t)m->c.hidden*m->c.inter>=((int64_t)1<<27))return;
+    for(int j=0;j<n;j++)if(a->counts[eids[j]]>=q38m_min_rows())return;
+#endif
+    memcpy(a->cpu,eids,(size_t)n*sizeof(int));
+    a->count=n;
+}
+static int q38_idle_batch(void *ctx) {
+    Model *m=ctx;
+    Q38Idle *a=m->idle;
+    if(!a||a->next>=a->count)return 0;
+    const int layer=a->layer,cap=m->cache[layer].cap;
+    int n=a->count-a->next;
+    if(n>cap)n=cap;
+    if(n>COLI_IO_AHEAD)n=COLI_IO_AHEAD;
+    if(n<1)return 0;
+    const int *ids=a->cpu+a->next;
+    Q38Pending pending;pending.jobs=NULL;
+    int started=q38_batch_start(m,layer,ids,n,a->slots,&pending);
+    for(int j=0;j<n;j++){
+        int e=ids[j],rows=a->counts[e];
+        Slot *ex=started?a->slots[j]:q38_expert_get(m,layer,e);
+        q38_wait_slot(&pending,ex);
+        for(int k=0;k<rows;k++)a->positions[k]=a->offsets[e]+k;
+        q38_prefill_expert_rows(m,ex,a->x,m->c.topk,a->assign,a->positions,rows,a->in,a->gate,a->up,a->result);
+        a->remaining[e]=0;
+    }
+    a->next+=n;
+    return n;
+}
+#endif
+
 static void q38_moe_prefill(Model *m,Layer *l,int layer,const float *x,
                             int S,float *out,const float *logits_in,int routed_only) {
     Cfg *c=&m->c;
@@ -6745,11 +6797,22 @@ static void q38_moe_prefill(Model *m,Layer *l,int layer,const float *x,
         int *cpu_unique=unique,cpu_count=unique_count;
         if(vk){
             for(int a=0;a<assignment_count;a++)vk_idx[a]=routes[a].expert;
+#ifdef COLI_MAC_EXPERT_READS
+            Q38Idle job={x+(int64_t)base*H,group_counts,group_offsets,assignments,
+                         group_cursor,vk_cpu,vk_sub,batch_slots,expert_input,expert_gate,expert_up,routed_out,layer,0,0};
+            m->idle=routed_only&&g_q38_gguf&&!g_q38_act?&job:NULL;
+#endif
             ndev=vkt_issue(layer,x+(int64_t)base*H,rows,K,vk_idx,vk_taken);
+#ifdef COLI_MAC_EXPERT_READS
+            m->idle=NULL;
+#endif
             for(int a=0;a<assignment_count;a++)if(vk_taken[a])q38_ehit_mark(m,layer,vk_idx[a]);
             cpu_count=0;
             for(int u=0;u<unique_count;u++){
                 int e=unique[u],left=0;
+#ifdef COLI_MAC_EXPERT_READS
+                if(!group_cursor[e])continue;  /* already in routed_out */
+#endif
                 for(int a=0;a<group_counts[e];a++)left+=!vk_taken[assignments[group_offsets[e]+a]];
                 if(left)vk_cpu[cpu_count++]=e;
             }

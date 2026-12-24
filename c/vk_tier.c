@@ -37,6 +37,7 @@
 #include "vk_metal_read.h"
 #ifdef VKT_METAL_ROWS
 #include "vk_metal_int.h"
+#define VKT_SUB_READY 1
 #endif
 #endif
 /* the plan's tier budget a CUDA tier on a shared-memory card reads (cu_tier.c defines VKT_PLAN_GB_ENV) */
@@ -1619,7 +1620,15 @@ static int st_join_half(int h) {
 #ifdef VKT_SUB_READY
     if (T.idle_ok) {   /* the engine's CPU experts while the device still computes this half */
         const double ti = vkt_now_ms();
+#ifdef VKT_METAL_ROWS
+        while (!coli_vk_xb_sub_ready(h)) {
+            int done = T.c.cpu_idle(T.c.load_ctx);
+            if (done <= 0) { T.idle_ok = 0; break; }
+            T.idle_n += (unsigned)done;
+        }
+#else
         while (!coli_vk_xb_sub_ready(h) && T.c.cpu_idle(T.c.load_ctx)) T.idle_n++;
+#endif
         T.idle_ms += vkt_now_ms() - ti; T.idle_step_ms += vkt_now_ms() - ti;
     }
 #endif
@@ -1790,6 +1799,22 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
     T.idle_ok = 0; T.idle_step_ms = 0;
 #ifdef VKT_SUB_READY
     if (nkept && T.c.cpu_plan && T.c.cpu_idle && idle_on()) {   /* the CPU's experts, computed while the joins would wait */
+#ifdef VKT_METAL_ROWS
+        /* No read in this group may change device selection or move
+         * a promotion earlier. The assignment map has one entry for
+         * every pair. Use it as scratch until its initialization below. */
+        if (S >= 64 && T.c.file_ranges && !T.balance && !T.d2 && !T.full && !T.hy_n && !T.queued) {
+            int nc = 0;
+            for (int e = 0; e < E; e++) if (cls[e] == BC_CPU) {
+                if (vkt_wants(layer, e)) { nc = 0; break; }
+                T.map[nc++] = e;
+            }
+            if (nc) {
+                T.c.cpu_plan(T.c.load_ctx, layer, T.map, nc);
+                T.idle_ok = 1;
+            }
+        }
+#else
         int *ce = malloc((size_t)nkept * sizeof(int)), nc = 0;
         if (ce) {
             for (int e = 0; e < E && nc < nkept; e++) if (cls[e] == BC_CPU) ce[nc++] = e;
@@ -1797,6 +1822,7 @@ static int issue_big(int layer, const float *x, int S, int K, const int *idx, co
             free(ce);
             T.idle_ok = 1;
         }
+#endif
     }
 #endif
     /* The backend counts both halves, activation buffers, descriptor windows and

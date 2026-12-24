@@ -510,8 +510,13 @@ static void mc_xb_group32(int fmt, int act, float limit) {
     int left = ok && vkm_xb_sub_into(0, ex, rows, split, xr, weights, span, 1);
     int right = left && vkm_xb_sub_into(1, ex + split, rows + split, NE - 1 - split,
                                          xr + at, weights + at, span, 1 + at);
+    /* Polling a mark never consumes it, whether or not its batch has finished. */
+    if (left) (void)coli_vk_xb_sub_ready(0);
+    if (right) (void)coli_vk_xb_sub_ready(1);
     if (left) left = coli_vk_xb_sub_join(0, NULL, &ms);
     if (right) right = coli_vk_xb_sub_join(1, NULL, &ms);
+    CHECK(coli_vk_xb_sub_ready(0) && coli_vk_xb_sub_ready(1) &&
+          coli_vk_xb_sub_ready(-1) && coli_vk_xb_sub_ready(2), "idle halves after both joins");
     uint8_t guard[D * sizeof(float)];
     memset(guard, 0x5a, sizeof guard);
     ok = left && right && !memcmp(shared, guard, rb) && !memcmp(shared + count * D, guard, rb) &&

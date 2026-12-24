@@ -24,6 +24,7 @@ struct ColiVkTensor {
     int imported;  /* read-only resident rows borrowed from the engine */
 };
 
+int coli_vk_xb_sub_ready(int h);     /* nonblocking, the join still owns the mark */
 /* Pack the step's sub-batch outputs into successive rows of the shared
  * result buffer when it can be imported. A refused view still uses the
  * ordinary sub-batch copy. */

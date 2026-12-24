@@ -76,6 +76,9 @@ int q36_gpu_sync(void);
  * CPU can read those results meanwhile. The mark is a ticket (0 on failure);
  * up to four can be waited for in any order. */
 int q36_gpu_mark(void);
+/* 1 when the mark cannot make progress by waiting. A marked batch still
+ * needs wait_mark to release it and report any error. */
+int q36_gpu_mark_ready(int mark);
 int q36_gpu_wait_mark(int mark);
 /* Between q36_gpu_concurrent(1) and (0) the operations encoded may run at the
  * same time: they must not depend on each other, except across a

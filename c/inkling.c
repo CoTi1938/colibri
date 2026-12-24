@@ -87,6 +87,7 @@ static int g_metal = 0;
  * keeps its own bf16 residents, and with CUDA (or Metal) on the tier stays off. */
 #include "backend_vulkan.h"
 #include "vk_tier.h"
+#include "mac_expert_io.h"
 #include "vk_chain.h"
 static int g_vk_ready = 0;
 static int g_vk_tier_try = 0;   /* the device opened with the expert tier to be tried */
@@ -300,6 +301,9 @@ typedef struct {
     int cand_req, cand_n;
     float cand_v[128];
     int cand_i[128];
+#ifdef COLI_MAC_EXPERT_READS
+    struct InkIdle *idle;  /* the current routed prompt, only inside the tier issue */
+#endif
 } Model;
 
 /* ---------- utility ---------- */
@@ -2958,6 +2962,10 @@ static int ink_vk_ranges(void *ctx, int layer, int eid, VktFileRange ranges[3]) 
 }
 #endif
 /* Is the expert in this layer's RAM cache now (the tier's balance asks)? */
+#ifdef COLI_MAC_EXPERT_READS
+static void ink_idle_plan(void *ctx, int layer, const int *eids, int n);
+static int ink_idle_batch(void *ctx);
+#endif
 static int ink_vk_in_ram(void *ctx, int layer, int e) {
     Slot *s = slot_indexed((Model *)ctx, layer, e);
     return s && s->filled;
@@ -3330,6 +3338,9 @@ static void ink_vk_tier_start(Model *m) {
                         .in_ram = ink_vk_in_ram, .ram_ctx = m,
 #ifdef COLI_METAL
                         .file_ranges = ink_vk_ranges,
+#ifdef COLI_MAC_EXPERT_READS
+                        .cpu_plan = ink_idle_plan, .cpu_idle = ink_idle_batch,
+#endif
 #endif
                         .load = ink_vk_load, .release = ink_vk_unhold, .load_ctx = m, .load_batch = ink_vk_load_batch};
         atexit(coli_vk_shutdown);   /* before vkt_init, which makes the expert batch's pipelines and can still refuse (no room): the device goes at exit either way, after the tier's teardown */
@@ -3496,7 +3507,6 @@ static void ink_vk_tier_report(const Model *m, const char *scope) {
 }
 #endif
 #if defined(COLI_VULKAN) || defined(COLI_CUDA) || defined(COLI_CACHE_INDEX_TEST)
-#include "mac_expert_io.h"
 #ifdef COLI_MAC_EXPERT_READS
 typedef struct { Model *m; int layer; Slot **fill; } InkFileReads;
 static void ink_read_matrix(void *ctx, int i, int k) {
@@ -3595,6 +3605,9 @@ static void ink_vk_cpu_pairs(Model *m, int layer, const float *x, int n, const i
                 matmul(hh, g, e->f2, 1, I, D);
             }
 #if defined(COLI_VULKAN) || defined(COLI_CUDA)
+#ifdef COLI_MAC_EXPERT_READS
+            if (m->idle) continue;  /* this step has no eligible promotions */
+#endif
             if (ink_gx_ilv(m, layer) && !XT(wants)(layer, e->eid)) continue;   /* converted only for the tier to take */
             VktExpertSrc vs = ink_vk_slot_src(m, layer, e);
             XT(note)(layer, e->eid, &vs);
@@ -3606,6 +3619,44 @@ static void ink_vk_cpu_pairs(Model *m, int layer, const float *x, int n, const i
 }
 #endif
 #if defined(COLI_VULKAN) || defined(COLI_CUDA)
+#ifdef COLI_MAC_EXPERT_READS
+/* dev[] has not received the GPU's rows yet. Use a byte per expert
+ * there to remember which assignments the CPU had from the start.
+ * A late fallback must still execute the newly assigned CPU pairs. */
+typedef struct InkIdle {
+    const float *x;
+    const int *ids;
+    uint8_t *want, *host;
+    float *result, *gate;
+    int layer, n, next;
+} InkIdle;
+static void ink_idle_plan(void *ctx, int layer, const int *eids, int n) {
+    Model *m = ctx;
+    InkIdle *a = m->idle;
+    if (!a || a->layer != layer) return;
+    memset(a->host, 0, (size_t)m->c.n_experts);
+    for (int j = 0; j < n; j++) a->host[eids[j]] = 1;
+    memset(a->want, 0, (size_t)a->n);
+}
+static int ink_idle_batch(void *ctx) {
+    Model *m = ctx;
+    InkIdle *a = m->idle;
+    if (!a) return 0;
+    int start = a->next, count = 0;
+    while (a->next < a->n && count < COLI_IO_AHEAD) {
+        const int i = a->next++, e = a->ids[i];
+        if (e >= 0 && e < m->c.n_experts && a->host[e]) { a->want[i] = 1; count++; }
+    }
+    if (count) {
+        /* Preserve the original row index if this batch starts between two ranks. */
+        const int row = start / m->c.topk, base = row * m->c.topk, width = m->c.hidden;
+        ink_vk_cpu_pairs(m, a->layer, a->x + (int64_t)row * width, a->next - base, a->ids + base,
+                         a->want + base, a->result + (int64_t)base * width, a->gate);
+        memset(a->want + start, 0, (size_t)(a->next - start));
+    }
+    return count;
+}
+#endif
 /* moe() with the tier on, after its routing pass: idx/keff/wgt as moe() made them;
  * routed_only leaves the shared experts out (the dense chain runs them). */
 static void ink_vk_moe(Model *m, Layer *l, int layer, const float *x, int S, float *out,
@@ -3637,6 +3688,11 @@ static void ink_vk_moe(Model *m, Layer *l, int layer, const float *x, int S, flo
             ehit_mark(m, layer, ib[i]);
         }
         int ndev;
+#ifdef COLI_MAC_EXPERT_READS
+        InkIdle job = {xb, ib, want, (uint8_t *)dev, ctb, g, layer, n, 0};
+        m->idle = (routed_only || c->v2) && m->gx && !ink_gx_ilv(m, layer) && rows >= 64 &&
+                  (size_t)c->n_experts <= (size_t)n * sizeof(*dev) ? &job : NULL;
+#endif
         if (xscaled) {
             for (int i = 0; i < n; i++) {
                 if (ib[i] < 0) continue;
@@ -3647,6 +3703,11 @@ static void ink_vk_moe(Model *m, Layer *l, int layer, const float *x, int S, flo
             ndev = XT(issue)(layer, xp, n, 1, ib, taken);
         } else ndev = XT(issue)(layer, xb, rows, K, ib, taken);
         for (int i = 0; i < n; i++) want[i] = ib[i] >= 0 && !taken[i];
+#ifdef COLI_MAC_EXPERT_READS
+        m->idle = NULL;
+        for (int i = 0; i < job.next; i++)
+            if (ib[i] >= 0 && ib[i] < c->n_experts && job.host[ib[i]]) want[i] = 0;
+#endif
         ink_vk_cpu_pairs(m, layer, xb, n, ib, want, ctb, g);
         if (shb) {
             double ts = now_s();
