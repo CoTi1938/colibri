@@ -15,6 +15,8 @@ python3 -B c/tests/check_qwen38_streaming.py "$BASE/c/qwen38" "$TEST/c/qwen38" \
 
 The output directory must be new. It holds a report, the pre-sampling vectors, framed responses and logs. The generated weights are temporary. Exit status 0 requires agreement in all four comparisons. A difference returns 1. Treat any other failure, absent report or unavailable device as an incomplete test.
 
+For the direct-read path add --wide. The generated GGUF is about 60 MiB. Gate and up matrices contain 67,584 bytes each and down matrices contain 147,456 bytes. All three cross the engine's 64 KiB direct-read cutoff. On macOS, the generator and its checksum pass request F_NOCACHE on just their own descriptors. Expert cache misses do not measure physical disk traffic. Use the operating system counters for that.
+
 | Mode | Explicit controls | What is free to change |
 | --- | --- | --- |
 | auto | None beyond the common workload and tier budget | Initial placement, load balancing, upload scheduling and streaming threshold |

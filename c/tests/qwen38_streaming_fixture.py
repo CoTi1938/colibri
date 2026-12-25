@@ -5,6 +5,7 @@ No pretrained weights, tokenizer, prompts or reference logits are required.
 from array import array
 import json
 from math import prod
+import os
 import random
 from struct import pack
 import sys
@@ -15,16 +16,19 @@ def string(s):
     return pack('<Q', len(data)) + data
 
 
-def write(folder, seed=7307):
+def write(folder, seed=7307, wide=False):
     """Build four layers with hot and cold routes. Expert matrices alone
     exceed the device budget used by check_qwen38_streaming.py.
     """
-    experts, topk, layers, hot_pairs = 128, 10, 4, 11
+    experts, topk, layers, hot_pairs = (48 if wide else 128), 10, 4, 11
     if sys.byteorder != "little":
         raise RuntimeError("little-endian fixture generator")
     rand = random.Random(seed)
     folder.mkdir(exist_ok=True, parents=True)
-    H, W, V, R, F = 256, 1024, 128, 16, 256
+    H, W, V, R = 256, 1024, 128, 16
+    # 256 * 1024 IQ2_XXS values take 67,584 bytes. In the wide case
+    # all three matrices cross q38_gg_read's 64 KiB direct-read cutoff.
+    F = 1024 if wide else 256
     config = dict(architectures=["Qwen4ExpForCausalLM"], model_type="qwen4_exp_text",
                   attention_bias=False, hidden_act="silu", output_gate_type="sigmoid",
                   tie_word_embeddings=False, bos_token_id=1, eos_token_id=2, pad_token_id=0,
@@ -104,7 +108,12 @@ def write(folder, seed=7307):
     # IQ2_XXS has 66 bytes per 256 weights. IQ4_NL has 18 per 32.
     # All codes are drawn from a fixed PRNG and block scales are finite.
     path = folder / 'model.gguf'
-    with path.open('wb') as f:
+    with path.open('xb') as f:
+        if wide and sys.platform == "darwin":
+            # Keep the generated payload out of the system file cache as
+            # far as the file system permits. This applies only to our fd.
+            import fcntl
+            fcntl.fcntl(f.fileno(), fcntl.F_NOCACHE, 1)
         f.write(b'GGUF' + pack('<IQQ', 3, len(tensors), len(meta)) + b''.join(meta))
         offset = 0
         for name, dims, fmt in tensors:
@@ -138,6 +147,9 @@ def write(folder, seed=7307):
                 f.write(values.tobytes() if fmt == 0 else array('H',values.tobytes())[1::2].tobytes())
             f.write(bytes(-f.tell()%32))
         assert f.tell() == base + offset
+        if wide:
+            f.flush()
+            os.fsync(f.fileno())
     manifest = dict(format="colibri-gguf-v1", gguf=path.name, mode="link", arch="qwen4exp", parts=1, size=path.stat().st_size)
     (folder/'gguf.json').write_text(json.dumps(manifest))
     return path

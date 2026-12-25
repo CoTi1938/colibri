@@ -40,9 +40,12 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def digest(path):
+def digest(path, uncached=False):
     h = hashlib.sha256()
     with path.open("rb") as f:
+        if uncached and sys.platform == "darwin":
+            import fcntl
+            fcntl.fcntl(f.fileno(), fcntl.F_NOCACHE, 1)
         for block in iter(lambda: f.read(65536), b""):
             h.update(block)
     return h.hexdigest()
@@ -138,17 +141,18 @@ def main():
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--mode", choices=MODE, default="auto")
+    parser.add_argument("--wide", action="store_true", help="use expert reads above the 64 KiB direct-read cutoff")
     parser.add_argument("--prompt", type=int, default=64, choices=[64, 1024, 2048])
     args = parser.parse_args()
     binaries = {"A": args.baseline.resolve(strict=True), "B": args.candidate.resolve(strict=True)}
     folder = args.out.resolve()
     folder.mkdir(parents=True, exist_ok=False)
     prompt = (b"A test on a very small synthetic checkpoint. " * (1 + args.prompt // 40))[:args.prompt]
-    report = dict(mode=args.mode, overrides=MODE[args.mode], prompt=args.prompt, steps=STEPS,
+    report = dict(mode=args.mode, overrides=MODE[args.mode], prompt=args.prompt, steps=STEPS, wide=args.wide,
                   binaries={k: digest(v) for k, v in binaries.items()}, runs={}, comparisons={})
     with tempfile.TemporaryDirectory() as tmp:
         model = Path(tmp)
-        report["gguf"] = digest(qwen38_streaming_fixture.write(model))
+        report["gguf"] = digest(qwen38_streaming_fixture.write(model, wide=args.wide), uncached=args.wide)
         subprocess.run([sys.executable, "-B", str(TOOLS/"make_edge_tiny_tokenizer.py"), str(model),
                         "--vocab-size", str(VOCAB)], check=True)
         for label in ("A1", "B1", "B2", "A2"):
