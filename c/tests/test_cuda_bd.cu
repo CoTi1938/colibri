@@ -1674,6 +1674,12 @@ static void check_ink2_decode_s1(int do_bench) {
     }
 
     /* 3. moe_bd_s1 + moe_sum_s1_k (NVFP4 40/40 with esc_off & Q8_0 8/8 without esc_off, real Inkling D=2304, I=1152, K=8, E=16) */
+    /* Use the private table's generic fallback as the oracle. Its entries
+     * here are all in file order (planar == 0). Without the table flag,
+     * disabling S1 selects the public half2 NVFP4 decoder, whose arithmetic
+     * differs from both the generic integer kernel and S1. */
+    const int prev_repacked = ctx->ink2_repacked;
+    ctx->ink2_repacked = 1;
     for (int tc = 0; tc < 2; tc++) {
         const int fmt = tc == 0 ? 40 : 8, esc = tc == 0 ? 1 : 0;
         const int D = 2304, I = 1152, K = 8, E = 16;
@@ -1841,6 +1847,7 @@ static void check_ink2_decode_s1(int do_bench) {
         }
     }
 
+    ctx->ink2_repacked = prev_repacked;
     ctx->ink2_decode_fast = prev_df;
     g_ink2_moe_cp = prev_cp;
     printf("ink2-dec-s1: %s\n", fails ? "FAILED" : "all 0 diffs");
