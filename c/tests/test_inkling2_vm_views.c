@@ -58,23 +58,48 @@ void cut_dev_count(int layer, int S, int K, const int *idx) { (void)layer; (void
 size_t coli_cuda_ink2_vm_reserved_bytes(int device) { (void)device; return 0; }
 int coli_cuda_mem_info(int device, size_t *avail, size_t *total) { (void)device; (void)avail; (void)total; return 0; }
 
-static void check_mirror(int single, int hd, size_t row_bytes) {
+static void check_mirror(int single, int legacy, int hd, size_t row_bytes) {
     static Model m;
     int cap, lo, hi, dev_lo, dev_hi;
     CcBuf *kc = NULL, *vc = NULL;
-    Ink2CuChain ch = {.NS = 1, .single = single, .kc = &kc, .vc = &vc, .cap = &cap,
+    Ink2CuChain ch = {.NS = 1, .single = single, .legacy = legacy, .kc = &kc, .vc = &vc, .cap = &cap,
                       .dlo = &lo, .dhi = &hi, .dev_lo = &dev_lo, .dev_hi = &dev_hi};
     m.c.head_dim = hd; m.c.n_kv = 2; m.max_t = 128;
     used = 0;
     public_half = private_half = fp8 = -1;
     REQUIRE(ink2cc_mirror(&ch, &m));
     REQUIRE(used == 2 && kc->bytes == 2 * 128 * row_bytes && vc->bytes == kc->bytes);
-    REQUIRE(fp8 == (!single && hd == 128) && ch.kv8 == fp8);
+    REQUIRE(fp8 == (!legacy && hd == 128) && ch.kv8 == fp8);
     REQUIRE(ch.kvh == (!fp8 && hd % 2 == 0));
-    REQUIRE(public_half == (single ? -1 : ch.kvh));
-    REQUIRE(private_half == (single ? ch.kvh : -1));
+    REQUIRE(public_half == (legacy ? -1 : ch.kvh));
+    REQUIRE(private_half == (legacy ? ch.kvh : -1));
     REQUIRE(ink2cc_mirror(&ch, &m) && used == 2);
     cc_free(kc); cc_free(vc);
+}
+
+static void check_routes(void) {
+    CcBuf mapped = {0}, device = {0};
+    Ink2CuChain ch = {.NS = 48, .dm_rows = 2048, .dm_ids = &mapped};
+    static Model m;
+    m.c.topk = 8; m.c.n_experts = 128; m.c.hidden = 2304;
+    Layer layer = {0};
+    m.L = &layer;
+    int fmt = 140, gs = 0;
+    ch.dm_fmt = ch.dm_fmtd = &fmt;
+    ch.dm_gs = &gs;
+    for (int pass = 0; pass < 3; pass++) {
+        ch.single = pass != 0;   /* public, L4 mapped fallback, L4 device */
+        ch.dm_ids_dev = pass == 2 ? &device : NULL;
+        REQUIRE(ink2cc_route_ids(&ch) == (pass == 2 ? &device : &mapped));
+        const int rows[] = {2048, 1, 876, 1};
+        for (int j = 0; j < 4; j++) {
+            const int n = rows[j], stride = pass == 2 ? n : ch.dm_rows;
+            CcMoe mp;
+            ink2cc_moe_of(&ch, &m, 0, 47, n, &mp);
+            REQUIRE(mp.i_off == 47 * stride * 8 && mp.w_off == mp.i_off);
+            REQUIRE(mp.i_off + n * 8 <= ch.NS * stride * 8);
+        }
+    }
 }
 
 static void check_views(int super_batch, int fp16, int loop, int cleanup) {
@@ -125,13 +150,16 @@ int main(void) {
     setenv("COLI_CUDA_INK2_VM_WINS", "2", 1);
     setenv("COLI_INK2_KV_FP8", "1", 1);
     setenv("COLI_CUDA_KV16", "1", 1);
-    check_mirror(0, 128, 144);
-    check_mirror(1, 128, 256);
-    check_mirror(0, 64, 128);
-    check_mirror(1, 63, 252);
+    check_routes();
+    check_mirror(0, 0, 128, 144);
+    check_mirror(1, 0, 128, 144);
+    check_mirror(1, 1, 128, 256);
+    check_mirror(0, 0, 64, 128);
+    check_mirror(1, 0, 64, 128);
+    check_mirror(1, 1, 63, 252);
     for (int sb = 0; sb <= 1; sb++) for (int half = 0; half <= sb; half++)
         for (int loop = 0; loop <= 1; loop++) for (int cleanup = 0; cleanup < 3; cleanup++)
             check_views(sb, half, loop, cleanup);
-    printf("inkling2 cache: 4 mirror formats and %d view ownership cases passed\n", cases);
+    printf("inkling2 cache: 3 route layouts, 6 mirror cases and %d view ownership cases passed\n", cases);
     return 0;
 }

@@ -327,7 +327,7 @@ static inline void ink_glu(const Cfg *c, float *g, const float *u, int64_t n) {
     for (int64_t i = 0; i < n; i++) g[i] = siluf(g[i]) * u[i];
 }
 #ifdef COLI_CUDA
-static int ink2cc_single_path(void);
+static int ink2cc_legacy_math(void);
 /* Keep each private prompt logit on the same scalar tanhf implementation. */
 #if defined(__GNUC__) && !defined(__clang__)
 __attribute__((noinline, optimize("no-tree-vectorize")))
@@ -346,7 +346,7 @@ static void ink2_single_head_post(const Cfg *c, float *lo, int64_t n) {
 static inline void ink2_head_post(const Cfg *c, float *lo, int64_t n) {
     if (!c->v2 || c->logit_cap <= 0) return;
 #ifdef COLI_CUDA
-    if (ink2cc_single_path()) { ink2_single_head_post(c, lo, n); return; }
+    if (ink2cc_legacy_math()) { ink2_single_head_post(c, lo, n); return; }
 #endif
     const float cap = c->logit_cap;
     for (int64_t i = 0; i < n; i++) lo[i] = tanhf(lo[i] / cap) * cap;

@@ -674,12 +674,23 @@ static void ink2cc_prewarm(Model *m) {
     if (!ch || ch->failed) return;
     Cfg *c = &m->c;
     if (m->K && m->max_t > 0 && !ink2cc_mirror(ch, m)) return;
+    if (!ch->legacy) {
+        /* Choose the chunk before reserving optional L4 buffers. The scratch
+         * high-water mark must follow the actual prompts, just as on dev:
+         * cc_ink2_f8mm only accepts outputs that fit S rounded up to 32 rows.
+         * Reserving CTX_MAX here can silently pick a different projection. */
+        ink2cc_chunk_pick();
+        (void)ink2cc_dmoe(ch, m, ink2cc_chunk_rows());
+        ink2cc_upload_embedding(ch, m);
+        return;
+    }
     int CH = ink2cc_chunk_rows();
     int warm_rows = (m->max_t > 0 && m->max_t < CH) ? m->max_t : CH;
     if (!ink2cc_scratch(ch, m, warm_rows)) {
         fprintf(stderr, "[CUDA] inkling2 chain: prewarm scratch for %d rows declined; deferring to first forward\n", warm_rows);
         return;
     }
+    ink2cc_upload_embedding(ch, m);
     (void)ink2cc_dm_ensure(ch, m);
     (void)ink2cc_sync_dense_q8_layout(ch, m, !ink2_gq_exact());
     int hd0 = c->head_dim > 0 ? c->head_dim : L_HD(c, 0);
@@ -692,9 +703,17 @@ static int ink2cc_can_gpu_embed(Model *m, const int *ids, int S) {
     if (!g_cu_chain || !ink2cc_single_path() || (g_cu_chain == 2 && S <= 2) || m->mux_rows || !ids || S <= 8 || m->c.hidden != 2304 ||
         !ink2_prefill_bf16_on() || !(cc_ink2_l4_caps() & CC_INK2_L4_PF_BF16)) return 0;
     Ink2CuChain *ch = ink2cc_setup(m);
-    if (!ch || ch->failed || !ch->emb_q8 || ch->emb_rows <= 0) return 0;
+    if (!ch || ch->failed) return 0;
+    if (!ch->emb_q8 && ch->legacy) ink2cc_upload_embedding(ch, m);
+    if (!ch->emb_q8 || ch->emb_rows <= 0) return 0;
     for (int s = 0; s < S; s++) if ((unsigned)ids[s] >= (unsigned)ch->emb_rows) return 0;
     return 1;
+}
+
+static int ink2cc_embed_chunk(Ink2CuChain *ch, const Model *m, const int *ids, int n) {
+    return cc_write(ch->ids_up, 0, ids, (size_t)n * sizeof(int)) &&
+           cc_ink2_embd_q8(ch->emb_q8, ch->ids_up, ch->prm, ch->has_emb_norm ? (int)ch->o_emb_norm : -1,
+                           ch->x, n, m->c.eps);
 }
 
 /* Every layer for S rows from host rows xh (or token ids on device when ids != NULL), the last row's
@@ -750,9 +769,7 @@ static int ink2cc_forward_single(Model *m, float *xh, const int *ids, int S, int
         if (!ink2cc_sync_dense_q8_layout(ch, m, !ink2_gq_exact())) goto lost;
         if (!cc_begin()) goto lost;
         if (use_gpu_emb) {
-            if (!cc_write(ch->ids_up, 0, ids + c0, (size_t)n * sizeof(int)) ||
-                !cc_ink2_embd_q8(ch->emb_q8, ch->ids_up, ch->prm, ch->has_emb_norm ? (int)ch->o_emb_norm : -1, ch->x, n, c->eps))
-                goto lost;
+            if (!ink2cc_embed_chunk(ch, m, ids + c0, n)) goto lost;
         } else {
             if (!cc_write(ch->x, 0, xh + (size_t)c0 * D, (size_t)n * D * sizeof(float))) goto lost;
         }

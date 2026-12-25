@@ -47,7 +47,7 @@ static size_t ink2cc_park_floats(Ink2CuChain *ch, const Cfg *c, int n, size_t *c
  * keeps the host's copy). The device must hold the whole state: no rows or states the host wrote still to go up. */
 static int ink2cc_park_dev_save(Model *m, int n) {
     Ink2CuChain *ch = ink2cc_of(m);
-    if (!ch || !ch->single || !ink2cc_park_dev_wanted()) return 0;
+    if (!ch || !ch->legacy || !ink2cc_park_dev_wanted()) return 0;
     ink2cc_flush_books(m);
     Cfg *c = &m->c;
     if (!ch->ok || ch->failed || cc_lost() || ch->pk_on || n <= 0 || !ch->rings || ch->cs_where == INK2CC_HOST ||
