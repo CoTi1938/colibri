@@ -3,7 +3,6 @@
  * all include it, so that a variable is read in one place whichever side asks.
  *
  * Most prompt switches default to on; scatter_sconv also depends on the routing and output layout.
- * FLASH_ATTN and IMMA trade numerical precision for speed. The other paths have their own test references.
  * Switches are cached unless CHAIN_TEST or CHAIN_BENCH (both COLI_CUDA_) starts with a nonzero character.
  * docs/ENVIRONMENT.md says what each one does; c/coli_env.h registers them. */
 #ifndef INKLING2_SWITCHES_H

@@ -333,12 +333,12 @@ __device__ __forceinline__ double ccg_shfl_xor_f64(double v, int mask) {
 
 /* ---- host helpers -------------------------------------------------------------------------------- */
 
-/* The card's Q36_GPU_* from the driver alone, for an engine that asks before cc_init: cc_probe_qwen36_profile_
+/* The card's Inkling tag from the driver alone, for an engine that asks before cc_init: cc_probe_qwen36_profile_
  * answers for the chain's current context, which the engine brings up after it has planned the memory. */
 static int cc_ink2_device_profile_(int device) {
     cudaDeviceProp prop;
     if (cudaGetDeviceProperties(&prop, device) != cudaSuccess) { (void)cudaGetLastError(); return Q36_GPU_NONE; }
-    return q36_cuda_device_profile(prop.major, prop.minor, prop.name, prop.totalGlobalMem);
+    return ink2_cuda_card_kind(prop.major, prop.minor, prop.name);
 }
 
 static int cc_ink2_l4_s1(void);
@@ -350,7 +350,7 @@ static int cc_ink2_l4_s1(void) {
     static thread_local int device = -1, l4 = 0;
     if (device != g_cc[g_cur].device) {
         device = g_cc[g_cur].device;
-        l4 = cc_probe_qwen36_profile_() == Q36_GPU_L4;
+        l4 = cc_ink2_device_profile_(device) == INK2_GPU_L4;
     }
     return l4;
 }

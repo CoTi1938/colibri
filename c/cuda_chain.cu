@@ -71,7 +71,7 @@ extern "C" int coli_cuda_qwen36_moe_async(int device, const CcExpert *tab, const
                                    float *hid, float *y, const float *hy, const CcMoe *p, void *stream, size_t hid_floats);
 extern "C" void coli_cuda_qx_invalidate(int device, const float *y_dev, size_t n_floats);
 extern "C" int coli_cuda_qx_prepare(int device, const float *y_dev, int S, int I, int8_t **xq_out, float **xs_out, int s0 = 0, int only_i8 = 0);
-#include "qwen36_cuda_profile.h"
+#include "inkling2_cuda_device.h"
 extern "C" int coli_cuda_enable_qwen36(int device, int enabled);
 extern "C" void coli_cuda_set_qwen36_mask(int device, unsigned mask);
 extern "C" void coli_cuda_set_l2_fetch(int device, int enabled);

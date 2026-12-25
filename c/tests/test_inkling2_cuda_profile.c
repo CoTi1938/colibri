@@ -16,9 +16,17 @@ static void ck(int cond, const char *what) {
 }
 
 static void table(void) {
-    ck(ink2_cuda_pair(Q36_GPU_L4, INK2_MINI_UD_Q4_K_XL), "the L4 and the Mini's UD-Q4_K_XL are a pair");
+    ck(!ink2_cuda_pair(Q36_GPU_L4, INK2_MINI_UD_Q4_K_XL), "do not trust an older module's generic class");
+    const char *cards[] = {"NVIDIA L4", "L4", "NVIDIA L20", "NVIDIA L2", "NVIDIA GeForce RTX 4080",
+                           "NVIDIA RTX 4000 Ada Generation", "NVIDIA L40S"};
+    for (size_t i = 0; i < sizeof cards / sizeof cards[0]; i++)
+        ck(ink2_cuda_pair(ink2_cuda_card_kind(8, 9, cards[i]), INK2_MINI_UD_Q4_K_XL) == (i < 2), cards[i]);
+    ck(!ink2_cuda_card_kind(8, 6, "NVIDIA L4") && !ink2_cuda_card_kind(8, 9, NULL), "check name and SM");
+    ck(!ink2_cuda_card_kind(12, 0, "NVIDIA RTX PRO 4000 Blackwell") &&
+       !ink2_cuda_card_kind(12, 0, "NVIDIA RTX PRO 6000 Blackwell Server Edition"), "Blackwell stays on dev");
+    ck(ink2_cuda_pair(INK2_GPU_L4, INK2_MINI_UD_Q4_K_XL), "the L4 and the Mini's UD-Q4_K_XL are a pair");
     ck(!ink2_cuda_pair(Q36_GPU_A100, INK2_MINI_UD_Q4_K_XL), "an A100 is not");
-    ck(!ink2_cuda_pair(Q36_GPU_NONE, INK2_CHECKPOINT_NONE) && !ink2_cuda_pair(Q36_GPU_L4, INK2_CHECKPOINT_NONE),
+    ck(!ink2_cuda_pair(Q36_GPU_NONE, INK2_CHECKPOINT_NONE) && !ink2_cuda_pair(INK2_GPU_L4, INK2_CHECKPOINT_NONE),
        "no checkpoint is no pair");
     for (size_t i = 0; i < sizeof ink2_cuda_pairs / sizeof ink2_cuda_pairs[0]; i++) {
         const int k = ink2_cuda_pairs[i].checkpoint;
@@ -93,17 +101,17 @@ static void files(void) {
     const Ink2Checkpoint *mini = &ink2_checkpoints[INK2_MINI_UD_Q4_K_XL];
     Ink2Shape shape = mini->shape;
     s.nfd = 1; s.fds[0] = -1; s.paths[0] = name; s.sizes[0] = mini->file.bytes - 1;
-    ck(ink2_cuda_checkpoint(Q36_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "another size is not the checkpoint");
+    ck(ink2_cuda_checkpoint(INK2_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "another size is not the checkpoint");
     s.sizes[0] = mini->file.bytes; shape.hidden++;
-    ck(ink2_cuda_checkpoint(Q36_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "another shape is not");
+    ck(ink2_cuda_checkpoint(INK2_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "another shape is not");
     shape = mini->shape;
     ck(ink2_cuda_checkpoint(Q36_GPU_A100, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "a card outside the table has none");
     s.nrep = 1;
-    ck(ink2_cuda_checkpoint(Q36_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "a mirrored model has none");
+    ck(ink2_cuda_checkpoint(INK2_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "a mirrored model has none");
     s.nrep = 0; s.nfd = 0;
-    ck(ink2_cuda_checkpoint(Q36_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "no open file has none");
+    ck(ink2_cuda_checkpoint(INK2_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "no open file has none");
     s.nfd = 1;
-    ck(ink2_cuda_checkpoint(Q36_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "the right size and no file to read has none");
+    ck(ink2_cuda_checkpoint(INK2_GPU_L4, &s, dir, &shape) == INK2_CHECKPOINT_NONE, "the right size and no file to read has none");
 
     unlink(path); unlink(other); unlink(cache); rmdir(dir);
 }
