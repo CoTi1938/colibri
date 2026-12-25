@@ -1,0 +1,43 @@
+name: Metal placement and logit checks
+on:
+  push:
+    branches: [codex/metal-placement-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  placement:
+    if: github.repository == 'CoTi1938/colibri'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test balancing and exact FP32 comparisons without model files
+        run: |
+          python3 -B c/tests/test_vk_placement.py -v
+          python3 -B c/tests/test_compare_logits.py -v
+      - name: Build the Metal chain
+        run: |
+          brew install libomp
+          make -C c METAL=1 -j2 tests/test_metal_chain
+      - name: Detect a usable Metal device
+        id: metal
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd c && ./tests/test_metal_chain) 2>&1 | tee "$RUNNER_TEMP/chain.log"
+          if grep -q '^SKIPPED:' "$RUNNER_TEMP/chain.log"; then
+            echo '::warning::Metal execution skipped. Only CPU tests and compilation were checked.'
+            grep '^SKIPPED:' "$RUNNER_TEMP/chain.log" >> "$GITHUB_STEP_SUMMARY"
+            echo 'ran=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ran=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the on-device results
+        if: steps.metal.outputs.ran == 'true'
+        run: |
+          grep -Fx 'PASSED: 0 failed' "$RUNNER_TEMP/chain.log"
+          echo 'The synthetic Metal chain ran on the device. No model benchmark was run.' >> "$GITHUB_STEP_SUMMARY"
