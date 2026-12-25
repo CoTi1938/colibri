@@ -3309,10 +3309,12 @@ int main(void) {
         printf(fails ? "cuda-inkc-check: %d FAILED\n" : "cuda-inkc-check: all passed\n", fails);
         return fails ? 1 : 0;
     }
-    test_graph_owners();
+    /* Keep the public tests on the same random inputs as the public chain's
+     * standalone suite. The private attention cases also consume g_rng. */
     test_public_attention();
-    test_single_attention();
     test_public_rows();
+    test_graph_owners();
+    test_single_attention();
     return test_single_fusions();
 }
 
