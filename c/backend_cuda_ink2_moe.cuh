@@ -1627,9 +1627,9 @@ static int ink2_pf_mm_single(DeviceContext *ctx, const bd_u32 *tab, const void *
         t.weights = const_cast<void *>(w); t.fmt = fmt; t.I = I_in; t.O = O_out;
         t.device = ctx->device; t.row_words = rw;
         t.weight_bytes = (size_t)rw * 4 * (size_t)O_out;
-        if (bd_tensor_gemm(ctx, &t, y, x, n, st)) return 1;
+        if (bd_tensor_gemm(ctx, &t, y, x, n, st, true)) return 1;
     }
-    if (!bd_gemv_launch(y, x, (const bd_u32 *)w, tab, fmt, I_in, O_out, rw, n, ctx->smem_optin, 0, st)) return 0;
+    if (!bd_gemv_launch(y, x, (const bd_u32 *)w, tab, fmt, I_in, O_out, rw, n, ctx->smem_optin, 0, st, true)) return 0;
     return cuda_ok(cudaGetLastError(), "ink2 prefill moe gemv launch");
 }
 
@@ -2335,7 +2335,9 @@ extern "C" int coli_cuda_ink2_expert_repack_async(int device, CcExpert *tabh, co
             ex.planar = target_planar;
         }
     }
-    return cuda_ok(cudaGetLastError(), "ink2 expert repack launch") ? 1 : 0;
+    if (!cuda_ok(cudaGetLastError(), "ink2 expert repack launch")) return 0;
+    ctx->ink2_repacked = target_planar == 16;
+    return 1;
 }
 
 extern "C" int coli_cuda_ink2_dense_q8_repack_async(int device, ColiCudaTensor *const *ts, int n_tensors,
@@ -2734,7 +2736,7 @@ extern "C" int coli_cuda_ink2_prefill_moe_vm_prep_async(int device, const float 
         bd_exact = (ef && *ef == '1') || (eq && *eq == '1');
     }
     const int q8_on = ink2_q8_grp_on(), glu_on = ink2_glu_fuse_on();
-    const int nv_fast = bd_nvfp4_fast_on();
+    const int nv_fast = bd_nvfp4_fast_on(true);
     const int nv_glu = (p->fmt == 140) && nv_fast && tiles && hcg_ok(ctx) && hcm_on && !bd_exact && glu_on;
     const int nv_dn  = (p->fmt_d == 140) && nv_fast && tiles && hcg_ok(ctx) && hcm_on && !bd_exact && glu_on;
     const int q8_gu  = (p->fmt == 108) && q8_on && nv_fast && tiles && hcm_on && !bd_exact && glu_on &&
@@ -3601,7 +3603,7 @@ extern "C" int coli_cuda_ink2_prefill_moe_async(int device, const float *x, floa
         bd_exact = (ef && *ef == '1') || (eq && *eq == '1');
     }
     const int q8_on = ink2_q8_grp_on(), glu_on = ink2_glu_fuse_on();
-    const int nv_fast = bd_nvfp4_fast_on();
+    const int nv_fast = bd_nvfp4_fast_on(true);
     const int gu_nv = tot > 0 && p->fmt == 140 && nv_fast && tiles && hcg_ok(ctx) && (D % 64 == 0) && (I % 64 == 0);
     const int dn_nv = tot > 0 && p->fmt_d == 140 && nv_fast && tiles && hcg_ok(ctx) && (D % 64 == 0) && (I % 64 == 0);
     const int nv_hcm_gu = gu_nv && ctx->compute_major >= 8 && hcm_on && !bd_exact;

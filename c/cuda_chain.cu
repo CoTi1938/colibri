@@ -97,6 +97,7 @@ struct CcCtx {
     /* side_begin .. side_end: the ops in between on side_st (forked off the frames' stream at side_f), the frames'
      * stream back after them; side_join: the frames' stream waits for them (side_j) */
     cudaStream_t side_st, side_main; cudaEvent_t side_f, side_j; int side_made, side_on, side_pend;
+    int ink2_one_device;   /* single-device shortcut enabled only by private prewarm */
     const int *ink2_graph_pos;  /* non-null while recording a single-token decode */
     cudaEvent_t ev; int ev_ok, ev_pending;
     cudaEvent_t mark_ev[2]; int mark_made;   /* cc_mark's two marks on the frames' stream */
@@ -146,7 +147,6 @@ static thread_local unsigned long long t_cc_seq = 0;   /* this thread's last cou
 /* the input of the chain's last matmul on this thread (cc_matmul: its quantization and f16 copy stay for the next) */
 struct CcMmLast { const float *x; int S, I; unsigned long long seq; cudaStream_t st; };
 static thread_local CcMmLast g_mm_last = {nullptr, 0, 0, 0, nullptr};
-static int g_ndev = 0;
 static std::atomic<unsigned> g_cc_gen{0};
 static thread_local int t_cc_dev = -1;
 static thread_local unsigned t_cc_gen = 0;
@@ -161,10 +161,10 @@ enum CcOrdering { CC_ORDERED, CC_OVERLAP_DOWN, CC_FUSE_ROPE };
  * previous readbacks: a host that sees their completion can consume the downloaded data. */
 CcCtx *live(CcCtx *c, CcOrdering order) {
     if (!c || !c->up || c->lost) return nullptr;
-    const unsigned gen = g_cc_gen.load(std::memory_order_relaxed);
-    if (!(g_ndev == 1 && t_cc_dev == c->device && t_cc_gen == gen)) {
+    const unsigned gen = c->ink2_one_device ? g_cc_gen.load(std::memory_order_relaxed) : 0;
+    if (!c->ink2_one_device || t_cc_dev != c->device || t_cc_gen != gen) {
         if (cudaSetDevice(c->device) != cudaSuccess) { c->lost = 1; (void)cudaGetLastError(); return nullptr; }
-        t_cc_dev = c->device; t_cc_gen = gen;
+        if (c->ink2_one_device) { t_cc_dev = c->device; t_cc_gen = gen; }
     }
     if (order == CC_ORDERED && c->down_seq != c->down_joined && !cc_join_down(c)) return nullptr;
     if (c->pend_norm && order != CC_FUSE_ROPE && !cc_flush_norm(c)) return nullptr;
@@ -6152,11 +6152,6 @@ static int cc_init(int device) {
         c->device = device;
     }
     if (cudaSetDevice(device) != cudaSuccess) { (void)cudaGetLastError(); return 0; }
-    if (g_ndev <= 0) {
-        int nd = 0;
-        if (cudaGetDeviceCount(&nd) == cudaSuccess && nd > 0) g_ndev = nd;
-        else (void)cudaGetLastError();
-    }
     if (!cc_ok(nullptr, cudaStreamCreateWithFlags(&c->stream, cudaStreamNonBlocking), "stream")) return 0;
     if (!cc_ok(nullptr, cudaEventCreateWithFlags(&c->ev, cudaEventDisableTiming), "event")) { cudaStreamDestroy(c->stream); return 0; }
     c->ev_ok = 1; c->up = 1; c->lost = 0; c->in_frame = 0; c->ev_pending = 0;

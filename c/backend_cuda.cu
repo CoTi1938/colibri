@@ -196,6 +196,7 @@ typedef struct {
     void *ink2_pf_droute; size_t ink2_pf_droute_cap;           /* the prompt's routing on the device */
     cudaEvent_t ink2_pf_ev, ink2_pf_ev2;
     int ink2_pf_ev_set, ink2_pf_ev2_set, ink2_pf_meta_slot;
+    int ink2_repacked;   /* the private table can contain mixed original and 16x128 expert layouts */
     int ink2_persist_scr;                                      /* opt-in persistent hcg_part_buf for Inkling-2 dense hcm_gemm/f32t_gemm (0 for Qwen3.6) */
     int ink2_decode_fast;                                      /* opt-in Inkling-2 one-row decode fast paths (0 for Qwen3.6) */
     void *ink2_dec_xq; size_t ink2_dec_xq_cap;                 /* dedicated 32 KiB quant scratch for Inkling-2 S=1 decode (isolated from g_bd_xq) */
@@ -2139,7 +2140,7 @@ extern "C" void coli_cuda_shutdown(void) {
         ctx->ink2_persist_scr = 0;
         if (ctx->ink2_dec_xq) cudaFree(ctx->ink2_dec_xq);
         ctx->ink2_dec_xq = nullptr; ctx->ink2_dec_xq_cap = 0;
-        ctx->ink2_decode_fast = 0;
+        ctx->ink2_decode_fast = ctx->ink2_repacked = 0;
         if (ctx->ink2_sem) cudaFree(ctx->ink2_sem);
         ctx->ink2_sem = nullptr; ctx->ink2_sem_cap = ctx->ink2_sem_cur = 0;
 #if !(defined(__HIP__) || defined(__HIP_PLATFORM_AMD__))
@@ -2444,7 +2445,7 @@ static int ink2_q8_mt16_sn_launch(DeviceContext *ctx, float *y, const float *x, 
 static int ink2_f32_gemv_launch(float *y, const float *x, const ColiCudaTensor *t, int S, bool l4, cudaStream_t st);
 static int ink2_moe_bd_s1_launch(DeviceContext *ctx, const CcExpert *tab, const float *x, const uint4 *xq8_in, const int *ids, float *hid, const CcMoe *p, int tg, int td, cudaStream_t st);
 #endif
-static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const float *x, int S, cudaStream_t st);
+static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const float *x, int S, cudaStream_t st, bool ink2 = false);
 static int bd_tensor_gemv(DeviceContext *ctx, ColiCudaTensor *t, float *y, const float *x, int S, cudaStream_t st) {
     const bd_u32 *tab = bd_table(ctx);
     if (!tab || ((uintptr_t)x & 15)) return 0;
@@ -4660,17 +4661,17 @@ HCG_BTF(210) HCG_BTF(211) HCG_BTF(216) HCG_BTF(217) HCG_BTF(218) HCG_BTF(220) HC
 #undef HCG_BTF
 #endif
 /* the tiles' WF for a GGUF type fmt (100 + t): its own where one is built, else the runtime type's */
-static inline int hcg_bt_wf(int fmt) {
+static inline int hcg_bt_wf(int fmt, bool ink2) {
     int t = fmt - 100;
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
-    if (t == 40 && bd_nvfp4_fast_on()) return 240;
+    if (t == 40 && bd_nvfp4_fast_on(ink2)) return 240;
 #endif
     return t == 8 || t == 10 || t == 11 || t == 12 || t == 13 || t == 14 || t == 16 || t == 17 || t == 18 || t == 20 || t == 21 ||
            t == 22 || t == 23 ? fmt + 100 : 100;
 }
 /* a launch of kernel K<WF> for a GGUF type fmt: its own tiles where built (hcg_bt_wf), else WF 100's */
-#define HCG_BT_LAUNCH(K, fmt, grid, st, ...) do { \
-    switch (hcg_bt_wf(fmt)) { \
+#define HCG_BT_LAUNCH(K, fmt, ink2, grid, st, ...) do { \
+    switch (hcg_bt_wf(fmt, ink2)) { \
     case 208: K<208><<<grid, 256, 0, st>>>(__VA_ARGS__); break; case 210: K<210><<<grid, 256, 0, st>>>(__VA_ARGS__); break; \
     case 211: K<211><<<grid, 256, 0, st>>>(__VA_ARGS__); break; case 212: K<212><<<grid, 256, 0, st>>>(__VA_ARGS__); break; \
     case 213: K<213><<<grid, 256, 0, st>>>(__VA_ARGS__); break; case 214: K<214><<<grid, 256, 0, st>>>(__VA_ARGS__); break; \
@@ -6299,7 +6300,7 @@ static int hcmix_go(ColiCudaTensor *t, float *mixed, const float *x, const float
 static int hcg_ok(const DeviceContext *ctx);
 /* a prompt chunk's rows of a block-format tensor: the f16 tiles (hcg_tile WF 100), I a
  * multiple of 64; 0 where the device has no f16 fragments (the GEMV takes them) */
-static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const float *x, int S, cudaStream_t st) {
+static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const float *x, int S, cudaStream_t st, bool ink2) {
     const bd_u32 *tab = bd_table(ctx);
     static int tiles = -1;
     if (tiles < 0) { const char *e = getenv("COLI_CUDA_BD_TILES"); tiles = !(e && *e == '0'); }   /* 0: a prompt's rows on the GEMV too */
@@ -6315,7 +6316,7 @@ static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const
     static int big = -1;
     if (big < 0) { const char *e = getenv("COLI_CUDA_BD_TILE2"); big = !(e && *e == '0'); }
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
-    const int persist = t->fmt == 140 && bd_nvfp4_fast_on();
+    const int persist = t->fmt == 140 && bd_nvfp4_fast_on(ink2);
 #else
     const int persist = 0;
 #endif
@@ -6323,13 +6324,13 @@ static int bd_tensor_gemm(DeviceContext *ctx, ColiCudaTensor *t, float *y, const
         dim3 g2((unsigned)((t->O + HCG2_BN - 1) / HCG2_BN), (unsigned)((S + HCG2_BM - 1) / HCG2_BM));
         HcgPart h = hcg_part(ctx, y, (long long)g2.x * g2.y, 1, S, t->I, t->O, 1, st, 1, persist);   /* one block a multiprocessor */
         g2.z = (unsigned)h.ns;
-        HCG_BT_LAUNCH(hcg2_dense_k, t->fmt, g2, st, h.yp, x, w, bt, t->fmt, S, t->I, t->O, h.kc);
+        HCG_BT_LAUNCH(hcg2_dense_k, t->fmt, ink2, g2, st, h.yp, x, w, bt, t->fmt, S, t->I, t->O, h.kc);
         hcg_part_sum(h, y, S, t->O, st);
         return cuda_ok(cudaGetLastError(), "block gemm launch");
     }
     HcgPart h = hcg_part(ctx, y, (long long)g.x * g.y, 2, S, t->I, t->O, 1, st, 1, persist);
     g.z = (unsigned)h.ns;
-    HCG_BT_LAUNCH(hcg_dense_k, t->fmt, g, st, h.yp, x, w, bt, t->fmt, S, t->I, t->O, h.kc);   /* a type's own tiles where one is built */
+    HCG_BT_LAUNCH(hcg_dense_k, t->fmt, ink2, g, st, h.yp, x, w, bt, t->fmt, S, t->I, t->O, h.kc);   /* a type's own tiles where one is built */
     hcg_part_sum(h, y, S, t->O, st);
     return cuda_ok(cudaGetLastError(), "block gemm launch");
 }
@@ -8639,8 +8640,8 @@ static int moe_rows_bd_launch(DeviceContext *ctx, const CcExpert *tab, const flo
     if (cols > 0) return 0;   /* the slices are hcm_moe's alone (coli_cuda_moe_cols_async asked hcm_moe_able first) */
     if (m.TR != 64) { m.TR = 64; coli_launch(moe_sort_scan_k, 1, 32, 0, st, m, *p); }   /* hcg's tiles are of 64 rows */
     dim3 gg((unsigned)((p->I + TCG_BN - 1) / TCG_BN), (unsigned)m.T), gd((unsigned)((p->D + TCG_BN - 1) / TCG_BN), (unsigned)m.T);
-    HCG_BT_LAUNCH(hcg_moe_gu_bd_k, p->fmt, gg, st, tab, x, hid, m, *p, btab);
-    HCG_BT_LAUNCH(hcg_moe_dn_bd_k, p->fmt_d ? p->fmt_d : p->fmt, gd, st, tab, hid, m, *p, btab);
+    HCG_BT_LAUNCH(hcg_moe_gu_bd_k, p->fmt, false, gg, st, tab, x, hid, m, *p, btab);
+    HCG_BT_LAUNCH(hcg_moe_dn_bd_k, p->fmt_d ? p->fmt_d : p->fmt, false, gd, st, tab, hid, m, *p, btab);
     return cuda_ok(cudaGetLastError(), "chain moe block rows launch");
 }
 template<int WF>
@@ -9424,7 +9425,9 @@ static int moe_bd_launch(DeviceContext *ctx, const CcExpert *tab, const float *x
         ink2_moe_bd_s1_launch(ctx, tab, x, nullptr, ids, hid, p, tg, td, st))
         return cuda_ok(cudaGetLastError(), "ink2 moe s1 launch");
 #endif
-    if (moe_nv4_launch(tab, x, ids, hid, p, st, stg, sslot)) return 1;
+    /* The public NVFP4 decoder assumes file-order rows. On a private S1
+     * decline, let the generic kernel inspect each expert's actual layout. */
+    if (!ctx->ink2_repacked && moe_nv4_launch(tab, x, ids, hid, p, st, stg, sslot)) return 1;
     switch (tg) {
 #define BD_GU_CASE(t) case t: ok = moe_bd_gu_launch<t>(tab, x, ids, hid, p, btab, ctx->smem_optin, stg, sslot, st, gxq); break;
         BD_MOE_TYPES(BD_GU_CASE)

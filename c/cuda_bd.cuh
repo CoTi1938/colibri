@@ -1013,10 +1013,14 @@ __device__ __forceinline__ void bd_nvfp4_dec16h(bd_u32 x8, bd_u32 w0, bd_u32 w1,
     out[4] = bd_nvfp4_h2(q01,      s2); out[5] = bd_nvfp4_h2(q23,      s2);
     out[6] = bd_nvfp4_h2(q45,      s2); out[7] = bd_nvfp4_h2(q67,      s2);
 }
+/* Only the private prompt path opts in. The block-format tests compare both
+ * implementations through the same public launchers. */
 static int g_bd_nvfp4_fast = -1;
-static inline int bd_nvfp4_fast_on(void) {
-    if (g_bd_nvfp4_fast < 0) { const char *e = getenv("COLI_CUDA_NVFP4_FAST"); g_bd_nvfp4_fast = !(e && *e == '0'); }
-    return g_bd_nvfp4_fast;
+static inline int bd_nvfp4_fast_on(bool ink2) {
+    if (g_bd_nvfp4_fast >= 0) return g_bd_nvfp4_fast;
+    if (!ink2) return 0;
+    static const int on = []() { const char *e = getenv("COLI_CUDA_NVFP4_FAST"); return !(e && *e == '0'); }();
+    return on;
 }
 __device__ __forceinline__ bool bd_dec16h(int t, const bd_u32 *__restrict__ W, bd_u32 e0, bd_u32 *out) {
     if (t == 1 || t == 30) {   /* F16, BF16: the 16 values are bytes 2 e0 .. 2 e0 + 31 (16-byte aligned) */
@@ -2645,7 +2649,7 @@ static inline int bd_glu_launch(float *y, const float *x, const bd_u32 *Wg, cons
     }
 }
 static int bd_gemv_launch(float *y, const float *x, const bd_u32 *W, const bd_u32 *tab, int fmt, int I, int O, int rowWords, int S,
-                          size_t smem_max, int force_float, cudaStream_t st) {
+                          size_t smem_max, int force_float, cudaStream_t st, bool ink2 = false) {
     if (!bd_fmt_ok(fmt) || I % 32 || I % BD_BLK[fmt - 100]) return 0;
     if (!force_float) switch (fmt - 100) {
 #define BD_I8_CASE(t) case t: return bd_gemv_i8_launch<t>(y, x, W, tab, I, O, rowWords, S, smem_max, st);
@@ -2656,7 +2660,7 @@ static int bd_gemv_launch(float *y, const float *x, const bd_u32 *W, const bd_u3
     }
     if (!force_float && fmt == 130 && bd_gemv_bf16_launch(y, x, W, I, O, rowWords, S, st)) return 1;
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
-    if (!force_float && fmt == 140 && bd_nvfp4_fast_on() && bd_gemv_nvfp4_launch(y, x, W, I, O, rowWords, S, smem_max, st)) return 1;
+    if (!force_float && fmt == 140 && bd_nvfp4_fast_on(ink2) && bd_gemv_nvfp4_launch(y, x, W, I, O, rowWords, S, smem_max, st)) return 1;
 #endif
     return bd_gemv_f_launch(y, x, W, tab, fmt, I, O, rowWords, S, smem_max, st);
 }

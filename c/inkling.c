@@ -326,18 +326,29 @@ static inline void ink_glu(const Cfg *c, float *g, const float *u, int64_t n) {
     }
     for (int64_t i = 0; i < n; i++) g[i] = siluf(g[i]) * u[i];
 }
-/* the logits after lm_head: Inkling-2 softcaps them (bit-exact scalar tanhf, no libmvec vectorization) */
+#ifdef COLI_CUDA
+static int ink2cc_single_path(void);
+/* Keep each private prompt logit on the same scalar tanhf implementation. */
 #if defined(__GNUC__) && !defined(__clang__)
 __attribute__((noinline, optimize("no-tree-vectorize")))
 #elif defined(__clang__)
 __attribute__((noinline))
 #endif
-static void ink2_head_post(const Cfg *c, float *lo, int64_t n) {
-    if (!c->v2 || c->logit_cap <= 0) return;
+static void ink2_single_head_post(const Cfg *c, float *lo, int64_t n) {
     static int use_omp = -1;
     if (use_omp < 0) { const char *e = getenv("COLI_INK2_HEAD_OMP"); use_omp = !(e && *e == '0'); }
     const float cap = c->logit_cap;
     #pragma omp parallel for schedule(static) if (use_omp && n >= 16384)
+    for (int64_t i = 0; i < n; i++) lo[i] = tanhf(lo[i] / cap) * cap;
+}
+#endif
+/* the logits after lm_head: Inkling-2 softcaps them */
+static inline void ink2_head_post(const Cfg *c, float *lo, int64_t n) {
+    if (!c->v2 || c->logit_cap <= 0) return;
+#ifdef COLI_CUDA
+    if (ink2cc_single_path()) { ink2_single_head_post(c, lo, n); return; }
+#endif
+    const float cap = c->logit_cap;
     for (int64_t i = 0; i < n; i++) lo[i] = tanhf(lo[i] / cap) * cap;
 }
 

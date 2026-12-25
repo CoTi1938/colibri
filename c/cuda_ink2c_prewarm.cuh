@@ -8,6 +8,9 @@ static int cc_ink2_prewarm(int warm_rows, int K, int D, int I, int E, int H, int
     CcCtx *c = live();
     if (!c) return 0;
 #if !defined(__HIP__) && !defined(__HIP_PLATFORM_AMD__)
+    int nd = 0;
+    if (cudaGetDeviceCount(&nd) == cudaSuccess) c->ink2_one_device = nd == 1;
+    else (void)cudaGetLastError();
     cudaFuncAttributes fa;
     const void *fns[] = {
         (const void *)cc_norm_k, (const void *)cc_ew_k, (const void *)cc_route_k,
