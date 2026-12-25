@@ -681,6 +681,7 @@ static void ink2cc_prewarm(Model *m) {
          * Reserving CTX_MAX here can silently pick a different projection. */
         ink2cc_chunk_pick();
         (void)ink2cc_dmoe(ch, m, ink2cc_chunk_rows());
+        ink2cc_prepare_side_projections(ch, m);
         ink2cc_upload_embedding(ch, m);
         return;
     }

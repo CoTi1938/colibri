@@ -506,8 +506,22 @@ static ColiCudaTensor *ink2cc_mat(Wt *w, int I, int O) {
 /* an f32 matrix [O][I] of the chain's own (the router, the sinks, the dynamic taps' projections, the loop's gates) */
 static int ink2cc_f32(Ink2CuChain *ch, ColiCudaTensor **t, const float *w, int I, int O) {
     if (!w || !coli_cuda_tensor_upload(t, w, NULL, 0, I, O, g_ink_cuda_dev)) return 0;
-    if (ch->single && ink2_prefill_bf16_on() && (cc_ink2_l4_caps() & CC_INK2_L4_PF_BF16)) (void)cc_ink2_f32_bf16_prep(*t, w);
+    if (ch->legacy && ink2_prefill_bf16_on() && (cc_ink2_l4_caps() & CC_INK2_L4_PF_BF16)) (void)cc_ink2_f32_bf16_prep(*t, w);
     return 1;
+}
+/* The optional L4 copies consume VRAM. In the shared arithmetic path they
+ * must come after the automatic chunk choice, just like the embedding. */
+static void ink2cc_prepare_side_projections(Ink2CuChain *ch, Model *m) {
+    if (!ink2_prefill_bf16_on() || !(cc_ink2_l4_caps() & CC_INK2_L4_PF_BF16)) return;
+    for (int i = 0; i < m->c.n_layers; i++) {
+        const Layer *l = &m->L[i];
+        (void)cc_ink2_f32_bf16_prep(ch->t_sink[i], l->x2->sink);
+        (void)cc_ink2_f32_bf16_prep(ch->t_router[i], l->router);
+        if (!m->c.local[i]) {
+            (void)cc_ink2_f32_bf16_prep(ch->t_wp[0][i], l->x2->k_wp);
+            (void)cc_ink2_f32_bf16_prep(ch->t_wp[1][i], l->x2->v_wp);
+        }
+    }
 }
 /* e4m3fn (sign, 4 exponent bits biased 7, 3 mantissa bits; 448 the largest; 0x7F NaN): code b's value, and the code
  * nearest v (ties to the even code) */
