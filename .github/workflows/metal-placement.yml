@@ -19,6 +19,7 @@ jobs:
         run: |
           python3 -B c/tests/test_vk_placement.py -v
           python3 -B c/tests/test_compare_logits.py -v
+          python3 -B c/tests/test_streaming_response.py -v
       - name: Build the Metal chain
         run: |
           brew install libomp
@@ -41,3 +42,24 @@ jobs:
         run: |
           grep -Fx 'PASSED: 0 failed' "$RUNNER_TEMP/chain.log"
           echo 'The synthetic Metal chain ran on the device. No model benchmark was run.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build both Qwen3.8 executables for the synthetic fixture
+        if: steps.metal.outputs.ran == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=404f35067155e92657c66ed14609a13576979db8
+          git fetch --no-tags --depth=1 https://github.com/JustVugg/colibri.git "$base"
+          mkdir "$RUNNER_TEMP/base"
+          git archive "$base" c | tar -xf - -C "$RUNNER_TEMP/base"
+          make -C "$RUNNER_TEMP/base/c" -j2 METAL=1 qwen38
+          make -C c -j2 METAL=1 qwen38
+      - name: Check controlled placement on the generated GGUF
+        if: steps.metal.outputs.ran == 'true'
+        run: |
+          python3 -B c/tests/check_qwen38_streaming.py "$RUNNER_TEMP/base/c/qwen38" c/qwen38 \
+            --out "$RUNNER_TEMP/fixed" --mode fixed --prompt 1024
+      - name: Check automatic placement independently
+        if: steps.metal.outputs.ran == 'true'
+        run: |
+          python3 -B c/tests/check_qwen38_streaming.py "$RUNNER_TEMP/base/c/qwen38" c/qwen38 \
+            --out "$RUNNER_TEMP/auto" --mode auto --prompt 1024
