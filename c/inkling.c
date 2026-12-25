@@ -4484,11 +4484,23 @@ static void ink_pin_state_restore(Model *m, const InkPinState *st){
 #endif
 }
 
+/* Only text rows are independent. Audio and images advance cursors in input order. */
+static void ink2_embed_text(Model *m, const int *ids, int S, float *x) {
+    const int D = m->c.hidden;
+    #pragma omp parallel for schedule(static)
+    for (int s = 0; s < S; s++) {
+        float *row = x + (int64_t)s * D;
+        wt_row_f32(m->embed, (int64_t)ids[s] * D, row, D);
+        if (m->embed_norm) rmsnorm_row(row, row, m->embed_norm, D, m->c.eps);
+    }
+}
+
 static float *step_mm(Model *m, const int *ids, int S, int pos0, int *tf_out,
                       const uint8_t *dmel, int naud) {
     Cfg *c = &m->c; int D = c->hidden;
     m->cand_n = 0;
     const int want_x = (g_echo_k > 0 && g_echo_id && S > 1) || tf_out != NULL;
+    float *chain_logit = NULL;
     float *arow = (dmel && naud > 0) ? falloc(D) : NULL;
     int aidx = 0, used_img = 0;
 #ifdef COLI_CUDA
@@ -4497,42 +4509,35 @@ static float *step_mm(Model *m, const int *ids, int S, int pos0, int *tf_out,
                          && !g_vk_chain
 #endif
                          && ink2cc_can_gpu_embed(m, ids, S));
+    const int parallel_emb = !gpu_emb && !arow && !m->img && S >= 64 && ink2cc_single_path();
 #else
-    const int gpu_emb = 0;
+    const int gpu_emb = 0, parallel_emb = 0;
 #endif
     float *x = (!gpu_emb || want_x) ? falloc((int64_t)S*D) : NULL;
-    if (!gpu_emb) {
-        if (!arow && !m->img && S >= 64) {
-            #pragma omp parallel for schedule(static)
-            for (int s = 0; s < S; s++) {
-                wt_row_f32(m->embed, (int64_t)ids[s]*D, x + (int64_t)s*D, D);
-                if (m->embed_norm) rmsnorm_row(x + (int64_t)s*D, x + (int64_t)s*D, m->embed_norm, D, c->eps);
+    if (parallel_emb) ink2_embed_text(m, ids, S, x);
+    else if (!gpu_emb) {
+        for (int s = 0; s < S; s++) {
+            if (arow && m->audio_norm && ids[s] == c->audio_tok && aidx < naud) {
+                audio_embed_row(m, dmel + (int64_t)aidx*c->mel_bins, x + (int64_t)s*D, arow);
+                aidx++;
+                continue;
             }
-        } else {
-            for (int s = 0; s < S; s++) {
-                if (arow && m->audio_norm && ids[s] == c->audio_tok && aidx < naud) {
-                    audio_embed_row(m, dmel + (int64_t)aidx*c->mel_bins, x + (int64_t)s*D, arow);
-                    aidx++;
-                    continue;
-                }
-                /* Inkling-2: an image placeholder takes the vision tower's next row, in place of the
-                 * (normed) embedding, as transformers' masked_scatter puts it */
-                if (m->img && ids[s] == m->vis->image_tok && m->img_next < m->img_n) {
-                    memcpy(x + (int64_t)s*D, m->img + (int64_t)(m->img_next++)*D, (size_t)D*sizeof(float));
-                    used_img = 1;
-                    continue;
-                }
-                wt_row_f32(m->embed, (int64_t)ids[s]*D, x + (int64_t)s*D, D);
-                if (m->embed_norm) rmsnorm_row(x + (int64_t)s*D, x + (int64_t)s*D, m->embed_norm, D, c->eps);
+            /* Inkling-2: an image placeholder takes the vision tower's next row, in place of the
+             * (normed) embedding, as transformers' masked_scatter puts it */
+            if (m->img && ids[s] == m->vis->image_tok && m->img_next < m->img_n) {
+                memcpy(x + (int64_t)s*D, m->img + (int64_t)(m->img_next++)*D, (size_t)D*sizeof(float));
+                used_img = 1;
+                continue;
             }
+            wt_row_f32(m->embed, (int64_t)ids[s]*D, x + (int64_t)s*D, D);
+            if (m->embed_norm) rmsnorm_row(x + (int64_t)s*D, x + (int64_t)s*D, m->embed_norm, D, c->eps);
         }
     }
     free(arow);
+    int layer0 = 0;   /* the first layer the CPU runs */
 #ifdef COLI_VULKAN
     /* COLI_VK_CHAIN: the layers, the final norm and lm_head on the device; x comes
      * back only when the per-position heads below read every row */
-    float *chain_logit = NULL;
-    int layer0 = 0;   /* the first layer the CPU runs */
     if (g_vk_chain) {
         chain_logit = falloc(c->unpad_vocab);
         int took = inkc_forward(m, x, S, pos0, want_x, chain_logit);
@@ -4540,47 +4545,24 @@ static float *step_mm(Model *m, const int *ids, int S, int pos0, int *tf_out,
         if (!took && !coli_prompt_broken()) inkc_cpu_step(m, pos0, S);   /* stopped: no CPU redo */
         else if (took == 2) layer0 = inkc_ran();   /* a partial chain: x is the residual after the last layer it ran */
     }
+#endif
 #ifdef COLI_CUDA
     if (!chain_logit && g_cu_chain) {   /* Inkling-2's CUDA chain (inkling2_cuchain.h) */
         chain_logit = falloc(c->unpad_vocab);
         int took = ink2cc_forward(m, x, gpu_emb ? ids : NULL, S, pos0, want_x, chain_logit);
         if (took != 1) { free(chain_logit); chain_logit = NULL; }
-        if (!took && !coli_prompt_broken()) { ink2cc_sync_host(m); ink2cc_cpu_step(m, pos0, S); }
-    }
-#endif
-    if (!chain_logit && !coli_prompt_broken()) {
-        if (gpu_emb) {
-            if (!x) x = falloc((int64_t)S*D);
-            #pragma omp parallel for schedule(static)
-            for (int s = 0; s < S; s++) {
-                wt_row_f32(m->embed, (int64_t)ids[s]*D, x + (int64_t)s*D, D);
-                if (m->embed_norm) rmsnorm_row(x + (int64_t)s*D, x + (int64_t)s*D, m->embed_norm, D, c->eps);
+        if (!took && !coli_prompt_broken()) {
+            ink2cc_sync_host(m);
+            ink2cc_cpu_step(m, pos0, S);
+            if (gpu_emb) {
+                if (!x) x = falloc((int64_t)S*D);
+                ink2_embed_text(m, ids, S, x);
             }
         }
+    }
+#endif
+    if (!chain_logit && !coli_prompt_broken())
         inkling_layers_forward_range(m, x, S, pos0, layer0, c->n_layers);
-    }
-#elif defined(COLI_CUDA)
-    float *chain_logit = NULL;
-    if (g_cu_chain) {   /* Inkling-2's CUDA chain (inkling2_cuchain.h) */
-        chain_logit = falloc(c->unpad_vocab);
-        int took = ink2cc_forward(m, x, gpu_emb ? ids : NULL, S, pos0, want_x, chain_logit);
-        if (took != 1) { free(chain_logit); chain_logit = NULL; }
-        if (!took && !coli_prompt_broken()) { ink2cc_sync_host(m); ink2cc_cpu_step(m, pos0, S); }
-    }
-    if (!chain_logit && !coli_prompt_broken()) {
-        if (gpu_emb) {
-            if (!x) x = falloc((int64_t)S*D);
-            #pragma omp parallel for schedule(static)
-            for (int s = 0; s < S; s++) {
-                wt_row_f32(m->embed, (int64_t)ids[s]*D, x + (int64_t)s*D, D);
-                if (m->embed_norm) rmsnorm_row(x + (int64_t)s*D, x + (int64_t)s*D, m->embed_norm, D, c->eps);
-            }
-        }
-        inkling_layers_forward_range(m, x, S, pos0, 0, c->n_layers);
-    }
-#else
-    inkling_layers_forward_range(m, x, S, pos0, 0, c->n_layers);
-#endif
     /* stopped between two layers (ink_serve_start): kv_len and the kv_prefix record stay as
      * they were, and the caller resets the rings and the convolution banks the layers before
      * the stop wrote into */
@@ -4640,9 +4622,7 @@ static float *step_mm(Model *m, const int *ids, int S, int pos0, int *tf_out,
         }
         free(normed); free(logits);
     }
-#if defined(COLI_VULKAN) || defined(COLI_CUDA)
     if (chain_logit) { free(x); return chain_logit; }   /* the chain's last frame ran the head */
-#endif
     float *last = falloc(D);
     float *logit = falloc(c->unpad_vocab);
     rmsnorm_row(last, x + (int64_t)(S-1)*D, m->final_norm, D, c->eps);

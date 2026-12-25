@@ -434,7 +434,7 @@ static void ink2cc_free_own(Model *m, Ink2CuChain *ch) {
     cc_free(ch->rings); ch->rings = NULL;
     cc_free(ch->prm); ch->prm = NULL;
     ch->cs_where = INK2CC_HOST; ch->host_zero = 0;
-    ch->kvh = ch->kvh_set = ch->moe_rows = 0;
+    ch->kv8 = ch->kvh = ch->kvh_set = ch->moe_rows = 0;
     ch->max_t = 0; ch->hostK = NULL;
 }
 static CcRegion *ink2cc_rg(Ink2CuChain *ch, size_t need) {
@@ -846,6 +846,7 @@ static int ink2cc_bufs(Ink2CuChain *ch, Model *m, int rows) {
     Cfg *c = &m->c; size_t D = (size_t)c->hidden, E = (size_t)c->n_experts, r = (size_t)rows;
     ch->vs_off = (r * ch->kvo_max + 63) & ~(size_t)63;
     size_t dyn = ch->dyn_max > 0 ? (size_t)ch->dyn_max : 1;
+    const size_t f8_width = (size_t)ch->qo_max > D ? (size_t)ch->qo_max : D;
     return cc_reserve(&ch->x, r * D * 4, CC_DEV) && cc_reserve(&ch->res, r * D * 4, CC_DEV) &&
            cc_reserve(&ch->blk, r * ch->maxb * D * 4, CC_DEV) && cc_reserve(&ch->hq, r * D * 4, CC_DEV) &&
            cc_reserve(&ch->hk, r * D * 4, CC_DEV) && cc_reserve(&ch->hv, r * D * 4, CC_DEV) &&
@@ -863,8 +864,8 @@ static int ink2cc_bufs(Ink2CuChain *ch, Model *m, int rows) {
            (ch->single ? (cc_reserve(&ch->pf_cntd, (E > 128 ? E : 128) * sizeof(int), CC_DOWN) &&
            cc_reserve(&ch->ids_up, r * sizeof(int), CC_DEV)) : (cc_reserve(&ch->pb_dev, sizeof(int), CC_DEV) &&
            cc_reserve(&ch->lgv_d, (size_t)c->unpad_vocab * 4, CC_DEV) &&
-           cc_reserve(&ch->f8xh, (size_t)3 * (ch->qo_max > D ? ch->qo_max : D) * 2, CC_DEV) &&
-           (r <= 8 || (cc_reserve(&ch->lt_scr, 256 + (r + 31) / 32 * 32 * (size_t)(ch->qo_max > D ? ch->qo_max : D), CC_DEV) &&
+           cc_reserve(&ch->f8xh, (size_t)3 * f8_width * 2, CC_DEV) &&
+           (r <= 8 || (cc_reserve(&ch->lt_scr, 256 + (r + 31) / 32 * 32 * f8_width, CC_DEV) &&
                        cc_reserve(&ch->lt_ws, (size_t)32 << 20, CC_DEV))) &&
            cc_reserve(&ch->tk_scr, (size_t)(8192 + 4) * 4 + (size_t)4096 * 8, CC_DEV) &&
            cc_reserve(&ch->tk_out, (size_t)(2 + 2 * 128) * 4, CC_DOWN))) &&
@@ -877,9 +878,9 @@ static int ink2cc_bufs(Ink2CuChain *ch, Model *m, int rows) {
              cc_reserve(&ch->lgv, r * D * 4, CC_DEV)));
 }
 /* Prompt rows per chunk: COLI_CUDA_CHAIN_ROWS (1 to 8192); unset, 1024 until the first forward picks them
- * (ink2cc_chunk_pick), as the reference engine does once its experts are placed: 2048 where the card's free
+ * (ink2cc_chunk_pick) on the public chain after the experts are placed: 2048 where the card's free
  * memory then holds that chunk's working memory and a margin (1460 MiB + 0.87 MiB a row past 512 + 1500 MiB)
- * and at most 3 conversations share a step, else 1024. The plan (ink2cc_plan_bytes) counts 1024. */
+ * and at most 3 conversations share a step, else 1024. The private path and the plan use 1024 by default. */
 static int g_ink2cc_chunk;
 static int ink2cc_chunk_rows(void) {
     if (g_ink2cc_chunk) return g_ink2cc_chunk;
