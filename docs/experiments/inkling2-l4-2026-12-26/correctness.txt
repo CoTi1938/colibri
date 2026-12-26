@@ -1,0 +1,33 @@
+Inkling-2 Mini · correctness on NVIDIA L4 · 26 December 2026
+
+Dev cb5af03cc1748eef1f66e783d3ea0bb8d10f97e1
+Full stack 5245d3f9ee5d7c89f29c1121cce9d52ea2d1bb3a
+
+Each build generated its own sequence at temperature zero. The timed executables returned identical text in all 85 pairs, including the 17 warm-up pairs. Separate full-logit probes disabled the top-K shortcut. All 2,103 greedy token IDs and 420,721,974 FP32 logits matched bit for bit across the 17 primary requests. Each vector contains 200,058 logits.
+
+Workload IDs 00–16 follow base.md in order. Columns are ID, vector count, matching token-ID and logit-stream SHA-256, and matching output-text SHA-256.
+00  128  4986679443e90b963c33db8399832e8fb8ca70d46dd3e310da035d42fbcbed3a  c671b3135508bd47089db803ece8b8e8566a95df85abba0baf850a1ecbc02927
+01  128  54ae76ed9f5a566f1fe1a1783e780f5fee3ce5e4f9d17b81fc160591a7e40d02  45684d444a2efa1c021b38ca7398665e1409683b504214acc61d2abf74edf203
+02  128  4986679443e90b963c33db8399832e8fb8ca70d46dd3e310da035d42fbcbed3a  c671b3135508bd47089db803ece8b8e8566a95df85abba0baf850a1ecbc02927
+03  128  54ae76ed9f5a566f1fe1a1783e780f5fee3ce5e4f9d17b81fc160591a7e40d02  45684d444a2efa1c021b38ca7398665e1409683b504214acc61d2abf74edf203
+04  128  92236e12e458b5be00b1db186a8da3a372ebe983f17011a8721f2e767ea23851  77fe4127d138fb31736ccc22f6c74811f4e2589dc3224f398eb7d87e826005e0
+05  128  49e334b1dbb68a5a4e4be0bd7e376e64165f75c4713d0e2b3e8279acc9190e89  4cdf4e381c2f87bdc0ceefeed30d9ea40e0f68fcda2a23c0c417cd7e73b2229a
+06  128  9ba6ede92f16c6506a2d7a9e9313bab3e34ef7430cd68a71ebb70c5822adbe96  0d36454c504fdc463917e6ad08e031b0edd49b900d83901b96fa3afa6415be93
+07  128  d11f9a116a58086fd413d20523c4fb0e60d57b45df704b7256da048e923c0e34  f114655e9992697e392428121f8d2759975aaca7d64bc711250e8d940735cad3
+08  128  462121e4cb78b7ce65c8188c08faf1b84c55029b72c800d5b12ea68eb10c4712  fbf3c95f4cd010334969d0d5ceded21b550b132bc26475a239a651aa22e4c1b0
+09   57  b2b23de8f57686ef52b45032a0e8c4c76b0185c96e2c65736b46e85f1b546d30  5cd65a49be6fda3ba33c96e3c4d3209b77c9daa5af4baabe5afae946b615fa11
+10   32  bf235088eaacce18f7784d2b2990e0f39b8a9e8abda0a07d1bd287769ec2d97d  9429c53f70e8db4c4cb8e142bfcd0baa31b8e0fa07ba042f7150b681bc54914c
+11   87  2b7f67c284f957de27bf8233cbf880d942616778c59584deadbb1230efbb73d5  c883964fbe34481a24bf989e4f39e9699b992e01732e84a51952d307a3eea233
+12   44  9efcfa8eaeab2ab66bccda0ff5ec23dbca66f2259ffa46b9f8ed294f146d216e  545edec2ba6bb7bc198dd3a233826aa5a716fd4ad361de59d6e92677fb1c72d5
+13   54  1a86a343bf563f2272e74b3ab3a5dab7008cae27fae13b70032152cdd62ffcf9  ddb8837a4e2d2e6371f7134c3c008cee1657d7baa6f1e92e23e249dec9aad0ff
+14   24  924094ceb5753a6c0abee3e216045c2bbd2cc42a0e52a64d50820619d734ba73  db31ca2e2b918dfaf77417af0a6327bfb983686a0be222a5e437319b3d6060a9
+15  467  4b9bff2895062836be8142f1b06cf59ce998ff6f0f088f560b2ba4b1c01564a6  e0a5cac86b9dd21a413d5347172f28958b691bd9cbdaee1a4836a66efb5c153e
+16  186  24ba582e89ce62ab1d07e23cf38b2839bd90cea8c3c701b646d825253928c9f2  52ffdcbfb5e0a170393754f42a1ac5274f619e1d9e67a52fb13e3ac8c6b6a3c8
+
+The primary and extended checks together covered 4,253 vectors and 850,846,674 FP32 values. These include consecutive chat requests, cache checks and short boundary cases. Only the growing-prefix test actually reused prefixes of 512 and 2,048 tokens. The eight chat requests with caching enabled had no prefix hits.
+
+For 32K, both builds chose 1,024 rows automatically and matched on all 128 vectors. A separate 2,048-row comparison also matched between builds. Changing the chunk size changed the output text in both builds. Always match chunk sizes.
+
+See parity.csv, per-token.csv and automatic-32k.csv for hashes and counts. The public records omit prompt and output text, weights and binary tensor dumps. They document the comparisons performed on the L4. Quality and perplexity were outside the test.
+
+The two FP8 reference failures in cuda-tests.md occurred on both builds. In a separate direct comparison, all 2,776,832 FP32 outputs of the five checked projections matched between the two CUDA builds.

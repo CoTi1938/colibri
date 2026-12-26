@@ -1,0 +1,7 @@
+Startup lines from trial round 0, workload 00
+
+[CUDA] inkling2: the profile of this card for Inkling-2-Mini-UD-Q4_K_XL.gguf: one conversation's forward (shared arithmetic)
+[CUDA] inkling2 chain: K/V cache fp8 (COLI_INK2_KV_FP8=0: float16)
+[CUDA] inkling2 chain: grouped prompt and shared decode on 16x128 expert tiles
+
+The same three markers appear in all 75 trial process logs including warm-up. No trial process selected legacy GGUF arithmetic. See dispatch.csv for the per-process checks and original log hashes.

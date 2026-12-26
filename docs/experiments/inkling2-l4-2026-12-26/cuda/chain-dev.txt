@@ -1,0 +1,343 @@
+[CUDA] device 0: NVIDIA L4, 23.7 GB VRAM, sm_89, PCI 0000:00:03
+  ok   the backend exports the chain's table
+  ok   a context on device 0
+  ok   ready, not lost
+  ok   the chain's and the backend's kernels loaded before their first launch
+buffers and frames
+  ok   DEV, UP and DOWN buffers
+  ok   a frame left in flight: UP -> DEV
+  ok   the next frame ordered after it: DEV -> DOWN
+  ok   the bytes went round
+  ok   regions copied and a range zeroed
+  ok   as the references say
+  ok   reserve grows, never shrinks
+  ok   1 MiB + 4000 bytes by the engine, 777 floats unaligned and 1 MiB by the kernel
+  ok   scattered regions out of mapped memory
+  ok   2 regions on a grid (decode KV): one kernel
+  ok   4 regions on a grid (verify KV): one kernel
+  ok   400 regions on a grid: one kernel
+  ok   400 regions off the grid: a copy each
+  ok   host_up: 1501 copies on the copy stream, the last ticket landed, an early one too
+  ok   host_up: the bytes where they were sent
+  ok   host_up_n: 96 copies in one call, their one ticket landed
+  ok   host_up_n: each piece where it was sent, after the frame's zero
+  ok   host_up_n: no copies, or none to, refused
+matmul
+  ok   an int8 tensor resident
+  ok   y = x @ W^T at offsets, three rows
+  ok   equals the CPU GEMV
+  ok   and one row
+  ok   three rows at once are bit for bit the three one-row calls
+  ok   few outputs of long int8 rows, four rows: the CPU's dot
+  ok   and each row the bits of its one-row call
+  ok   int8 rows of a width the warp GEMV leaves to the block kernel
+  ok   seventy rows of int8 rows (a prompt chunk)
+  ok   seventy rows of int4 rows
+  ok   seventy rows of int4 with a scale per 64
+  ok   an f32 tensor resident
+  ok   f32 rows: the CPU's dot
+  ok   f32 rows, a prompt chunk's 70 (the tiled GEMM)
+  ok   f32 rows, 4 outputs of 10240 (the GEMV for few outputs)
+  ok   and each of its three rows the one-row call's bits
+  ok   f32 rows, 4 outputs of 10240, a prompt chunk's 100 rows: each the one-row call's bits
+  ok   BF16 rows, a verify's 5 rows: the CPU's dot
+  ok   and each of its rows the one-row call's bits
+  ok   BF16 rows, a prompt chunk's 70 (the f16 tiles)
+  ok   f32 rows, 4 outputs of 10240: quant_matmul's bits
+  ok   f32 rows, 256 outputs of 2048: quant_matmul's bits
+  ok   f32 rows, 1 outputs of 2048: quant_matmul's bits
+norm
+  ok   zero-centred rows
+  ok   heads at a stride, plain weight, in place
+  ok   L2, no weight, post scale
+addnorm
+  ok   D 64, the branch as it is: x and its norm bit for bit
+  ok   D 64, the branch normalised: x and its norm bit for bit
+  ok   D 2048, the branch as it is: x and its norm bit for bit
+  ok   D 2048, the branch normalised: x and its norm bit for bit
+  ok   D 2560, the branch as it is: x and its norm bit for bit
+  ok   D 2560, the branch normalised: x and its norm bit for bit
+rope
+  ok   rotate-half from the host's table
+float16 KV rows
+  ok   ew's float16 rounding: the bits of kv16.h's
+  ok   rope_f16: K rotated and rounded, V rounded, the bits of rope and two ew
+  ok   rope_f16: a segment narrower than the rotation refused
+attn
+  ok   causal GQA with the gate, five rows after 140
+  ok   a selection list, one row causal, no gate
+  ok   40 rows with selection lists, a block per kv head, against the reference
+  ok   each row the bits of that row alone (a block per query head, COLI_CUDA_ATTN_DEC_SEL=0)
+  ok   a verify's rows with selection lists in blocks of positions, against the reference
+  ok   41 rows with ascending selection lists on the tensor cores, against the reference (|d| 7.7e-05)
+  ok   the same rows from float16 caches, against the reference (|d| 7.7e-05)
+  ok   the same rows over 4-bit keys and 4-bit values' codes: their float16 copies' bits
+  ok   the same rows over 8-bit keys and 4-bit values' codes: their float16 copies' bits
+  ok   the same rows over 8-bit keys and 8-bit values' codes: their float16 copies' bits
+  ok   41 rows with selection lists at 8 query heads a kv head, the union packed, against the reference (|d| 7.3e-05)
+  ok     and from a float16 cache of the same values, the float32 cache's bits
+  ok   41 rows with selection lists at 8 query heads a kv head, the union packed (a block past its room walks the aligned keys), against the reference (|d| 7.9e-05)
+  ok     and from a float16 cache of the same values, the float32 cache's bits
+  ok   H 16/2 hd 256: 3 rows after 2500 positions, in blocks
+  ok   and each of the 3 rows a one-row step's bits
+  ok   H 4/2 hd 32: 1 rows after 140 positions, in blocks
+  ok   H 8/8 hd 128: 4 rows after 700 positions, in blocks
+  ok   and each of the 4 rows a one-row step's bits
+  ok   H 16/2 hd 256: 6 rows after 700 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 16/2 hd 128: 6 rows after 125 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 16/2 hd 128: 6 rows after 4093 positions, in blocks
+  ok   and each of the 6 rows a one-row step's bits
+  ok   H 24/4 hd 256: 1 rows after 3000 positions, in blocks
+  ok   H 24/4 hd 256: 4 rows after 700 positions, in blocks
+  ok   and each of the 4 rows a one-row step's bits
+  ok   H 48/4 hd 256: 3 rows after 1500 positions, in blocks
+  ok   and each of the 3 rows a one-row step's bits
+  ok   prompt rows: H 4 KV 2 hd 64, 40 rows after 0, the gate
+  prompt rows: H 4 KV 2 hd 64, 40 rows after 0, the gate: max |diff| 1.52e-04
+  ok   prompt rows: H 16 KV 2 hd 256, 70 rows after 33, the gate
+  prompt rows: H 16 KV 2 hd 256, 70 rows after 33, the gate: max |diff| 6.80e-05
+  ok   prompt rows: H 8 KV 8 hd 128, 17 rows after 200
+  prompt rows: H 8 KV 8 hd 128, 17 rows after 200: max |diff| 4.78e-05
+  ok   prompt rows: H 16 KV 4 hd 128, 64 rows after 0
+  prompt rows: H 16 KV 4 hd 128, 64 rows after 0: max |diff| 3.16e-04
+  ok   prompt rows: H 24 KV 4 hd 256, 70 rows after 33, the gate
+  prompt rows: H 24 KV 4 hd 256, 70 rows after 33, the gate: max |diff| 7.34e-05
+  ok   prompt rows: H 24 KV 4 hd 256, 100 rows after 0
+  prompt rows: H 24 KV 4 hd 256, 100 rows after 0: max |diff| 3.77e-04
+  ok   prompt rows: H 48 KV 4 hd 256, 37 rows after 5, the gate
+  prompt rows: H 48 KV 4 hd 256, 37 rows after 5, the gate: max |diff| 1.60e-04
+  ok   prompt rows: H 64 KV 4 hd 192, 40 rows after 300
+  prompt rows: H 64 KV 4 hd 192, 40 rows after 300: max |diff| 4.55e-05
+  ok   prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 300 rows after 700
+  prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 300 rows after 700: max |diff| 7.69e-05
+  ok   prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 90 rows after 900, a ring
+  prompt rows, window 129 and sinks: H 32 KV 4 hd 128, 90 rows after 900, a ring: max |diff| 6.89e-05
+  ok   prompt rows, window 100 and sinks: H 16 KV 2 hd 256, 70 rows after 300
+  prompt rows, window 100 and sinks: H 16 KV 2 hd 256, 70 rows after 300: max |diff| 7.39e-05
+  ok   prompt rows, window 20 and sinks: H 8 KV 8 hd 64, 33 rows after 0
+  prompt rows, window 20 and sinks: H 8 KV 8 hd 64, 33 rows after 0: max |diff| 2.64e-04
+  ok   prompt rows, window 513 and sinks: H 32 KV 4 hd 128, 200 rows after 0
+  prompt rows, window 513 and sinks: H 32 KV 4 hd 128, 200 rows after 0: max |diff| 3.20e-04
+  ok   prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 70 rows after 300
+  prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 70 rows after 300: max |diff| 6.92e-05
+  ok   prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 40 rows after 100, a ring
+  prompt rows, window 128 and sinks: H 64 KV 8 hd 192, 40 rows after 100, a ring: max |diff| 7.42e-05
+  ok   decode rows, window 0 and sinks: H 32 KV 4 hd 128, 1 rows after 17000
+  decode rows, window 0 and sinks: H 32 KV 4 hd 128, 1 rows after 17000: max |diff| 2.24e-08
+  ok   decode rows, window 128 and sinks: H 32 KV 4 hd 128, 3 rows after 5000
+  decode rows, window 128 and sinks: H 32 KV 4 hd 128, 3 rows after 5000: max |diff| 4.47e-08
+  ok   and each row a one-row step's bits
+  ok   decode rows, window 200 and sinks: H 32 KV 4 hd 128, 1 rows after 4000, a ring
+  decode rows, window 200 and sinks: H 32 KV 4 hd 128, 1 rows after 4000, a ring: max |diff| 2.61e-08
+  ok   decode rows, window 0 and sinks: H 16 KV 2 hd 256, 4 rows after 2000
+  decode rows, window 0 and sinks: H 16 KV 2 hd 256, 4 rows after 2000: max |diff| 5.96e-08
+  ok   and each row a one-row step's bits
+  ok   prompt rows, a long chunk: H 16 KV 2 hd 256, 2043 rows after 6144, rows 0, 1, 1024 and 2042
+  the long chunk, rows 0, 1, 1024 and 2042: max |diff| 4.11e-06
+  ok   and from a float16 cache of the same values, the float32 cache's bits
+  (16-byte staging: no cc_attn_fk for a prompt chunk on sm_89; COLI_CUDA_CHAIN_FLASH2=0 runs it from sm_75)
+  ok   a float16 cache: H 16 KV 2 hd 256, 3 rows after 2500: a float32 cache's bits
+  ok   a float16 cache: H 8 KV 8 hd 128, 4 rows after 700: a float32 cache's bits
+  ok   a float16 cache: H 16 KV 2 hd 256, 70 rows after 33: a float32 cache's bits
+  ok   a float16 cache: H 4 KV 2 hd 64, 40 rows after 0: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 1 rows after 4000, a window and sinks in a ring: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 90 rows after 900, a window and sinks in a ring: a float32 cache's bits
+  ok   a float16 cache: H 32 KV 4 hd 128, 3 rows after 5000, a window and sinks: a float32 cache's bits
+  ok   copy_regions_h: a grid of rows and a region alone, each value its float16
+dnconv
+  ok   the convolution over five rows
+  ok   outputs, the ring carried, the snapshot after row 2
+  ok   the other order, from the carried ring
+  ok   100 rows: outputs and the ring
+  ok   100 rows, the other order: outputs and the ring
+  ok   LFM3's order 2: C * conv(B * x), the ring of B * x, the snapshot after row 1
+dnrec
+  ok   KD 8: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 64: 4 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 8: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 64: 37 rows, the silu gate, z inside a wider row
+  ok   the state carried, the snapshot
+  ok   the sigmoid gate, from the carried state
+  ok   KD 128: 77 rows in chunks of 32, flags 0, 2 value heads a key head, the state carried
+  ok   KD 128: 300 rows in chunks of 32, flags 5, 4 value heads a key head, the state carried
+  ok   KD 128: 2100 rows in chunks of 32, flags 6, 2 value heads a key head, the state carried
+dnconv and dnrec: a verify's copies in one dispatch
+  ok   a dispatch a copy
+  ok   one dispatch each, seven copies
+  ok   the same bits: outputs, the state and the ring carried, the seven states and rings copied
+ew
+  ok   ADD
+  ok   COMBINE: routed, gated shared, residual
+  ok   COMBINE: the shared expert alone, no residual
+  ok   SWIGLU
+  ok   HC_LOW
+  ok   HC_MIX
+  ok   HC_INJ
+  ok   HC_APPLY
+  ok   SCALE
+  ok   GATE_ADD
+  ok   HEADGATE (LFM3)
+  ok   RESGATE (Muse, Ergo)
+  ok   RELU2 (Ergo)
+qsa
+  ok   seven pooled block keys, normalized and rotated
+  ok   three rows' selections: the taken blocks' positions, then the tail, as the CPU sorts
+  ok   few positions: every row attends to all of them (-1)
+  ok   1100 blocks of tied scores: the take-th key's blocks by index, then the tail, as the CPU ranks them
+  ok   70 rows' selections in tiles: those of a thread a (row, block), to the bit
+  ok   and as the CPU ranks them
+ple
+  ok   the gate over twelve (row, stream) pairs
+  ok   the dilated convolution, the ring carried, the copy after row 1
+route
+  ok   softmax, top 8 of 256, normalized (Qwen3.6)
+  ok   softmax, top 10 of 512 (Qwen3.8)
+  ok   sigmoid, a bias for the pick, 4 of 8 groups, scaled
+  ok   sqrt(softplus), the bias in the logit, a temperature
+  ok   softmax, top 8 of 64 (OLMoE)
+  ok   sigmoid, a bias for the pick, top 8 of 128, scaled
+  ok   softmax, top 32 of 256, not normalized
+  ok   softmax, the bias in the logit, a temperature, 200 experts
+  ok   sqrt(softplus), the picks given (a hash-routed layer's), their weights
+moe
+  ok   int8 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   int4 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   the backend takes Inkling-2's experts (CC_INK2_MOE)
+  ok   SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+  ok   SiTU-GLU past a decode step's rows refused
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   int4 experts with a scale per 64 resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   the backend takes Inkling-2's experts (CC_INK2_MOE)
+  ok   SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   the CUDA tier's int4 rows (planar 2): the bits of the backend's own
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   the backend takes int4 experts with Inkling-2's epilogue in a prompt chunk's rows
+  ok   forty rows of int4 experts: SiTU-GLU, the scales outside the matrices (Inkling-2's)
+  ok   forty rows of the CUDA tier's int4 (planar 2): the bits of the signed rows
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+  ok   forty rows, two experts in planar blocks in host memory, read over the bus
+  ok   forty rows, two experts staged into VRAM from host memory, twice in swapped places
+  ok   a fetch past its buffer refused
+  ok   forty rows, three layers in two banks (the first and the third in bank 0): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+  ok   counter-proof: without fetch_done_at(0) the third layer's copy lands on the first's bank before it is read (the check above fails)
+  ok   forty rows, three layers in two banks (the first and the third in bank 1): the other bank is copied while the first waits to be read, the third layer's copy waits for the first's fetch_done_at
+  ok   counter-proof: without fetch_done_at(1) the third layer's copy lands on the first's bank before it is read (the check above fails)
+  ok   a third bank refused
+  ok   fp8 experts resident
+  ok   every slot on the device, rank order, an empty slot
+  ok   two of the table's experts the host's: its rows plus the device's slots
+  ok   forty rows: the slots sorted by expert, their GEMMs, the sum in rank order
+  ok   forty rows, two experts the host's: its rows plus the device's slots
+  ok   a chunk's two lanes' sums over one parts 1 of its rows: the chunk's sum's bits
+  ok   a parts 1 over another layout, and rows past the layout's, refused
+signal, wait_host
+  ok   eight rounds: each answer read after its word, before the next
+wait_host_if
+  ok   without a slot of the host's: its rows zero, no wait; with one: its rows after its word
+  ok   wait_host_if past its buffers, or on a DOWN flag, refused
+pick
+  ok   248320 logits: argmax id and softmax probability (within 20 of max) into an 8-byte DOWN buffer
+  ok   equal maxima (across warps, within a warp, same thread): lowest index wins
+  ok   pick past its buffers refused
+pick_rows
+  ok   four rows of 248320 logits from an offset: each row's argmax (the lower place on a tie) and probability, pick's
+  ok   the tie row's reference is the lower place
+  ok   pick_rows past its buffers refused
+matmul_rows
+  ok   matmul_rows fmt 0 (f32)
+  ok   matmul_rows past its buffer refused
+  ok   matmul_rows fmt 1 (i8, I % 16 == 0)
+  ok   matmul_rows fmt 1 (i8, I % 16 != 0)
+  ok   matmul_rows fmt 108 (Q8_0 blocks): each listed row the whole GEMV's bits, an id past the matrix -inf
+the decision engines' encoders
+  ok   enc_norm D 1000 (|dy| 2.4e-07)
+  ok   enc_norm D 1000, + b (|dy| 2.4e-07)
+  ok   enc_norm D 1000, + b, the sum kept, no bias (|dy| 0.0e+00)
+  ok   enc_norm D 1000, + b, the sum kept, into b (|dy| 0.0e+00)
+  ok   enc_norm D 4096 (|dy| 2.4e-07)
+  ok   enc_norm D 4096, + b (|dy| 2.4e-07)
+  ok   enc_norm D 4096, + b, the sum kept, no bias (|dy| 0.0e+00)
+  ok   enc_norm D 4096, + b, the sum kept, into b (|dy| 0.0e+00)
+  ok   enc_bias act 0
+  ok   enc_bias act 0, no bias
+  ok   enc_bias act 1
+  ok   enc_bias act 1, no bias
+  ok   enc_bias act 2
+  ok   enc_bias act 2, no bias
+  ok   enc_bias act 3
+  ok   enc_bias act 3, no bias
+  ok   enc_geglu act 1
+  ok   enc_geglu act 1, no bias
+  ok   enc_geglu act 2
+  ok   enc_geglu act 2, no bias
+  ok   enc_rope: the query and key heads, the table's rows
+  ok   enc_addrow: a type row per row
+  ok   enc_attn hd 40, the sequences (|d| 2.4e-07)
+  ok   enc_attn hd 40, windows (|d| 2.4e-07)
+  ok   enc_attn hd 40, c2p and p2c (|d| 2.4e-07)
+  ok   enc_attn hd 64, the sequences (|d| 3.1e-07)
+  ok   enc_attn hd 64, windows (|d| 2.5e-07)
+  ok   enc_attn hd 64, c2p and p2c (|d| 5.0e-07)
+  ok   enc_attn hd 128, the sequences (|d| 2.5e-07)
+  ok   enc_attn hd 128, windows (|d| 7.5e-07)
+  ok   enc_attn hd 128, c2p and p2c (|d| 2.7e-07)
+  ok   enc_attn past 128 a head refused
+  ok   enc_rel (|d| 1.9e-06)
+hyper-connection mix
+  ok   a Q8_0 tensor of 320 inputs and 4 x 256 outputs resident
+  ok   300 rows: the up projection and the mix in one pass, those of the two ops to the bit
+  ok   100 rows: the up projection and the mix in one pass, those of the two ops to the bit
+  ok   a Q8_0 down of the four streams resident
+  ok   300 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+  ok   100 rows, hn never in floats (1 1 1): down from the norm's f16 copy and the mix from the residual, to the bit
+  ok   Q8_0 up and down tensors of the streams resident
+  ok   300 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   300 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 256, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 256, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   Q8_0 up and down tensors of the streams resident
+  ok   300 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   300 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 2048, the apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+  ok   100 rows, streams of 2048, a combine's apply then the norm in one pass (1 1 1): rows, factors, down and mix to the bit
+hadamard
+  ok   the 27B's ssm_out input: 48 value heads from tiled to grouped, blocks of 1024
+  ok   the hidden width, blocks of 1024
+  ok   the 9B's MLP width, blocks of 4096
+  ok   the 4B's ssm_out input, blocks of 512
+  ok   the heads' permutation in place is refused (rows read across blocks)
+lost
+  ok   the counters saw the frames, ops and matmuls
+  ok   a failed launch loses the device to the chain
+  ok   every later call returns 0
+OK test_cuda_chain: every op of the CUDA chain matches its reference

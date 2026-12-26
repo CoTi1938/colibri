@@ -1,0 +1,123 @@
+{
+  "baseline": {
+    "binary_sha256": "8113e15928dea5a68179d80d4a87ae451ac6e0e54ba9c8ede3c979772e668486",
+    "config": {
+      "build": "cb5af03cc1748eef1f66e783d3ea0bb8d10f97e1",
+      "max_tokens": 128,
+      "prompt_chunk_rows": 2048,
+      "server": {
+        "COLI_CUDA": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "COLI_VULKAN": "0",
+        "CTX_MAX": "640",
+        "INK2_MTP": "0",
+        "INK_PREFIX_LOG": "1",
+        "INK_PROMPT_LOG": "1",
+        "KV_SLOTS": "1",
+        "SEED": "1",
+        "SERVE": "1",
+        "USAGE_SAVE": "0"
+      },
+      "temperature": 0,
+      "tick": "time.perf_counter_ns",
+      "top_p": 1
+    },
+    "evidence": {
+      "sha256": "d86f3cc3cb328a71adce2199d0a599604ef7947a1d5c9543e0c24f944ba43e88",
+      "uri": "../samples/01.json"
+    },
+    "median_tok_s": 48.65262624098696,
+    "quality": {
+      "method": "Unforced, greedy token IDs and bitwise FP32 logits on separate probes. Timed outputs verified by SHA-256.",
+      "passed": true
+    },
+    "samples": {
+      "tok_s": [
+        48.61120716928066,
+        48.67749012473817,
+        48.62776235723576,
+        49.56470539010356
+      ]
+    }
+  },
+  "build_command": "make -C <arm>/c -j3 CUDA=1 CUDA_ARCH=sm_89 inkling",
+  "changed_variables": [
+    "build"
+  ],
+  "command": "bash run.sh bench",
+  "commit": "5245d3f9ee5d7c89f29c1121cce9d52ea2d1bb3a",
+  "group": [
+    0,
+    1,
+    2
+  ],
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz, 12 logical CPUs, 6 cores per socket",
+    "driver": "580.82.07",
+    "gpu": "NVIDIA L4",
+    "os": "Linux 6.6.159+ x86_64 GNU/Linux, Cuda compilation tools, release 13.0, V13.0.88, gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "power_W": "72.00",
+    "ram": "55530568 kB",
+    "sm": "8.9",
+    "storage": "overlay overlay / (Colab ephemeral filesystem, physical backing unavailable)",
+    "vram_MiB": "23034"
+  },
+  "hypothesis": "Measure the exact single-slot Inkling-2 Mini stack against its dev base on a physical L4 at temperature zero.",
+  "index": 1,
+  "metric": "gen_tok_s",
+  "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf:e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3",
+  "order": [
+    "AB",
+    "BA",
+    "BA",
+    "AB"
+  ],
+  "outcome": "improvement",
+  "prompt_hash": "f9dff12dfa93aa09c26543447b87f5178bba1beba3870f51f46e30e69202952a",
+  "trial": {
+    "binary_sha256": "675b7fc6735796c2e9bcbdd74d7313928afe447db08352674c84ab63b25600bb",
+    "config": {
+      "build": "5245d3f9ee5d7c89f29c1121cce9d52ea2d1bb3a",
+      "max_tokens": 128,
+      "prompt_chunk_rows": 2048,
+      "server": {
+        "COLI_CUDA": "1",
+        "COLI_KV_PREFIX": "0",
+        "COLI_PREFIX_STORE": "0",
+        "COLI_VULKAN": "0",
+        "CTX_MAX": "640",
+        "INK2_MTP": "0",
+        "INK_PREFIX_LOG": "1",
+        "INK_PROMPT_LOG": "1",
+        "KV_SLOTS": "1",
+        "SEED": "1",
+        "SERVE": "1",
+        "USAGE_SAVE": "0"
+      },
+      "temperature": 0,
+      "tick": "time.perf_counter_ns",
+      "top_p": 1
+    },
+    "evidence": {
+      "sha256": "d86f3cc3cb328a71adce2199d0a599604ef7947a1d5c9543e0c24f944ba43e88",
+      "uri": "../samples/01.json"
+    },
+    "median_tok_s": 50.856582096461196,
+    "quality": {
+      "method": "Unforced, greedy token IDs and bitwise FP32 logits on separate probes. Timed outputs verified by SHA-256.",
+      "passed": true
+    },
+    "samples": {
+      "tok_s": [
+        50.860953455204374,
+        50.85221073771802,
+        50.82165335823107,
+        51.8448195019976
+      ]
+    }
+  },
+  "version": 1,
+  "warmup_order": "AB",
+  "warmup_runs": 1
+}

@@ -1,0 +1,11 @@
+Inkling CUDA unit checks on the physical L4
+
+Dev cb5af03cc1748eef1f66e783d3ea0bb8d10f97e1   368 checks passed, 2 failed, exit 1
+Trial 5245d3f9ee5d7c89f29c1121cce9d52ea2d1bb3a   964 checks passed, 2 failed, exit 1
+
+Both runs report the same failures against the CPU double reference.
+
+FAIL ink2 f8mm S 100 K 2304, 3 projections: 2.94e-03
+FAIL ink2 f8mm S 1024 K 3072, 1 projections: 3.60e-03
+
+On a separate direct comparison, all inputs, weights and 2,776,832 FP32 outputs of the five checked projections matched between the two CUDA builds. The original unit failures remain. See f8mm.csv for dimensions and per-array hashes.
